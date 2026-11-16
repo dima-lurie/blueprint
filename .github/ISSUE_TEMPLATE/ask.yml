@@ -1,0 +1,30 @@
+name: Ask
+description: Something Blueprint should do. A frozen snapshot of the ask; the record owns the why.
+labels: [ask]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Capture the ask only. Intent, constraints, decisions and rejected approaches belong in the record — link it rather than restating it.
+  - type: textarea
+    id: ask
+    attributes:
+      label: Ask
+      description: What is wanted, in a sentence or two.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Observable outcomes that show the ask is met.
+      placeholder: "- …"
+    validations:
+      required: true
+  - type: input
+    id: record
+    attributes:
+      label: Record
+      description: Link to the governing record, or "none yet — needs design".
+    validations:
+      required: true

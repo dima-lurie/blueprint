@@ -1,0 +1,38 @@
+name: Drift
+description: Code and its record disagree.
+labels: [drift]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Drift is code ≠ record. Say what each side says; the verdict decides which one changes.
+  - type: input
+    id: item
+    attributes:
+      label: Record item
+      description: Link to the record and the item that drifted.
+    validations:
+      required: true
+  - type: textarea
+    id: record-says
+    attributes:
+      label: Record says
+    validations:
+      required: true
+  - type: textarea
+    id: code-does
+    attributes:
+      label: Code does
+      description: Include the anchor (path::symbol) and anchor state if known.
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: Verdict
+      options:
+        - Bug — fix the code
+        - Intended change — update the record
+        - Undecided
+    validations:
+      required: true
