@@ -10,11 +10,12 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - **Overrides global:** `dev/dima/` branch prefix.
 - **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first — nothing yet, #5.
 
-## E2. The agent interacts with the repo through `make` targets
+## E2. Standard tools are used directly; scripts exist for multi-step sequences
 
-- Filing issues, committing, pushing, labels and project items each go through a target, so a block is written once and reused. When a needed target is missing, add it rather than running the raw command.
-- **Why:** one place to change how an interaction works; the agent's repo surface is listed and reviewable.
-- **Enforced by:** nothing yet — #1 builds the Makefile.
+- git and gh are run as-is. Contracts state only the project-specific parts (labels, project, form headings).
+- A sequence of several steps that must run in order — starting or finishing work on an issue — gets one script, so no step is skipped.
+- **Why:** the agent already knows standard tools, so a wrapper adds names to learn without adding knowledge. Skipped steps are what actually fails.
+- **Enforced by:** nothing (judgement). The start/finish script is #7.
 
 ## E3. Work is tracked as issues on the Blueprint project
 
