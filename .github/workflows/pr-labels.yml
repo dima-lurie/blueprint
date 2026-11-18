@@ -1,0 +1,32 @@
+# Keeps the mechanical PR labels of agent-contracts/env.md E5 in step with the PR.
+name: PR labels
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: pr:contract-change follows whether agent-contracts/ is edited
+        env:
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'pr:contract-change') }}
+        run: |
+          if gh pr diff "$PR" --name-only | grep -q '^agent-contracts/'; then
+            gh pr edit "$PR" --add-label pr:contract-change
+          elif [ "$HAS_LABEL" = true ]; then
+            gh pr edit "$PR" --remove-label pr:contract-change
+          fi
+
+      # Labels are read from the event, so a label added after this push is kept.
+      - name: a new push removes pr:ai-reviewed
+        if: github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'pr:ai-reviewed')
+        run: gh pr edit "$PR" --remove-label pr:ai-reviewed
