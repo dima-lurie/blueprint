@@ -6,6 +6,7 @@ on:
     types: [opened, reopened, synchronize]
 
 permissions:
+  contents: read
   pull-requests: write
 
 jobs:
@@ -20,7 +21,8 @@ jobs:
         env:
           HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'pr:contract-change') }}
         run: |
-          if gh pr diff "$PR" --name-only | grep -q '^agent-contracts/'; then
+          files=$(gh pr diff "$PR" --name-only)  # a failed read fails the step, never reads as "no"
+          if grep -q '^agent-contracts/' <<<"$files"; then
             gh pr edit "$PR" --add-label pr:contract-change
           elif [ "$HAS_LABEL" = true ]; then
             gh pr edit "$PR" --remove-label pr:contract-change
