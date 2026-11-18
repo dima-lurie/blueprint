@@ -27,8 +27,8 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 ## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.sh`
 
 - `scripts/issue.sh start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress.
-- After the PR merges, `scripts/issue.sh finish <n> [--not-planned]` removes the worktree and branches, and closes the issue with the right reason — merging a linked branch closes it as completed regardless.
+- After the PR merges, `scripts/issue.sh finish <n> [--not-planned]`, run from the main checkout, removes the worktree and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
 - GitHub deletes the remote branch on merge (repo setting); the project moves closed issues to Done.
 - **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.
-- **Overrides global:** worktrees as sibling dirs; `.claude/task.md` in the worktree — the issue and PR track progress.
-- **Enforced by:** the script refuses to delete a branch its merged PR does not match; using it is judgement.
+- **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `finish` deletes merged remote branches.
+- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches what its PR merged.
