@@ -37,8 +37,8 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 
 - A PR opens as a draft. After the review the global rules require, the agent adds `pr:ai-reviewed` and marks it ready (`gh pr ready`). Ready means it waits on the user.
 - While the agent works on changes the user asked for, the PR goes back to draft (`gh pr ready --undo`).
-- Any new push removes `pr:ai-reviewed`. After that push's label run finishes, the agent re-adds it once it has reviewed what changed — at once if the push was only what the user spelled out.
+- New commits (a push, or a reopen) remove `pr:ai-reviewed`. The agent re-adds it once it has reviewed what changed — at once if the push was only what the user spelled out — and only after that push's run has finished (`gh run watch` on the run from `gh run list --workflow pr-labels.yml --commit <sha>`), or the run removes it again.
 - A PR that edits `agent-contracts/` gets `pr:contract-change`: its wording needs the user's approval (U2).
 - PR labels start with `pr:`; issue labels are the form labels (I2).
 - **Why:** the user sees at a glance which PRs wait on them, and a draft cannot be merged, so a PR does not merge before its review fixes land (#8 did).
-- **Enforced by:** GitHub refuses to merge a draft. `.github/workflows/pr-labels.yml` sets `pr:contract-change` and removes `pr:ai-reviewed` on push. Marking ready only after the review, and re-adding `pr:ai-reviewed` — nothing (judgement).
+- **Enforced by:** GitHub refuses to merge a draft. `.github/workflows/pr-labels.yml` sets `pr:contract-change` and removes `pr:ai-reviewed` on new commits. Marking ready only after the review, and re-adding `pr:ai-reviewed` — nothing (judgement).
