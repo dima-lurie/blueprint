@@ -1,6 +1,6 @@
-# Contract: issues
+# Contract: agent ↔ environment — issues
 
-Read before filing or editing an issue.
+Read on demand, before filing or editing an issue; extends `env.md`. Each rule: claim, why, and how it is enforced.
 
 ## I1. An issue is a frozen snapshot of the ask
 
