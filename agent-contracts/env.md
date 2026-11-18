@@ -2,12 +2,13 @@
 
 The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it is enforced.
 
-## E1. Every change goes through a branch and a reviewed PR
+## E1. Every change starts from an issue and lands through a reviewed PR
 
-- Nothing is committed to `main` directly. A branch for an issue is named `<issue#>-<slug>` and created with `gh issue develop <n>`.
-- Work with no issue yet: open question, see #3.
-- **Why:** the PR review is where the user catches what agents write to the repo.
-- **Enforced by:** nothing yet — #3.
+- All work starts from an issue; with none yet, file one first (E3). The branch is created with `gh issue develop <n>` and named `<issue#>-<slug>`.
+- Nothing is committed to `main` directly.
+- **Why:** the PR review is where the user catches what agents write to the repo; every branch traces back to the issue that asked for it.
+- **Overrides global:** `dev/dima/` branch prefix.
+- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first — nothing yet, #5.
 
 ## E2. The agent interacts with the repo through `make` targets
 
