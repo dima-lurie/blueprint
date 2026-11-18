@@ -32,3 +32,12 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.
 - **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `finish` deletes merged remote branches.
 - **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches what its PR merged.
+
+## E5. A PR shows its progress: draft until reviewed, then labelled
+
+- A PR opens as a draft. Once the code-reviewer review has run, its real findings are fixed and the "what the review changed" comment is posted, the agent adds `pr:ai-reviewed` and marks it ready (`gh pr ready`).
+- While the agent works on changes the user asked for, the PR goes back to draft (`gh pr ready --undo`). `pr:ai-reviewed` stays unless the change is large enough to review again.
+- A PR that edits `agent-contracts/` gets `pr:contract-change`: its wording needs the user's approval (U2).
+- PR labels start with `pr:`; issue labels are the form labels (I2).
+- **Why:** the user sees at a glance which PRs wait on them, and a draft cannot be merged, so a PR does not merge before its review fixes land (#8 did).
+- **Enforced by:** GitHub refuses to merge a draft. The labels — nothing (judgement).
