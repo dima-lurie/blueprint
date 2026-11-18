@@ -15,10 +15,20 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - git and gh are run as-is. Contracts state only the project-specific parts (labels, project, form headings).
 - A sequence of several steps that must run in order — starting or finishing work on an issue — gets one script, so no step is skipped.
 - **Why:** the agent already knows standard tools, so a wrapper adds names to learn without adding knowledge. Skipped steps are what actually fails.
-- **Enforced by:** nothing (judgement). The start/finish script is #7.
+- **Overrides global:** check for / prefer Makefile targets.
+- **Enforced by:** `scripts/issue.sh` runs the start/finish sequence (E4); using it is judgement.
 
 ## E3. Work is tracked as issues on the Blueprint project
 
-- Project: https://github.com/users/dima-lurie/projects/3, linked to the repo. File issues with `--project Blueprint`.
+- Project: https://github.com/users/dima-lurie/projects/3, linked to the repo. File issues with `--project Blueprint`; PRs are not added.
 - **Why:** the issue is the frozen ask; the project holds status, priority and size, so those facts have one home.
 - **Enforced by:** nothing (convention).
+
+## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.sh`
+
+- `scripts/issue.sh start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress.
+- After the PR merges, `scripts/issue.sh finish <n> [--not-planned]`, run from the main checkout, removes the worktree and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
+- GitHub deletes the remote branch on merge (repo setting); the project moves closed issues to Done.
+- **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.
+- **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `finish` deletes merged remote branches.
+- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches what its PR merged.
