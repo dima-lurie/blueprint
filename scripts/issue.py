@@ -31,9 +31,11 @@ class ErrorCode(StrEnum):
     BRANCH_MOVED = "branch_moved"
     PATH_EXISTS = "path_exists"
     DIRTY_WORKTREE = "dirty_worktree"
+    LOCKED_WORKTREE = "locked_worktree"
     NO_MERGED_PR = "no_merged_pr"
     NOT_ON_PROJECT = "not_on_project"
     COMMAND_FAILED = "command_failed"
+    INTERRUPTED = "interrupted"
     INTERNAL = "internal"
 
 
@@ -125,8 +127,14 @@ class GitHub:
         project_id = self._json(
             "project", "view", PROJECT, "--owner", OWNER, "--format", "json"
         )["id"]
-        status_field = next(f for f in fields["fields"] if f["name"] == "Status")
-        option = next(o for o in status_field["options"] if o["name"] == status)
+        status_field = next(
+            (f for f in fields["fields"] if f["name"] == "Status"), None
+        )
+        if status_field is None:
+            raise RuntimeError(f"project {PROJECT} has no Status field")
+        option = next((o for o in status_field["options"] if o["name"] == status), None)
+        if option is None:
+            raise RuntimeError(f"project {PROJECT} has no Status option {status!r}")
         items = self._json(
             "project",
             "item-list",
@@ -201,15 +209,30 @@ class Repo:
         proc = subprocess.run(argv, cwd=self.main_dir, capture_output=True, check=False)
         return proc.returncode == 0
 
+    def merge_base(self, a: str, b: str) -> str | None:
+        argv = ["git", "merge-base", a, b]
+        proc = subprocess.run(
+            argv, cwd=self.main_dir, capture_output=True, text=True, check=False
+        )
+        return proc.stdout.strip() if proc.returncode == 0 else None
+
+    def builds_on(self, head: str, tip: str) -> bool:
+        # A branch cut from main after a merge commit also descends from the merged head, but
+        # its fork point with main lies past that head; the PR's own branch forks at or before it.
+        if not self.is_ancestor(head, tip):
+            return False
+        fork = self.merge_base(tip, "refs/remotes/origin/main")
+        return fork is None or fork == head or not self.is_ancestor(head, fork)
+
     def pr_of(self, gh: GitHub, branch: str) -> PR | None:
         pr = branch_pr(gh.prs_of_branch(branch))
         if pr is None or pr.state == "OPEN":
             return pr
-        # gh finds PRs by branch name: a branch that does not build on a closed PR's head is
-        # a new branch reusing the name, with no PR of its own yet.
+        # gh finds PRs by branch name: a branch that does not build on a closed or merged PR's
+        # head is a new branch reusing the name, with no PR of its own yet.
         refs = (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}")
         oids = [oid for ref in refs if (oid := self.oid(ref)) is not None]
-        return pr if all(self.is_ancestor(pr.head, oid) for oid in oids) else None
+        return pr if all(self.builds_on(pr.head, oid) for oid in oids) else None
 
     def issue_branches(self, n: int) -> list[str]:
         self.git("fetch", "-q", "--prune", "origin")
@@ -221,14 +244,18 @@ class Repo:
         )
         return sorted(set(local.split()) | set(remote.split()))
 
+    def worktree_entry(self, branch: str) -> dict[str, str] | None:
+        blocks = self.git("worktree", "list", "--porcelain").strip().split("\n\n")
+        entries = [
+            dict(line.partition(" ")[::2] for line in b.splitlines()) for b in blocks
+        ]
+        return next(
+            (e for e in entries if e.get("branch") == f"refs/heads/{branch}"), None
+        )
+
     def worktree_of(self, branch: str) -> Path | None:
-        path = None
-        for line in self.git("worktree", "list", "--porcelain").splitlines():
-            if line.startswith("worktree "):
-                path = Path(line.removeprefix("worktree "))
-            elif line == f"branch refs/heads/{branch}":
-                return path
-        return None
+        entry = self.worktree_entry(branch)
+        return Path(entry["worktree"]) if entry else None
 
     def check_removable(self, branch: str, pr: PR) -> None:
         """Every check that removing the branch depends on, so a refusal deletes nothing."""
@@ -241,8 +268,17 @@ class Repo:
                     "not deleting anything",
                     hint="open a PR for them, or delete the branch by hand if abandoned",
                 )
-        wt = self.worktree_of(branch)
-        if wt is not None and run(["git", "status", "--porcelain"], wt).strip():
+        entry = self.worktree_entry(branch)
+        if entry is None:
+            return
+        wt = entry["worktree"]
+        if "locked" in entry:
+            raise Refusal(
+                ErrorCode.LOCKED_WORKTREE,
+                f"{wt} is locked; not deleting anything",
+                hint=f"git worktree unlock {wt}, then rerun",
+            )
+        if run(["git", "status", "--porcelain"], Path(wt)).strip():
             raise Refusal(
                 ErrorCode.DIRTY_WORKTREE,
                 f"{wt} has changes or untracked files; not deleting anything",
@@ -251,17 +287,20 @@ class Repo:
 
     def remove_branch(self, branch: str) -> None:
         done = {"branch": branch}
-        self.removed.append(done)
-        wt = self.worktree_of(branch)
-        if wt is not None:
-            self.git("worktree", "remove", str(wt))
-            done["worktree"] = str(wt)
-        if self.oid(f"refs/heads/{branch}") is not None:
-            self.git("branch", "-q", "-D", branch)
-            done["local"] = "deleted"
-        if self.oid(f"refs/remotes/origin/{branch}") is not None:
-            self.git("push", "-q", "origin", "--delete", branch)
-            done["remote"] = "deleted"
+        try:
+            wt = self.worktree_of(branch)
+            if wt is not None:
+                self.git("worktree", "remove", str(wt))
+                done["worktree"] = str(wt)
+            if self.oid(f"refs/heads/{branch}") is not None:
+                self.git("branch", "-q", "-D", branch)
+                done["local"] = "deleted"
+            if self.oid(f"refs/remotes/origin/{branch}") is not None:
+                self.git("push", "-q", "origin", "--delete", branch)
+                done["remote"] = "deleted"
+        finally:
+            if len(done) > 1:
+                self.removed.append(done)
 
 
 def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
@@ -403,6 +442,12 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, A
             envelope["field"] = e.field
     except CommandFailed as e:
         envelope = {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e)}
+    except KeyboardInterrupt:
+        envelope = {
+            "ok": False,
+            "error": ErrorCode.INTERRUPTED,
+            "message": "interrupted",
+        }
     except Exception as e:  # noqa: BLE001 - the caller gets an envelope, never a traceback
         envelope = {
             "ok": False,

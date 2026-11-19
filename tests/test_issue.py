@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+import issue
 from issue import PR, CommandFailed, GitHub, branch_pr, execute
 
 
@@ -62,6 +63,7 @@ class FakeGitHub(GitHub):
 class World:
     main: Path
     origin: Path
+    hub: Path  # where GitHub merges PRs
     gh: FakeGitHub
 
     def run(self, *argv: str) -> dict:
@@ -86,11 +88,19 @@ class World:
         self.gh.prs.append(pr)
         return pr
 
-    def merge(self, pr: FakePR) -> None:
-        """As GitHub does: main moves, the head branch is deleted, the linked issue closes."""
-        pr.state = "MERGED"
-        git(self.origin, "update-ref", "refs/heads/main", pr.head)
+    def merge(self, pr: FakePR, how: str = "merge") -> None:
+        """As GitHub does: main gains the PR, the head branch is deleted, the issue closes."""
+        git(self.hub, "fetch", "-q", "origin")
+        git(self.hub, "checkout", "-q", "-B", "main", "origin/main")
+        if how == "squash":
+            git(self.hub, "merge", "-q", "--squash", pr.head)
+            git(self.hub, "commit", "-q", "-m", f"squash #{pr.number}")
+        else:
+            mode = {"merge": "--no-ff", "fast-forward": "--ff-only"}[how]
+            git(self.hub, "merge", "-q", mode, "-m", f"merge #{pr.number}", pr.head)
+        git(self.hub, "push", "-q", "origin", "main")
         git(self.origin, "branch", "-D", pr.branch)
+        pr.state = "MERGED"
         self.gh.issues[pr.closes] = ("CLOSED", "COMPLETED")
 
     def branches(self) -> tuple[list[str], list[str]]:
@@ -124,8 +134,9 @@ def world(tmp_path: Path) -> World:
     git(main, "add", "README")
     git(main, "commit", "-q", "-m", "init")
     git(main, "push", "-q", "origin", "main")
+    git(tmp_path, "clone", "-q", str(origin), str(tmp_path / "hub"))
     gh = FakeGitHub(origin=origin, issues={7: ("OPEN", ""), 8: ("OPEN", "")})
-    return World(main, origin, gh)
+    return World(main, origin, tmp_path / "hub", gh)
 
 
 def started(world: World, slug: str = "work") -> str:
@@ -219,6 +230,44 @@ def test_a_reused_branch_name_is_not_taken_for_its_old_pr(world: World) -> None:
     assert world.run("finish", "7", "--not-planned")["error"] == "open_pr"
 
 
+@pytest.mark.parametrize("how", ["merge", "squash"])
+def test_a_branch_cut_after_a_merge_is_not_taken_for_the_merged_pr(
+    world: World, how: str
+) -> None:
+    world.merge(world.open_pr(started(world)), how)
+    world.gh.issues[7] = ("OPEN", "REOPENED")
+    assert world.run("start", "7", "work")["ok"]  # 7-work again, from the new main
+
+    assert world.run("start", "7", "other")["error"] == "branch_without_pr"
+    world.push_commit("7-work")
+    assert world.run("finish", "7", "--not-planned")["error"] == "branch_without_pr"
+
+
+def test_commits_after_a_merge_keep_the_branch(world: World) -> None:
+    world.merge(world.open_pr(started(world)))
+    wt = world.worktree("7-work")
+    (wt / "more.txt").write_text("after the merge\n")
+    git(wt, "add", "more.txt")
+    git(wt, "commit", "-q", "-m", "more")
+
+    result = world.run("finish", "7")
+
+    assert result["error"] == "branch_moved"
+    assert wt.exists()
+
+
+def test_finish_refuses_locked_worktree_before_deleting(world: World) -> None:
+    pr = world.open_pr(started(world))
+    pr.state = "CLOSED"
+    git(world.main, "worktree", "lock", str(world.worktree("7-work")))
+
+    result = world.run("finish", "7", "--not-planned")
+
+    assert result["error"] == "locked_worktree"
+    assert "removed" not in result
+    assert world.branches() == (["7-work", "main"], ["7-work", "main"])
+
+
 def test_start_refuses_dirty_worktree_of_closed_pr_before_deleting(
     world: World,
 ) -> None:
@@ -246,11 +295,12 @@ def test_start_ignores_branches_of_other_issues(world: World) -> None:
 # finish
 
 
+@pytest.mark.parametrize("how", ["merge", "squash", "fast-forward"])
 def test_finish_after_merge_removes_everything_and_fast_forwards_main(
-    world: World,
+    world: World, how: str
 ) -> None:
     pr = world.open_pr(started(world))
-    world.merge(pr)
+    world.merge(pr, how)
 
     result = world.run("finish", "7")
 
@@ -265,7 +315,9 @@ def test_finish_after_merge_removes_everything_and_fast_forwards_main(
     ]
     assert not world.worktree("7-work").exists()
     assert world.branches() == (["main"], ["main"])
-    assert git(world.main, "rev-parse", "main") == pr.head
+    assert git(world.main, "rev-parse", "main") == git(
+        world.origin, "rev-parse", "main"
+    )
     assert world.gh.calls == ["develop 7 7-work"]
 
 
@@ -383,7 +435,48 @@ def test_failed_command_is_an_envelope_with_what_was_done(world: World) -> None:
 
     assert result["error"] == "command_failed"
     assert "HTTP 502" in result["message"]
-    assert [r["branch"] for r in result["removed"]] == ["7-work"]
+    assert result["removed"] == [
+        {
+            "branch": "7-work",
+            "worktree": str(world.worktree("7-work")),
+            "local": "deleted",
+            "remote": "deleted",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("failing", "removed"),
+    [
+        (("worktree", "remove"), None),
+        (("branch", "-q", "-D"), {"worktree"}),
+        (("push", "-q", "origin", "--delete"), {"worktree", "local"}),
+    ],
+)
+def test_a_failed_removal_reports_only_what_was_deleted(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    failing: tuple[str, ...],
+    removed: set[str] | None,
+) -> None:
+    pr = world.open_pr(started(world))
+    pr.state = "CLOSED"
+    real_git = issue.Repo.git
+
+    def git_failing(self: issue.Repo, *args: str) -> str:
+        if args[: len(failing)] == failing:
+            raise CommandFailed(["git", *args], "failed")
+        return real_git(self, *args)
+
+    monkeypatch.setattr(issue.Repo, "git", git_failing)
+    result = world.run("finish", "7", "--not-planned")
+
+    assert result["error"] == "command_failed"
+    if removed is None:
+        assert "removed" not in result
+    else:
+        assert len(result["removed"]) == 1
+        assert set(result["removed"][0]) - {"branch"} == removed
 
 
 def test_unexpected_exception_is_an_envelope(world: World) -> None:
