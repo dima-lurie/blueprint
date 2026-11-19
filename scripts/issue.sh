@@ -49,7 +49,7 @@ check_refs() {
   local ref
   for ref in "refs/heads/$1" "refs/remotes/origin/$1"; do
     if g show-ref -q --verify "$ref" && [[ $(g rev-parse "$ref") != "$2" ]]; then
-      die "$ref differs from the head PR #$3 recorded; not deleting anything"
+      die "$ref is not at the head PR #$3 recorded (commits since, or a new branch reusing its name); not deleting anything"
     fi
   done
 }
@@ -76,7 +76,7 @@ remove_branch() {
 # An issue has one branch in progress and at most one open PR (E1). Branches of closed or
 # merged PRs are removed first; every check runs before anything is deleted.
 start() {
-  local n=$1 slug=$2 branch path open branches b pr num state oid stale=""
+  local n=$1 slug=$2 branch path open branches b pr num pr_state oid stale=""
   branch="$n-$slug"
   path="$worktrees_dir/$repo-$branch"
   [[ $(gh issue view "$n" --json state --jq .state) == OPEN ]] || die "issue #$n is not open"
@@ -87,8 +87,8 @@ start() {
   for b in $branches; do
     pr=$(branch_pr "$b")
     [[ -n $pr ]] || die "branch $b has no PR yet; continue in it, or delete it by hand"
-    read -r num state oid <<<"$pr"
-    [[ $state != OPEN ]] || die "branch $b has open PR #$num; continue in its worktree"
+    read -r num pr_state oid <<<"$pr"
+    [[ $pr_state != OPEN ]] || die "branch $b has open PR #$num; continue in its worktree"
     check_refs "$b" "$oid" "$num"
     stale="$stale $b"
   done
@@ -103,27 +103,30 @@ start() {
 }
 
 # Stops at the first problem, before deleting anything: every branch is checked against
-# its merged or closed PR first, then worktrees and branches are removed.
+# its merged or closed PR, and the close reason against the issue, then worktrees and
+# branches are removed.
 finish() {
-  local n=$1 reason=$2 branches b pr num state oid got merged=0
+  local n=$1 reason=$2 branches b pr num pr_state oid state got merged=0
   branches=$(issue_branches "$n")
   for b in $branches; do
     pr=$(branch_pr "$b")
     [[ -n $pr ]] || die "branch $b has no PR; not deleting anything (delete it by hand if abandoned)"
-    read -r num state oid <<<"$pr"
-    [[ $state != OPEN ]] || die "branch $b has open PR #$num; merge or close it first"
+    read -r num pr_state oid <<<"$pr"
+    [[ $pr_state != OPEN ]] || die "branch $b has open PR #$num; merge or close it first"
     check_refs "$b" "$oid" "$num"
-    if [[ $state == MERGED ]]; then merged=$((merged + 1)); fi
+    if [[ $pr_state == MERGED ]]; then merged=$((merged + 1)); fi
   done
+  state=$(gh issue view "$n" --json state,stateReason --jq '.state + " " + .stateReason')
+  got=${state#* }
+  if [[ $state == OPEN* && $reason == completed && $merged -eq 0 ]]; then
+    die "issue #$n has no merged branch; pass --not-planned to close it unmerged"
+  fi
+
   for b in $branches; do remove_branch "$b"; done
 
   # Merging a linked branch closes its issue as completed, whatever was intended;
   # that is the one closed state rewritten. Other close reasons set by hand are kept.
-  state=$(gh issue view "$n" --json state,stateReason --jq '.state + " " + .stateReason')
-  got=${state#* }
   if [[ $state == OPEN* ]]; then
-    [[ $reason == completed && $merged -eq 0 ]] \
-      && die "issue #$n has no merged branch; pass --not-planned to close it unmerged"
     gh issue close "$n" --reason "$reason" >/dev/null
   elif [[ $got == COMPLETED && $reason == "not planned" ]]; then
     gh issue reopen "$n" >/dev/null
