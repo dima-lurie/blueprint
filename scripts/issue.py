@@ -192,6 +192,21 @@ class Repo:
         )
         return proc.stdout.strip() if proc.returncode == 0 else None
 
+    def is_ancestor(self, a: str, b: str) -> bool:
+        argv = ["git", "merge-base", "--is-ancestor", a, b]
+        proc = subprocess.run(argv, cwd=self.main_dir, capture_output=True, check=False)
+        return proc.returncode == 0
+
+    def pr_of(self, gh: GitHub, branch: str) -> PR | None:
+        pr = branch_pr(gh.prs_of_branch(branch))
+        if pr is None or pr.state == "OPEN":
+            return pr
+        # gh finds PRs by branch name: a branch that does not build on a closed PR's head is
+        # a new branch reusing the name, with no PR of its own yet.
+        refs = (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}")
+        oids = [oid for ref in refs if (oid := self.oid(ref)) is not None]
+        return pr if all(self.is_ancestor(pr.head, oid) for oid in oids) else None
+
     def issue_branches(self, n: int) -> list[str]:
         self.git("fetch", "-q", "--prune", "origin")
         local = self.git(
@@ -218,9 +233,9 @@ class Repo:
             if oid is not None and oid != pr.head:
                 raise Refusal(
                     ErrorCode.BRANCH_MOVED,
-                    f"{ref} is not at the head PR #{pr.number} recorded "
-                    "(commits since, or a new branch reusing its name); not deleting anything",
-                    hint="delete it by hand if abandoned",
+                    f"{ref} has commits since PR #{pr.number} was closed or merged; "
+                    "not deleting anything",
+                    hint="open a PR for them, or delete the branch by hand if abandoned",
                 )
         wt = self.worktree_of(branch)
         if wt is not None and run(["git", "status", "--porcelain"], wt).strip():
@@ -258,7 +273,7 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
         )
     stale = []
     for b in repo.issue_branches(n):
-        pr = branch_pr(gh.prs_of_branch(b))
+        pr = repo.pr_of(gh, b)
         if pr is None:
             raise Refusal(
                 ErrorCode.BRANCH_WITHOUT_PR,
@@ -297,7 +312,7 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     branches = repo.issue_branches(n)
     merged = 0
     for b in branches:
-        pr = branch_pr(gh.prs_of_branch(b))
+        pr = repo.pr_of(gh, b)
         if pr is None:
             raise Refusal(
                 ErrorCode.BRANCH_WITHOUT_PR,

@@ -203,8 +203,20 @@ def test_start_refuses_branch_moved_since_its_pr_closed(world: World) -> None:
     result = world.run("start", "7", "work")
 
     assert result["error"] == "branch_moved"
+    assert "commits since PR #100" in result["message"]
     assert "removed" not in result
     assert world.worktree("7-work").exists()
+
+
+def test_a_reused_branch_name_is_not_taken_for_its_old_pr(world: World) -> None:
+    pr = world.open_pr(started(world))
+    pr.state = "CLOSED"
+    assert world.run("start", "7", "work")["ok"]  # 7-work again, fresh from main
+
+    assert world.run("start", "7", "other")["error"] == "branch_without_pr"
+    assert world.run("finish", "7", "--not-planned")["error"] == "branch_without_pr"
+    world.open_pr("7-work")
+    assert world.run("finish", "7", "--not-planned")["error"] == "open_pr"
 
 
 def test_start_refuses_dirty_worktree_of_closed_pr_before_deleting(
