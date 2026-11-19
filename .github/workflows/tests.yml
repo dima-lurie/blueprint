@@ -1,0 +1,19 @@
+# The tests of the repo's scripts (agent-contracts/env.md E2), required by the ruleset protect-main.
+# Runs on every PR, not only ones touching Python: a required check that never runs blocks the merge.
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv run ruff format --check scripts tests
+      - run: uv run ruff check scripts tests
+      - run: uv run pytest
