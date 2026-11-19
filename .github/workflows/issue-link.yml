@@ -1,21 +1,28 @@
 # The required check of agent-contracts/env.md E1, set in the ruleset protect-main: a PR
 # comes from branch <n>-<slug>, is linked to open issue n, and is the only open PR linked to it.
+# pull_request_target runs this file as it is on main, so a PR cannot edit its own check.
+# It never checks out the PR; it only reads the GitHub API.
 name: Issue link
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, edited]
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, closed]
+  issues:
+    types: [closed, reopened]
 permissions:
+  actions: write  # recheck reruns the check on other PRs
   contents: read
   issues: read
   pull-requests: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
 jobs:
   issue-link:
+    if: github.event_name == 'pull_request_target' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
-      BRANCH: ${{ github.head_ref }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
     steps:
       - name: branch, issue link, one open PR
         run: |
@@ -29,6 +36,38 @@ jobs:
           [[ $(gh issue view "$n" --json state --jq .state) == OPEN ]] || fail "issue #$n is not open"
           others=$(gh pr list --state open --limit 200 --json number,closingIssuesReferences --jq \
             "[.[] | select(.number != $PR and any(.closingIssuesReferences[]; .number == $n)) | \"#\(.number)\"] | join(\", \")")
-          [[ -z $others ]] \
-            || fail "issue #$n already has open PR $others; one open PR per issue (rerun this check once it closes)"
+          [[ -z $others ]] || fail "issue #$n already has open PR $others; one open PR per issue"
           echo "PR is linked to open issue #$n and is its only open PR"
+
+  # A result above is a snapshot. When a PR closes, or an issue closes or reopens, the check
+  # is rerun on every open PR linked to the issues involved, so no stale result stands.
+  recheck:
+    if: github.event.action == 'closed' || github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - name: rerun issue-link on the open PRs of the issues involved
+        run: |
+          if [[ -n $ISSUE ]]; then
+            issues=$ISSUE
+          else
+            issues=$(gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number')
+          fi
+          for n in $issues; do
+            prs=$(gh pr list --state open --limit 200 --json number,closingIssuesReferences \
+              --jq ".[] | select(any(.closingIssuesReferences[]; .number == $n)) | .number")
+            for p in $prs; do
+              run=$(gh pr view "$p" --json statusCheckRollup --jq \
+                '[.statusCheckRollup[] | select(.name == "issue-link")] | sort_by(.startedAt) | last | .detailsUrl // ""' \
+                | sed -nE 's#.*/actions/runs/([0-9]+).*#\1#p')
+              if [[ -z $run ]]; then
+                echo "::warning::PR #$p (issue #$n) has no issue-link run to rerun"
+              elif gh run rerun "$run"; then
+                echo "reran issue-link on PR #$p (issue #$n)"
+              else
+                echo "::warning::could not rerun issue-link on PR #$p (still running?); rerun it by hand"
+              fi
+            done
+          done
