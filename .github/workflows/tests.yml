@@ -14,6 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3  # no moving major tag
-      - run: uv run ruff format --check scripts tests
-      - run: uv run ruff check scripts tests
-      - run: uv run pytest
+      - run: uv run --locked ruff format --check scripts tests
+      - run: uv run --locked ruff check scripts tests
+      - run: uv run --locked pytest
