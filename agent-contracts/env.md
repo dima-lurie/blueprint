@@ -9,7 +9,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - Nothing is committed to `main` directly.
 - **Why:** the PR review is where the user catches what agents write to the repo; every branch traces back to the issue that asked for it; two open PRs for one issue split its review and race to close it.
 - **Overrides global:** `dev/dima/` branch prefix.
-- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first and one open PR — the check `issue-link` (`.github/workflows/issue-link.yml`), required by `protect-main`: a PR merges only from branch `<n>-<slug>`, linked to open issue `n`, with no other open PR linked to it. The check runs as it is on `main` (`pull_request_target`), so a PR cannot edit its own check, and it reruns on an issue's open PRs when one of them closes or the issue closes or reopens. A branch with no PR is not caught; it cannot reach `main`. Two PRs opened within seconds of each other can both pass.
+- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first and one open PR — the check `issue-link` (`.github/workflows/issue-link.yml`), required by `protect-main`: a PR merges only from branch `<n>-<slug>`, linked to open issue `n`, with no other open PR linked to it. The check runs as it is on `main` (`pull_request_target`), so a PR cannot edit its own check; `.github/workflows/issue-recheck.yml` reruns it on an issue's open PRs when one of them closes or the issue closes or reopens. A branch with no PR is not caught; it cannot reach `main`. Two PRs opened within seconds of each other can both pass.
 
 ## E2. Standard tools are used directly; scripts exist for multi-step sequences
 
