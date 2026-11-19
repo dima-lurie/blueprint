@@ -5,10 +5,11 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 ## E1. Every change starts from an issue and lands through a reviewed PR
 
 - All work starts from an issue; with none yet, file one first (E3). The branch is created with `gh issue develop <n>` and named `<issue#>-<slug>`.
+- An issue has at most one open PR at a time.
 - Nothing is committed to `main` directly.
-- **Why:** the PR review is where the user catches what agents write to the repo; every branch traces back to the issue that asked for it.
+- **Why:** the PR review is where the user catches what agents write to the repo; every branch traces back to the issue that asked for it; two open PRs for one issue split its review and race to close it.
 - **Overrides global:** `dev/dima/` branch prefix.
-- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first — nothing yet, #5.
+- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first and one open PR — the check `issue-link` (`.github/workflows/issue-link.yml`), required by `protect-main`: a PR merges only from branch `<n>-<slug>`, linked to open issue `n`, with no other open PR linked to it. A branch with no PR is not caught; it cannot reach `main`.
 
 ## E2. Standard tools are used directly; scripts exist for multi-step sequences
 
@@ -26,12 +27,12 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 
 ## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.sh`
 
-- `scripts/issue.sh start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress.
-- After the PR merges, `scripts/issue.sh finish <n> [--not-planned]`, run from the main checkout, removes the worktree and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
+- `scripts/issue.sh start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
+- After the PR merges or is closed, `scripts/issue.sh finish <n> [--not-planned]`, run from the main checkout, removes the worktrees and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
 - GitHub deletes the remote branch on merge (repo setting); the project moves closed issues to Done.
 - **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.
-- **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `finish` deletes merged remote branches.
-- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches what its PR merged.
+- **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `start` and `finish` delete the remote branches of closed or merged PRs.
+- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches the head its merged or closed PR recorded.
 
 ## E5. A PR shows its progress: draft until reviewed, then labelled
 

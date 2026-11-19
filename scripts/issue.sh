@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Start or finish work on an issue (agent-contracts/env.md E4).
-#   issue.sh start <n> <slug>          linked branch <n>-<slug>, its worktree, card to In Progress
-#   issue.sh finish <n> [--not-planned] after merge: remove worktree and branches, close the issue
-#                                       with the right reason, fast-forward main
+#   issue.sh start <n> <slug>          linked branch <n>-<slug>, its worktree, card to In Progress;
+#                                       refuses while the issue has an open PR or a branch without one,
+#                                       and first removes branches of its closed PRs
+#   issue.sh finish <n> [--not-planned] after the PR merged or closed: remove worktrees and branches,
+#                                       close the issue with the right reason, fast-forward main
 set -euo pipefail
 
 OWNER=dima-lurie
@@ -28,13 +30,69 @@ set_status() {  # <issue> <status option name>
     --field-id "$field_id" --single-select-option-id "$option_id" >/dev/null
 }
 
+# Branches of issue <n>, local or on origin.
+issue_branches() {
+  g fetch -q --prune origin
+  { g for-each-ref --format='%(refname:lstrip=2)' "refs/heads/$1-*"
+    g for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/$1-*"; } | sort -u
+}
+
+# The PR of branch <b> as "number state head-oid": its open PR if any, else the latest; nothing if none.
+branch_pr() {
+  gh pr list --head "$1" --state all --json number,state,headRefOid \
+    --jq '(map(select(.state == "OPEN")) | first) // (sort_by(.number) | last) // empty
+          | "\(.number) \(.state) \(.headRefOid)"'
+}
+
+# Dies unless branch <b>'s local and remote refs are at <oid>, the head its PR <pr> recorded.
+check_refs() {
+  local ref
+  for ref in "refs/heads/$1" "refs/remotes/origin/$1"; do
+    if g show-ref -q --verify "$ref" && [[ $(g rev-parse "$ref") != "$2" ]]; then
+      die "$ref differs from the head PR #$3 recorded; not deleting anything"
+    fi
+  done
+}
+
+# Removes branch <b>: its worktree, then the local and the remote branch.
+remove_branch() {
+  local wt
+  wt=$(g worktree list --porcelain | awk -v ref="refs/heads/$1" \
+    '/^worktree /{p=substr($0, 10)} $0 == "branch " ref {print p}')
+  if [[ -n $wt ]]; then
+    g worktree remove "$wt" || die "$wt has changes or untracked files; clean it and rerun"
+    echo "removed worktree $wt"
+  fi
+  if g show-ref -q --verify "refs/heads/$1"; then
+    g branch -q -D "$1"
+    echo "deleted local branch $1"
+  fi
+  if g show-ref -q --verify "refs/remotes/origin/$1"; then
+    g push -q origin --delete "$1"
+    echo "deleted remote branch $1"
+  fi
+}
+
+# An issue has one branch in progress and at most one open PR (E1). Branches of closed or
+# merged PRs are removed first; every check runs before anything is deleted.
 start() {
-  local n=$1 slug=$2 branch path
+  local n=$1 slug=$2 branch path open branches b pr num state oid stale=""
   branch="$n-$slug"
   path="$worktrees_dir/$repo-$branch"
   [[ $(gh issue view "$n" --json state --jq .state) == OPEN ]] || die "issue #$n is not open"
-  g fetch -q origin
-  g show-ref -q --verify "refs/remotes/origin/$branch" && die "branch $branch already exists"
+  open=$(gh pr list --state open --limit 200 --json number,closingIssuesReferences \
+    --jq "[.[] | select(any(.closingIssuesReferences[]; .number == $n)) | \"#\(.number)\"] | join(\", \")")
+  [[ -z $open ]] || die "issue #$n already has open PR $open; continue in its worktree"
+  branches=$(issue_branches "$n")
+  for b in $branches; do
+    pr=$(branch_pr "$b")
+    [[ -n $pr ]] || die "branch $b has no PR yet; continue in it, or delete it by hand"
+    read -r num state oid <<<"$pr"
+    [[ $state != OPEN ]] || die "branch $b has open PR #$num; continue in its worktree"
+    check_refs "$b" "$oid" "$num"
+    stale="$stale $b"
+  done
+  for b in $stale; do remove_branch "$b"; done
   [[ -e $path ]] && die "$path already exists"
   gh issue develop "$n" --name "$branch" --base main >/dev/null
   g fetch -q origin "$branch"
@@ -44,43 +102,20 @@ start() {
   echo "issue #$n: branch $branch, worktree $path, status In Progress"
 }
 
-# Stops at the first problem, before deleting anything: every branch is checked
-# against its merged PR first, then worktrees and branches are removed.
+# Stops at the first problem, before deleting anything: every branch is checked against
+# its merged or closed PR first, then worktrees and branches are removed.
 finish() {
-  local n=$1 reason=$2 branches b ref pr pr_oid wt state got merged=0
-  g fetch -q --prune origin
-  branches=$( { g for-each-ref --format='%(refname:lstrip=2)' "refs/heads/$n-*"
-                g for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/$n-*"; } | sort -u)
-
+  local n=$1 reason=$2 branches b pr num state oid got merged=0
+  branches=$(issue_branches "$n")
   for b in $branches; do
-    pr=$(gh pr list --head "$b" --state merged --json number,headRefOid --jq '.[0] // empty')
-    [[ -n $pr ]] || die "branch $b has no merged PR; not deleting anything (delete it by hand if abandoned)"
-    pr_oid=$(jq -r .headRefOid <<<"$pr")
-    for ref in "refs/heads/$b" "refs/remotes/origin/$b"; do
-      if g show-ref -q --verify "$ref"; then
-        [[ $(g rev-parse "$ref") == "$pr_oid" ]] \
-          || die "$ref differs from what PR #$(jq -r .number <<<"$pr") merged; not deleting anything"
-      fi
-    done
-    merged=$((merged + 1))
+    pr=$(branch_pr "$b")
+    [[ -n $pr ]] || die "branch $b has no PR; not deleting anything (delete it by hand if abandoned)"
+    read -r num state oid <<<"$pr"
+    [[ $state != OPEN ]] || die "branch $b has open PR #$num; merge or close it first"
+    check_refs "$b" "$oid" "$num"
+    if [[ $state == MERGED ]]; then merged=$((merged + 1)); fi
   done
-
-  for b in $branches; do
-    wt=$(g worktree list --porcelain | awk -v ref="refs/heads/$b" \
-      '/^worktree /{p=substr($0, 10)} $0 == "branch " ref {print p}')
-    if [[ -n $wt ]]; then
-      g worktree remove "$wt" || die "$wt has changes or untracked files; clean it and rerun"
-      echo "removed worktree $wt"
-    fi
-    if g show-ref -q --verify "refs/heads/$b"; then
-      g branch -q -D "$b"
-      echo "deleted local branch $b"
-    fi
-    if g show-ref -q --verify "refs/remotes/origin/$b"; then
-      g push -q origin --delete "$b"
-      echo "deleted remote branch $b"
-    fi
-  done
+  for b in $branches; do remove_branch "$b"; done
 
   # Merging a linked branch closes its issue as completed, whatever was intended;
   # that is the one closed state rewritten. Other close reasons set by hand are kept.
