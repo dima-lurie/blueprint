@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import issue
-from issue import PR, CommandFailed, GitHub, branch_pr, execute
+from issue import PR, CommandFailed, GitHub, Refusal, branch_pr, execute
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -497,3 +497,98 @@ def test_branch_pr_prefers_open_then_latest() -> None:
         == 2
     )
     assert branch_pr([PR(1, "CLOSED", "a"), PR(3, "MERGED", "c")]).number == 3
+
+
+# the real GitHub class, against gh output in the shape recorded from the live repo
+
+
+def recorded_gh(
+    monkeypatch: pytest.MonkeyPatch, outputs: dict[str, str]
+) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    def fake_run(argv: list[str], cwd: Path) -> str:
+        calls.append(argv)
+        return outputs.get(" ".join(argv[1:3]), "")
+
+    monkeypatch.setattr(issue, "run", fake_run)
+    return calls
+
+
+def ref(n: int) -> str:
+    return f'{{"id": "I_{n}", "number": {n}, "repository": {{"name": "blueprint"}}, "url": "u"}}'
+
+
+def test_github_reads_issue_and_pr_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded_gh(
+        monkeypatch,
+        {
+            "issue view": '{"state": "OPEN", "stateReason": ""}',
+            "pr list": f"""[
+              {{"number": 27, "closingIssuesReferences": [{ref(10)}]}},
+              {{"number": 26, "closingIssuesReferences": [{ref(24)}, {ref(10)}]}},
+              {{"number": 25, "closingIssuesReferences": []}}
+            ]""",
+        },
+    )
+    gh = GitHub(Path("."))
+
+    assert gh.issue_state(10) == ("OPEN", "")
+    assert gh.open_prs_linked(10) == [27, 26]
+    assert gh.open_prs_linked(24) == [26]
+
+
+def test_github_reads_prs_of_a_branch(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded_gh(
+        monkeypatch,
+        {"pr list": '[{"headRefOid": "f39d0b8", "number": 12, "state": "MERGED"}]'},
+    )
+
+    assert GitHub(Path(".")).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
+
+
+PROJECT_OUTPUTS = {
+    "project field-list": """{"fields": [
+        {"id": "F_title", "name": "Title", "type": "ProjectV2Field"},
+        {"id": "F_status", "name": "Status", "type": "ProjectV2SingleSelectField",
+         "options": [{"id": "o_todo", "name": "Todo"}, {"id": "o_prog", "name": "In Progress"}]}
+    ], "totalCount": 2}""",
+    "project view": '{"id": "P_1", "number": 3, "title": "Blueprint"}',
+    "project item-list": """{"items": [
+        {"id": "I_draft", "content": {"type": "DraftIssue", "title": "x"}},
+        {"id": "I_2", "content": {"type": "Issue", "number": 2, "title": "y"}},
+        {"id": "I_10", "content": {"type": "Issue", "number": 10, "title": "z"}}
+    ], "totalCount": 3}""",
+}
+
+
+def test_github_set_status_edits_the_issue_item(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = recorded_gh(monkeypatch, PROJECT_OUTPUTS)
+
+    GitHub(Path(".")).set_status(10, "In Progress")
+
+    assert calls[-1] == [
+        "gh", "project", "item-edit", "--project-id", "P_1", "--id", "I_10",
+        "--field-id", "F_status", "--single-select-option-id", "o_prog",
+    ]  # fmt: skip
+
+
+def test_github_set_status_refuses_an_issue_not_on_the_project(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded_gh(monkeypatch, PROJECT_OUTPUTS)
+
+    with pytest.raises(Refusal) as e:
+        GitHub(Path(".")).set_status(99, "In Progress")
+    assert e.value.code == "not_on_project"
+
+
+def test_github_set_status_names_a_missing_option(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded_gh(monkeypatch, PROJECT_OUTPUTS)
+
+    with pytest.raises(RuntimeError, match="no Status option 'Blocked'"):
+        GitHub(Path(".")).set_status(10, "Blocked")
