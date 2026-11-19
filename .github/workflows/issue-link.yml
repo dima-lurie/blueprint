@@ -25,7 +25,7 @@ jobs:
           n=${BASH_REMATCH[1]}
           linked=$(gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number')
           grep -qx "$n" <<<"$linked" \
-            || fail "PR is not linked to issue #$n; create the branch with gh issue develop, or add 'Closes #$n'"
+            || fail "PR is not linked to issue #$n; add 'Closes #$n' to the body (a sidebar link needs a rerun of this check)"
           [[ $(gh issue view "$n" --json state --jq .state) == OPEN ]] || fail "issue #$n is not open"
           others=$(gh pr list --state open --limit 200 --json number,closingIssuesReferences --jq \
             "[.[] | select(.number != $PR and any(.closingIssuesReferences[]; .number == $n)) | \"#\(.number)\"] | join(\", \")")

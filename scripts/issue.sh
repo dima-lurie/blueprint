@@ -49,7 +49,7 @@ check_refs() {
   local ref
   for ref in "refs/heads/$1" "refs/remotes/origin/$1"; do
     if g show-ref -q --verify "$ref" && [[ $(g rev-parse "$ref") != "$2" ]]; then
-      die "$ref is not at the head PR #$3 recorded (commits since, or a new branch reusing its name); not deleting anything"
+      die "$ref is not at the head PR #$3 recorded (commits since, or a new branch reusing its name); not deleting anything (delete it by hand if abandoned)"
     fi
   done
 }
