@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Start or finish work on an issue (agent-contracts/env.md E4).
 
     uv run scripts/issue.py start <n> <slug>
