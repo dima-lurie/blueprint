@@ -1,0 +1,19 @@
+# Repo tooling only: scripts/ and their tests (agent-contracts/env.md E2). Not a package.
+[project]
+name = "blueprint-tools"
+version = "0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+
+[tool.ruff]
+src = ["scripts"]

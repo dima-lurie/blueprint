@@ -1,0 +1,405 @@
+"""Start or finish work on an issue (agent-contracts/env.md E4).
+
+    uv run scripts/issue.py start <n> <slug>
+    uv run scripts/issue.py finish <n> [--not-planned]
+
+Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+OWNER = "dima-lurie"
+PROJECT = "3"
+
+
+class ErrorCode(StrEnum):
+    USAGE = "usage"
+    ISSUE_NOT_OPEN = "issue_not_open"
+    OPEN_PR = "open_pr"
+    BRANCH_WITHOUT_PR = "branch_without_pr"
+    BRANCH_MOVED = "branch_moved"
+    PATH_EXISTS = "path_exists"
+    DIRTY_WORKTREE = "dirty_worktree"
+    NO_MERGED_PR = "no_merged_pr"
+    NOT_ON_PROJECT = "not_on_project"
+    COMMAND_FAILED = "command_failed"
+    INTERNAL = "internal"
+
+
+class Refusal(Exception):
+    def __init__(
+        self,
+        code: ErrorCode,
+        message: str,
+        hint: str | None = None,
+        field: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.hint = hint
+        self.field = field
+
+
+class CommandFailed(Exception):
+    def __init__(self, argv: list[str], stderr: str) -> None:
+        super().__init__(f"{' '.join(argv)}: {stderr.strip()}")
+
+
+def run(argv: list[str], cwd: Path) -> str:
+    proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise CommandFailed(argv, proc.stderr or proc.stdout)
+    return proc.stdout
+
+
+@dataclass(frozen=True)
+class PR:
+    number: int
+    state: str  # OPEN, CLOSED or MERGED
+    head: str
+
+
+class GitHub:
+    def __init__(self, repo_dir: Path) -> None:
+        self.repo_dir = repo_dir
+
+    def _gh(self, *args: str) -> str:
+        return run(["gh", *args], self.repo_dir)
+
+    def _json(self, *args: str) -> Any:
+        return json.loads(self._gh(*args))
+
+    def issue_state(self, n: int) -> tuple[str, str]:
+        data = self._json("issue", "view", str(n), "--json", "state,stateReason")
+        return data["state"], data.get("stateReason") or ""
+
+    def open_prs_linked(self, n: int) -> list[int]:
+        prs = self._json(
+            "pr", "list", "--state", "open", "--limit", "200",
+            "--json", "number,closingIssuesReferences",
+        )  # fmt: skip
+        return [
+            pr["number"]
+            for pr in prs
+            if any(ref["number"] == n for ref in pr["closingIssuesReferences"])
+        ]
+
+    def prs_of_branch(self, branch: str) -> list[PR]:
+        prs = self._json(
+            "pr",
+            "list",
+            "--head",
+            branch,
+            "--state",
+            "all",
+            "--json",
+            "number,state,headRefOid",
+        )
+        return [PR(p["number"], p["state"], p["headRefOid"]) for p in prs]
+
+    def develop(self, n: int, branch: str) -> None:
+        self._gh("issue", "develop", str(n), "--name", branch, "--base", "main")
+
+    def close(self, n: int, reason: str) -> None:
+        self._gh("issue", "close", str(n), "--reason", reason)
+
+    def reopen(self, n: int) -> None:
+        self._gh("issue", "reopen", str(n))
+
+    def set_status(self, n: int, status: str) -> None:
+        fields = self._json(
+            "project", "field-list", PROJECT, "--owner", OWNER, "--format", "json"
+        )
+        project_id = self._json(
+            "project", "view", PROJECT, "--owner", OWNER, "--format", "json"
+        )["id"]
+        status_field = next(f for f in fields["fields"] if f["name"] == "Status")
+        option = next(o for o in status_field["options"] if o["name"] == status)
+        items = self._json(
+            "project",
+            "item-list",
+            PROJECT,
+            "--owner",
+            OWNER,
+            "--limit",
+            "500",
+            "--format",
+            "json",
+        )["items"]
+        item = next(
+            (
+                i
+                for i in items
+                if i.get("content", {}).get("type") == "Issue"
+                and i["content"].get("number") == n
+            ),
+            None,
+        )
+        if item is None:
+            raise Refusal(
+                ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project {PROJECT}"
+            )
+        self._gh(
+            "project", "item-edit", "--project-id", project_id, "--id", item["id"],
+            "--field-id", status_field["id"], "--single-select-option-id", option["id"],
+        )  # fmt: skip
+
+
+# A branch name can be reused, so it can have several PRs: its open one counts, else the latest.
+def branch_pr(prs: list[PR]) -> PR | None:
+    return next((p for p in prs if p.state == "OPEN"), None) or max(
+        prs, key=lambda p: p.number, default=None
+    )
+
+
+@dataclass
+class Repo:
+    main_dir: Path
+    removed: list[dict[str, str]] = field(default_factory=list)
+
+    @classmethod
+    def at(cls, cwd: Path) -> "Repo":
+        common = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd
+        )
+        return cls(Path(common.strip()).parent)
+
+    @property
+    def worktrees_dir(self) -> Path:
+        return self.main_dir.parent / f"{self.main_dir.name}-worktrees"
+
+    def worktree_path(self, branch: str) -> Path:
+        return self.worktrees_dir / f"{self.main_dir.name}-{branch}"
+
+    def git(self, *args: str) -> str:
+        return run(["git", *args], self.main_dir)
+
+    def oid(self, ref: str) -> str | None:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+            cwd=self.main_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return proc.stdout.strip() if proc.returncode == 0 else None
+
+    def issue_branches(self, n: int) -> list[str]:
+        self.git("fetch", "-q", "--prune", "origin")
+        local = self.git(
+            "for-each-ref", "--format=%(refname:lstrip=2)", f"refs/heads/{n}-*"
+        )
+        remote = self.git(
+            "for-each-ref", "--format=%(refname:lstrip=3)", f"refs/remotes/origin/{n}-*"
+        )
+        return sorted(set(local.split()) | set(remote.split()))
+
+    def worktree_of(self, branch: str) -> Path | None:
+        path = None
+        for line in self.git("worktree", "list", "--porcelain").splitlines():
+            if line.startswith("worktree "):
+                path = Path(line.removeprefix("worktree "))
+            elif line == f"branch refs/heads/{branch}":
+                return path
+        return None
+
+    def check_removable(self, branch: str, pr: PR) -> None:
+        """Every check that removing the branch depends on, so a refusal deletes nothing."""
+        for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
+            oid = self.oid(ref)
+            if oid is not None and oid != pr.head:
+                raise Refusal(
+                    ErrorCode.BRANCH_MOVED,
+                    f"{ref} is not at the head PR #{pr.number} recorded "
+                    "(commits since, or a new branch reusing its name); not deleting anything",
+                    hint="delete it by hand if abandoned",
+                )
+        wt = self.worktree_of(branch)
+        if wt is not None and run(["git", "status", "--porcelain"], wt).strip():
+            raise Refusal(
+                ErrorCode.DIRTY_WORKTREE,
+                f"{wt} has changes or untracked files; not deleting anything",
+                hint="clean it and rerun",
+            )
+
+    def remove_branch(self, branch: str) -> None:
+        done = {"branch": branch}
+        self.removed.append(done)
+        wt = self.worktree_of(branch)
+        if wt is not None:
+            self.git("worktree", "remove", str(wt))
+            done["worktree"] = str(wt)
+        if self.oid(f"refs/heads/{branch}") is not None:
+            self.git("branch", "-q", "-D", branch)
+            done["local"] = "deleted"
+        if self.oid(f"refs/remotes/origin/{branch}") is not None:
+            self.git("push", "-q", "origin", "--delete", branch)
+            done["remote"] = "deleted"
+
+
+def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
+    branch = f"{n}-{slug}"
+    path = repo.worktree_path(branch)
+    if gh.issue_state(n)[0] != "OPEN":
+        raise Refusal(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
+    if open_prs := gh.open_prs_linked(n):
+        raise Refusal(
+            ErrorCode.OPEN_PR,
+            f"issue #{n} already has open PR {', '.join(f'#{p}' for p in open_prs)}",
+            hint="continue in its worktree",
+        )
+    stale = []
+    for b in repo.issue_branches(n):
+        pr = branch_pr(gh.prs_of_branch(b))
+        if pr is None:
+            raise Refusal(
+                ErrorCode.BRANCH_WITHOUT_PR,
+                f"branch {b} has no PR yet",
+                hint="continue in it, or delete it by hand",
+            )
+        if pr.state == "OPEN":
+            raise Refusal(
+                ErrorCode.OPEN_PR,
+                f"branch {b} has open PR #{pr.number}",
+                hint="continue in its worktree",
+            )
+        repo.check_removable(b, pr)
+        stale.append(b)
+    reused = {wt.resolve() for b in stale if (wt := repo.worktree_of(b)) is not None}
+    if path.exists() and path.resolve() not in reused:
+        raise Refusal(ErrorCode.PATH_EXISTS, f"{path} already exists")
+
+    for b in stale:
+        repo.remove_branch(b)
+    gh.develop(n, branch)
+    repo.git("fetch", "-q", "origin", branch)
+    repo.worktrees_dir.mkdir(exist_ok=True)
+    repo.git("worktree", "add", "-q", str(path), branch)
+    gh.set_status(n, "In Progress")
+    return {
+        "issue": n,
+        "branch": branch,
+        "worktree": str(path),
+        "status": "In Progress",
+    }
+
+
+def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
+    # Every branch and the close reason are checked before anything is deleted.
+    branches = repo.issue_branches(n)
+    merged = 0
+    for b in branches:
+        pr = branch_pr(gh.prs_of_branch(b))
+        if pr is None:
+            raise Refusal(
+                ErrorCode.BRANCH_WITHOUT_PR,
+                f"branch {b} has no PR; not deleting anything",
+                hint="delete it by hand if abandoned",
+            )
+        if pr.state == "OPEN":
+            raise Refusal(
+                ErrorCode.OPEN_PR,
+                f"branch {b} has open PR #{pr.number}",
+                hint="merge or close it first",
+            )
+        repo.check_removable(b, pr)
+        merged += pr.state == "MERGED"
+    state, state_reason = gh.issue_state(n)
+    if state == "OPEN" and reason == "completed" and merged == 0:
+        raise Refusal(
+            ErrorCode.NO_MERGED_PR,
+            f"issue #{n} has no merged branch",
+            hint="pass --not-planned to close it unmerged",
+        )
+
+    for b in branches:
+        repo.remove_branch(b)
+
+    # Merging a linked branch closes its issue as completed, whatever was intended;
+    # that is the one closed state rewritten. Other close reasons set by hand are kept.
+    if state == "OPEN":
+        gh.close(n, reason)
+    elif state_reason == "COMPLETED" and reason == "not planned":
+        gh.reopen(n)
+        gh.close(n, reason)
+    state, state_reason = gh.issue_state(n)
+    result: dict[str, Any] = {"issue": n, "state": state, "state_reason": state_reason}
+
+    if repo.git("branch", "--show-current").strip() == "main":
+        try:
+            repo.git("merge", "-q", "--ff-only", "origin/main")
+        except CommandFailed as e:
+            result["warnings"] = [
+                f"could not fast-forward main in {repo.main_dir}: {e}"
+            ]
+    return result
+
+
+def parse_issue_number(arg: str) -> int:
+    if not re.fullmatch(r"[0-9]+", arg):
+        raise Refusal(ErrorCode.USAGE, f"issue number must be digits: {arg}", field="n")
+    return int(arg)
+
+
+USAGE = "issue.py start <n> <slug> | finish <n> [--not-planned]"
+
+
+def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
+    match argv:
+        case ["start", n, slug]:
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
+                raise Refusal(
+                    ErrorCode.USAGE,
+                    f"slug must be lowercase letters, digits and dashes: {slug}",
+                    field="slug",
+                )
+            return start(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), slug)
+        case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
+            reason = "not planned" if rest else "completed"
+            return finish(
+                repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason
+            )
+        case _:
+            raise Refusal(ErrorCode.USAGE, f"usage: {USAGE}")
+
+
+def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, Any]:
+    repo: Repo | None = None
+    try:
+        repo = Repo.at(cwd)
+        envelope = {"ok": True, **dispatch(argv, repo, gh)}
+    except Refusal as e:
+        envelope: dict[str, Any] = {"ok": False, "error": e.code, "message": e.message}
+        if e.hint:
+            envelope["hint"] = e.hint
+        if e.field:
+            envelope["field"] = e.field
+    except CommandFailed as e:
+        envelope = {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e)}
+    except Exception as e:  # noqa: BLE001 - the caller gets an envelope, never a traceback
+        envelope = {
+            "ok": False,
+            "error": ErrorCode.INTERNAL,
+            "message": f"{type(e).__name__}: {e}",
+        }
+    if repo is not None and repo.removed:
+        envelope["removed"] = repo.removed
+    return envelope
+
+
+def main() -> int:
+    result = execute(sys.argv[1:], Path.cwd())
+    print(json.dumps(result, indent=2))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
