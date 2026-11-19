@@ -15,9 +15,10 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 
 - git and gh are run as-is. Contracts state only the project-specific parts (labels, project, form headings).
 - A sequence of several steps that must run in order — starting or finishing work on an issue — gets one script, so no step is skipped.
-- **Why:** the agent already knows standard tools, so a wrapper adds names to learn without adding knowledge. Skipped steps are what actually fails.
+- Scripts are Python, stdlib only, with inline script metadata so `uv run scripts/<name>.py` does not install the dev tools first, and tested with pytest (`uv run pytest`) against a temporary git repo and a fake GitHub. A script prints one JSON object; a refusal is `{"ok": false, "error", "message", "hint"}`.
+- **Why:** the agent already knows standard tools, so a wrapper adds names to learn without adding knowledge. Skipped steps are what actually fails. A script's refusal and cleanup paths are proven by tests, not by throwaway issues and PRs on GitHub.
 - **Overrides global:** check for / prefer Makefile targets.
-- **Enforced by:** `scripts/issue.sh` runs the start/finish sequence (E4); using it is judgement.
+- **Enforced by:** `scripts/issue.py` runs the start/finish sequence (E4); using it is judgement. The check `tests` (`.github/workflows/tests.yml`: ruff and pytest), required by `protect-main`. It runs the PR's own copy of the workflow (`pull_request`), so unlike `issue-link` a PR can weaken it; the review catches that.
 
 ## E3. Work is tracked as issues on the Blueprint project
 
@@ -25,14 +26,14 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - **Why:** the issue is the frozen ask; the project holds status, priority and size, so those facts have one home.
 - **Enforced by:** nothing (convention).
 
-## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.sh`
+## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.py`
 
-- `scripts/issue.sh start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
-- After the PR merges or is closed, `scripts/issue.sh finish <n> [--not-planned]`, run from the main checkout, removes the worktrees and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
+- `uv run scripts/issue.py start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
+- After the PR merges or is closed, `uv run scripts/issue.py finish <n> [--not-planned]`, run from the main checkout, removes the worktrees and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
 - GitHub deletes the remote branch on merge (repo setting); the project moves closed issues to Done.
 - **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.
 - **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `start` and `finish` delete the remote branches of closed or merged PRs.
-- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches the head its merged or closed PR recorded.
+- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches the head its merged or closed PR recorded and every worktree it would remove is clean.
 
 ## E5. A PR shows its progress: draft until reviewed, then labelled
 
