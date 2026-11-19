@@ -32,6 +32,8 @@ class ErrorCode(StrEnum):
     PATH_EXISTS = "path_exists"
     DIRTY_WORKTREE = "dirty_worktree"
     LOCKED_WORKTREE = "locked_worktree"
+    MISSING_WORKTREE = "missing_worktree"
+    CHECKED_OUT_IN_MAIN = "checked_out_in_main"
     NO_MERGED_PR = "no_merged_pr"
     NOT_ON_PROJECT = "not_on_project"
     COMMAND_FAILED = "command_failed"
@@ -272,6 +274,18 @@ class Repo:
         if entry is None:
             return
         wt = entry["worktree"]
+        if Path(wt).resolve() == self.main_dir.resolve():
+            raise Refusal(
+                ErrorCode.CHECKED_OUT_IN_MAIN,
+                f"{branch} is checked out in the main checkout; not deleting anything",
+                hint=f"git -C {wt} switch main, then rerun",
+            )
+        if "prunable" in entry or not Path(wt).is_dir():
+            raise Refusal(
+                ErrorCode.MISSING_WORKTREE,
+                f"{wt} is gone but still registered; not deleting anything",
+                hint="git worktree prune, then rerun",
+            )
         if "locked" in entry:
             raise Refusal(
                 ErrorCode.LOCKED_WORKTREE,

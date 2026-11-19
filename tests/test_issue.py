@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -266,6 +267,31 @@ def test_finish_refuses_locked_worktree_before_deleting(world: World) -> None:
     assert result["error"] == "locked_worktree"
     assert "removed" not in result
     assert world.branches() == (["7-work", "main"], ["7-work", "main"])
+
+
+def test_finish_refuses_a_worktree_deleted_by_hand(world: World) -> None:
+    pr = world.open_pr(started(world))
+    pr.state = "CLOSED"
+    shutil.rmtree(world.worktree("7-work"))
+
+    result = world.run("finish", "7", "--not-planned")
+
+    assert result["error"] == "missing_worktree"
+    assert world.branches() == (["7-work", "main"], ["7-work", "main"])
+
+
+def test_finish_refuses_a_branch_checked_out_in_the_main_checkout(world: World) -> None:
+    first = world.open_pr(started(world, "a"))
+    first.state = "CLOSED"
+    git(world.main, "switch", "-q", "-c", "7-b")  # sorts after 7-a
+    git(world.main, "push", "-q", "origin", "7-b")
+    head = git(world.main, "rev-parse", "HEAD")
+    world.gh.prs.append(FakePR(200, "7-b", "CLOSED", head, 7))
+
+    result = world.run("finish", "7", "--not-planned")
+
+    assert result["error"] == "checked_out_in_main"
+    assert world.branches() == (["7-a", "7-b", "main"], ["7-a", "7-b", "main"])
 
 
 def test_start_refuses_dirty_worktree_of_closed_pr_before_deleting(
