@@ -29,6 +29,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 19. **Inside a design session a unit is simply replaced.** No superseding and no renumbering while the design is still open; an idea that was dropped moves to a rejected approach when it is worth keeping. Superseding only concerns what has reached `main`.
 20. **`design` owns meaning; `build` only places units.** `design` works with the user and ends when every unit is confirmed and no open question remains. `build` takes the brief and the current record and decides, per unit, whether it is new, a revision or a retirement, whether it contradicts a unit the session did not touch, and whether it is pure. `build` never invents or resolves: a conflict or a gap goes back to `design`. A design on an existing record starts from that record; `build` refuses if the record moved since.
 21. **The build step runs two agents.** A builder places the units and must pass the CLI checks. A reviewer, which sees only the brief and the record diff, reports any unit whose meaning changed and any conflict the builder missed; it fixes nothing. Why: a writer judging its own work tends to approve it.
+22. **Unit ids are `D003.01`: kind, number, revision.** `D` decision, `C` constraint, `R` rejected approach. The number is the unit's identity for life and is never reused after the unit is retired; references use the number alone (`D003`). The revision is zero-padded, starts at `.01` and is set by the CLI at build, once per change that reaches `main`; a revised unit carries the hash of the `main` commit that held its previous form. A new number is used only for a structural change (units merged or split), and only that case carries the `supersedes` pointer of #14.
 
 ## Parked
 
@@ -37,7 +38,6 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 ## Tentative
 
 - The brief is one structured JSON file per unit, written through the CLI; `build` is given its location and reads it through the CLI. Where it lives (system tmp or the worktree) is not settled.
-- Unit ids carry a revision (`D003.2`): the number is the unit's identity and stays; the revision counts how many times it changed on `main`. Would change the pointer format in #14.
 
 ## Open
 
