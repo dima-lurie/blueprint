@@ -47,6 +47,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 37. **Exploring is required.** It may draw on anything relevant: the code, online guidance and documentation, other records. Findings go to the brief as notes, never as units.
 38. **Past decisions are read from git on demand.** At the scope beat the CLI gives the design session a list of the record's earlier unit forms and retired units, one line each (id, title, date); the full text of any of them comes on request. The CLI builds this from git, including the tree of units merged or split; nothing of the past is stored in the record. Why: a session that sees only the current state may re-propose what was already replaced. On a clone without history the CLI says so.
 39. **Records live in the repo of the code they describe.** No separate records repo and no submodule (#41, not planned). Why: a decision and the code that implements it travel together in one PR; a repo that is made public has public records, and there is no need to hide them.
+40. **One flow; the CLI decides when a change takes the short path.** At close the CLI looks at the brief; when it holds only revisions of existing units it offers the short path: the CLI places the revisions itself and the builder is skipped; the reviewer still runs. A new unit, a retirement, a merge or a split takes the full path. The agent cannot choose the short path. Why: no second flow to maintain, and an agent would tend to call any change small (#39).
 
 ## Parked
 
@@ -57,12 +58,12 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
+- Each step of a workflow is its own instruction file; a skill knows only its current step, and the CLI's reply names the file to read next. The workflow graph lives in the CLI.
 - No stored hash or index of units: git already holds what changed, and an index would conflict on every branch. One check instead (#35): a unit whose content differs from `main` must carry a higher revision.
 - A record has a full name and a short name (`auth`); the short name is what outside references use.
 
 ## Open
 
-- A short path for a small change (#39).
 - A shared sentence shape for units, to revisit (#38).
 - When a record change reaches `main` relative to its implementation.
 - Adopting Blueprint on code that has no records (#40).
