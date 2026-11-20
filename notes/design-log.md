@@ -41,6 +41,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 31. **The record is a schema'd data file, not Markdown.** The agent passes field content; the CLI owns the document's structure. Why: parsing fields out of Markdown needs regex validators, and validation and migrations become hard; the reader is the agent, and a human rarely reads the file. The LLM keeps the judgement; defining the document is the CLI's job.
 32. **A record is a folder of JSON: one file per unit, plus `record.json`.** `record.json` holds the name, short name, schema version and target types. The agent never opens the files: the CLI loads the whole record or the units asked for and passes them on. Why: one unit can be referenced and read without parsing the rest; a unit's history is its file's git log; branches adding different units do not conflict; the shape matches the brief. Two parallel branches taking the same number meet as a git conflict when the second merges, and the later one is renumbered.
 33. **Record types are lists of required topics, held in the CLI.** The unit stays universal, with one optional field, `topic`. A target type (skill, code, …) is a pydantic model in the CLI: its required topics, each described. `design start` lists the types with a description; the agent names the ones in scope and gets their topics and schema. `build` refuses while a required topic has no unit and is not marked not-applicable with a reason. For a generated target the record must be complete, so its inputs and outputs are intent, not implementation detail.
+34. **A system is a record type whose parts are other records.** Its required topics are its purpose, its components (each with its type), who is responsible for what, and the conventions all components share. A component's record names the system as its parent. A decision lives at the highest level it applies to: the system record when it binds more than one component, otherwise the component's. Designing a component starts from its parent: the CLI loads the system's units as read-only context and `build` checks the component against them. One brief may hold units for several records; each unit names its destination. A component record may be incomplete — seeded by a system session — and cannot be implemented until its required topics are covered.
 
 ## Parked
 
@@ -54,7 +55,6 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Open
 
-- System-level design: a session that designs a whole system and parts of its components. Proposal: a `system` record type whose topics include its components; component records name it as parent; a decision lives at the highest level it applies to; one brief may hold units for several records.
 - Relationships between records (#32).
 - How to verify that the built record represents the decisions of the design session.
 - Purity (#16) against #4 ("implementation decisions included") and #11 (anchor labels in the record) — to settle with the implement step.
