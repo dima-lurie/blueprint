@@ -27,6 +27,8 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 17. **Anything verified goes through the CLI.** A check that is decided to be needed is a CLI command; a failure returns a hint that tells the model what to fix, which keeps the session context small.
 18. **Units get their final form during design.** When something settles, the agent says it is settling a unit, writes it to the brief and shows it; the user confirms the meaning then. The brief interruption is accepted as long as it is communicated clearly.
 19. **Inside a design session a unit is simply replaced.** No superseding and no renumbering while the design is still open; an idea that was dropped moves to a rejected approach when it is worth keeping. Superseding only concerns what has reached `main`.
+20. **`design` owns meaning; `build` only places units.** `design` works with the user and ends when every unit is confirmed and no open question remains. `build` takes the brief and the current record and decides, per unit, whether it is new, a revision or a retirement, whether it contradicts a unit the session did not touch, and whether it is pure. `build` never invents or resolves: a conflict or a gap goes back to `design`. A design on an existing record starts from that record; `build` refuses if the record moved since.
+21. **The build step runs two agents.** A builder places the units and must pass the CLI checks. A reviewer, which sees only the brief and the record diff, reports any unit whose meaning changed and any conflict the builder missed; it fixes nothing. Why: a writer judging its own work tends to approve it.
 
 ## Parked
 
@@ -34,13 +36,11 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
-- `build` runs as a subagent that reads only the brief.
 - The brief is one structured JSON file per unit, written through the CLI; `build` is given its location and reads it through the CLI. Where it lives (system tmp or the worktree) is not settled.
 - Unit ids carry a revision (`D003.2`): the number is the unit's identity and stays; the revision counts how many times it changed on `main`. Would change the pointer format in #14.
 
 ## Open
 
-- The boundary between `design` and `build`, and whether verifying the built record is part of `build` or a separate agent.
 - Two branches allocating the same unit number.
 - How to verify that the built record represents the decisions of the design session.
 - Purity (#16) against #4 ("implementation decisions included") and #11 (anchor labels in the record) — to settle with the implement step.
