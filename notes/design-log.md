@@ -39,6 +39,8 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 29. **An internal error asks the user to report it.** No traceback is printed; the CLI saves the details to a local file and the hint tells the agent to tell the user and offer to file a bug on the Blueprint repo. The agent does not file it unasked: the report leaves the user's project.
 30. **The CLI is stateless; the stage is worked out from the files.** No stored stage that can go out of sync. A fact that cannot be worked out is stored on the thing it describes: confirmation on the unit, the reviewer's verdict with a fingerprint of what was reviewed. Every reply carries `next`, what can be done now, and `status` returns the same on demand. The CLI enforces the order.
 31. **The record is a schema'd data file, not Markdown.** The agent passes field content; the CLI owns the document's structure. Why: parsing fields out of Markdown needs regex validators, and validation and migrations become hard; the reader is the agent, and a human rarely reads the file. The LLM keeps the judgement; defining the document is the CLI's job.
+32. **A record is a folder of JSON: one file per unit, plus `record.json`.** `record.json` holds the name, short name, schema version and target types. The agent never opens the files: the CLI loads the whole record or the units asked for and passes them on. Why: one unit can be referenced and read without parsing the rest; a unit's history is its file's git log; branches adding different units do not conflict; the shape matches the brief. Two parallel branches taking the same number meet as a git conflict when the second merges, and the later one is renumbered.
+33. **Record types are lists of required topics, held in the CLI.** The unit stays universal, with one optional field, `topic`. A target type (skill, code, …) is a pydantic model in the CLI: its required topics, each described. `design start` lists the types with a description; the agent names the ones in scope and gets their topics and schema. `build` refuses while a required topic has no unit and is not marked not-applicable with a reason. For a generated target the record must be complete, so its inputs and outputs are intent, not implementation detail.
 
 ## Parked
 
@@ -47,14 +49,13 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
-- Record layout: JSON; a folder per record with one file per unit, plus a small record file (name, schema version). A human view is rendered on demand, never stored.
-- Record types: the unit stays universal. A target type (skill, code, …) is defined in the CLI as a list of required topics; a unit may name its `topic`; `build` refuses while a required topic has no unit and is not marked not-applicable.
+- No stored hash or index of units: git already holds what changed, and an index would conflict on every branch. One check instead (#35): a unit whose content differs from `main` must carry a higher revision.
 - A record has a full name and a short name (`auth`); the short name is what outside references use.
 
 ## Open
 
+- System-level design: a session that designs a whole system and parts of its components. Proposal: a `system` record type whose topics include its components; component records name it as parent; a decision lives at the highest level it applies to; one brief may hold units for several records.
 - Relationships between records (#32).
-- Two branches allocating the same unit number.
 - How to verify that the built record represents the decisions of the design session.
 - Purity (#16) against #4 ("implementation decisions included") and #11 (anchor labels in the record) — to settle with the implement step.
 - Whether a rejected approach ever leaves the record other than by being superseded.
