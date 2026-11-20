@@ -75,11 +75,11 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 An independent review of decisions 12–48. Each is a problem to settle, not a decision.
 
-- **Landing (#46).** One PR for record and code makes each PR consistent, not `main`: a PR branched earlier can change anchored code and merge cleanly, because `protect-main` does not require an up-to-date branch. `stale` (#8) is a mismatch on `main` by definition.
+- **Landing (#46).** One PR for record and code makes each PR consistent, not `main`: a PR branched earlier can change anchored code and merge cleanly, because `protect-main` does not require an up-to-date branch. `stale` (#8) is a mismatch on `main` by definition. *Moved to #43.*
 - **Enforcement is local (#24, #30, #42, #43).** The log, fingerprints, confirmations and the reviewer's verdict live in a git-ignored folder, so the PR cannot tell a unit that went through the session from one written by hand. #42 gives no way to recover a session after a file is fixed by hand.
 - **The hash on a revised unit (#14, #22, #25).** "The `main` commit that held its previous form" must be a commit known at build time (the merge base), not the head before merge. The file's git log already gives the history. Three names are in use: `supersedes`, the hash, `previous`. #14 is narrowed by #22 without saying so.
 - **The graph (#44).** "An arrow to the next" does not cover the loop in Discuss, Coverage sending back to Discuss, `build` bouncing to `design` (#20), or the short-path branch (#40). "Stage", "step" and "beat" are not related to each other.
-- **Reopening design after build, inside one PR (#19, #20, #22, #46).** Not defined: what "the record moved since" compares against, and whether a second build bumps the revision again.
+- **Reopening design after build, inside one PR (#19, #20, #22, #46).** Not defined: what "the record moved since" compares against, and whether a second build bumps the revision again. *Moved to #43.*
 - **Why JSON (#31).** "A human rarely reads the file" conflicts with the user reading the record diff as the backstop (#45, #46). A plain-text rendering in the PR would cover it.
 - **Record type against target type (#3, #33, #34).** The two terms are mixed, and nothing says where a record's targets are listed.
 - **Retirement (#14, #38).** A retired unit records no reason, and nothing covers units that refer to it.
@@ -92,6 +92,7 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 
 ## Open
 
+- The implement step: what the implementer is given and may not touch, proofs, generated targets, its flow. Left out of #28; its own issue (#43). #54 and #55 are the only decisions made for it.
 - How far skipping a step can be prevented: the CLI cannot check that exploring was real, or that the user approved (#45).
 - A shared sentence shape for units, to revisit (#38).
 - Adopting Blueprint on code that has no records (#40).
