@@ -60,6 +60,11 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Open
 
+- A design session cannot see earlier forms of a unit or retired units, so it may re-propose what was already replaced. How the CLI makes past decisions available.
+- A short path for a small change (#39).
+- A shared sentence shape for units, to revisit (#38).
+- When a record change reaches `main` relative to its implementation.
+- Adopting Blueprint on code that has no records (#40).
 - Relationships between records (#32).
 - How to verify that the built record represents the decisions of the design session.
 - Purity (#16) against #4 ("implementation decisions included") and #11 (anchor labels in the record) — to settle with the implement step.
