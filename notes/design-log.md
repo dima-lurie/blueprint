@@ -19,6 +19,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 9. **Anchors = pointer + fingerprint.** File + line range + hash of the range. The diff since the baseline classifies each changed block: above the range shifts it, below is ignored, overlapping or directly adjacent marks it touched → re-hash. Hash on whitespace-normalised content. Renames are followed via `git diff -M`; moved code is relocated by hash search; otherwise the anchor is `lost`. States: intact, shifted, moved, changed, lost.
 10. **Proofs are anchored too**, so weakening a test makes its item stale exactly like changing the code does.
 11. **Labels in the record, ranges in a lockfile.** The record carries a readable anchor label (`path::symbol`). A CLI-owned lockfile carries the exact range, hash and state. The baseline is the commit that last wrote the lockfile, which survives squash merges.
+12. **Four-step lifecycle, one skill per step.** `design` (a session that defines the intent) → `build` (takes the design session and writes the record file) → `implement` (writes the code, or generates the file for a `generated` target) → `check` (both ways: the implementation meets the record, and everything implemented is in the record). Each step has its own structure and instructions. Modelled on architecture decision records.
 
 ## Parked
 
