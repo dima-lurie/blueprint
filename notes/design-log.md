@@ -32,6 +32,8 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 22. **Unit ids are `D003.01`: kind, number, revision.** `D` decision, `C` constraint, `R` rejected approach. The number is the unit's identity for life and is never reused after the unit is retired; references use the number alone (`D003`). The revision is zero-padded, starts at `.01` and is set by the CLI at build, once per change that reaches `main`; a revised unit carries the hash of the `main` commit that held its previous form. A new number is used only for a structural change (units merged or split), and only that case carries the `supersedes` pointer of #14.
 23. **Ids stay small; what can change sits beside them.** Each kind has its own counter (`D003`, `C003` and `R003` can coexist). A relation between units is a field (`of: D003`), never part of the id. In the brief a new unit has a temporary id (`D-new-1`) and gets its number at build. A reference from outside the record is prefixed with the record's name (`auth:D003`).
 24. **The brief lives in the issue's worktree, git-ignored.** The CLI writes one structured JSON file per unit and shows a unit to the user as plain text; `build` reads the brief through the CLI. Beside units the brief holds open questions, which block `build`, and investigation notes, which never reach the record. It survives restarts, never reaches `main`, and goes when the worktree is removed. Accepted cost: the brief-against-record check runs locally at build and cannot be re-run on the PR.
+25. **A unit has three written fields.** `title` (12 words), `statement` (what is decided, required or rejected; 50 words) and `why` (50 words), plus an optional `of` naming the unit it belongs to. The CLI fills `id` and `previous`. The limits are starting values, to be tuned on real units; the limit is what keeps a unit to one decision. Whether a unit names the proof it wants is left to the implement step.
+26. **The agent asks the CLI for the schema, then writes through it.** The CLI returns the schema of what is to be written (a pydantic model: what a unit is, each field's type and description). The agent passes the field values back; the CLI answers ok, or an error with a hint. Why: the limits and field meanings have one home, the model, and are not restated in the skill.
 
 ## Parked
 
@@ -40,6 +42,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
+- Details of #26: the schema covers only the fields the agent writes; values go in as JSON on stdin; an error lists every failing field at once with the limit and the actual count; ok returns the unit as plain text to show the user; the same two calls serve open questions and notes.
 - A record has a full name and a short name (`auth`); the short name is what outside references use.
 
 ## Open
