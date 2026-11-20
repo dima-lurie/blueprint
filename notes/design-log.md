@@ -49,6 +49,9 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 39. **Records live in the repo of the code they describe.** No separate records repo and no submodule (#41, not planned). Why: a decision and the code that implements it travel together in one PR; a repo that is made public has public records, and there is no need to hide them.
 40. **One flow; the CLI decides when a change takes the short path.** At close the CLI looks at the brief; when it holds only revisions of existing units it offers the short path: the CLI places the revisions itself and the builder is skipped; the reviewer still runs. A new unit, a retirement, a merge or a split takes the full path. The agent cannot choose the short path. Why: no second flow to maintain, and an agent would tend to call any change small (#39).
 41. **A workflow is a graph in the CLI; each step is its own instruction file.** A skill knows only its current step; the CLI's reply names the file to read next, and the agent reads it. `start` returns an outline of the step names without their instructions, so the agent can say where the session is. Finishing a step is a fact the CLI records. A test checks that every step in the graph has a file and every file is in the graph. Why: the context holds one step at a time, the agent cannot jump to a step it does not know, branches such as the short path sit in one place, and the graph is tested without a model. The four skills become thin entry points.
+42. **The session folder holds the brief and a log.** The brief is the content: units, open questions, notes. The log is append-only and written only by the CLI, one line per command: time, command, step, result, and a fingerprint of anything written. The current step is computed by replaying the log; no stage value is stored. A file that no longer matches its fingerprint was changed outside the CLI and is refused. Refines #30: the CLI as a program remembers nothing between calls.
+43. **A step's definition of done lives in the CLI's graph.** The CLI states it in the reply that names the step file, and checks it before naming the next step. The step file says how to do the work; the graph says when it is finished. Some conditions the CLI can check fully (no open questions, every topic covered); for others it can only check that evidence exists (exploring left notes that name their sources).
+44. **The workflow graph stays simple.** Steps, one done check each, an arrow to the next; no parallel steps, no nesting. If a workflow needs more, an existing workflow engine is adopted; the CLI's own is not grown. Rejected: LangGraph — as the driver it would call the model itself, so Blueprint would stop being a Claude Code plugin (#2) and lose the interactive session; as a library it is a large dependency that would replace only the choice of the next step.
 
 ## Parked
 
@@ -59,8 +62,6 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
-- The session's working folder holds the brief (units, open questions, notes) and an append-only log the CLI writes on every command; the current step is computed from the log.
-- Each step's definition of done lives in the CLI's graph and is checked by the CLI before the next step is named.
 - No stored hash or index of units: git already holds what changed, and an index would conflict on every branch. One check instead (#35): a unit whose content differs from `main` must carry a higher revision.
 - A record has a full name and a short name (`auth`); the short name is what outside references use.
 
