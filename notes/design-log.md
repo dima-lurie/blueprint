@@ -69,7 +69,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 - Semantic search (RAG) over records for exploration (#37).
 - Finding the relevant records among hundreds; whether an index file is stored (#36).
 - Tags on records or units — may bloat and go unmaintained; not needed to ship (#33).
-- Hooks or other automatic triggers for staleness checks — check runs when asked for now.
+- Hooks or other automatic triggers for staleness checks — when the check runs is part of #44.
 
 ## Review findings (PR #42) — not yet decided
 
@@ -83,12 +83,11 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 - **Why JSON (#31).** "A human rarely reads the file" conflicts with the user reading the record diff as the backstop (#45, #46). A plain-text rendering in the PR would cover it.
 - **Record type against target type (#3, #33, #34).** The two terms are mixed, and nothing says where a record's targets are listed.
 - **Retirement (#14, #38).** A retired unit records no reason, and nothing covers units that refer to it.
-- **Stale list entries.** Tentative "full name and short name" is settled by #32. Open "relationships between records" is partly settled by #34. Open "how to verify that the built record represents the design session" is answered by #18, #20, #21. #39 is still open although #40 decides it.
+- **Stale list entries.** #39 is still open: #40 was removed by #52, and the weight of a small change is not settled.
 
 ## Tentative
 
 - No stored hash or index of units: git already holds what changed, and an index would conflict on every branch. The only stored state is the counter per kind (#49).
-- A record has a full name and a short name (`auth`); the short name is what outside references use.
 
 ## Open
 
@@ -98,6 +97,5 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 - A shared sentence shape for units, to revisit (#38).
 - Adopting Blueprint on code that has no records (#40).
 - Relationships between records other than parent and component, which #34 and #53 settle (#32).
-- How to verify that the built record represents the decisions of the design session.
 - Purity (#16) against #4 ("implementation decisions included"): the wording of the two. Anchor labels are settled by #54.
 - Whether a rejected approach ever leaves the record other than by being superseded.
