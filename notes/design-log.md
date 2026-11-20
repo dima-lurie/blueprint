@@ -38,6 +38,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 28. **A skill starts with one CLI call that returns its contract.** The call (`design start`) returns the envelope every command shares (`ok`; on failure `error`, `message`, `hint`), the commands this skill may use, and the schemas for what it writes. Error codes are a fixed list: `invalid_input`, `unknown_command`, `not_allowed_now`, `not_found`, `conflict`, `environment`, `internal`. Each hint says what can be done instead.
 29. **An internal error asks the user to report it.** No traceback is printed; the CLI saves the details to a local file and the hint tells the agent to tell the user and offer to file a bug on the Blueprint repo. The agent does not file it unasked: the report leaves the user's project.
 30. **The CLI is stateless; the stage is worked out from the files.** No stored stage that can go out of sync. A fact that cannot be worked out is stored on the thing it describes: confirmation on the unit, the reviewer's verdict with a fingerprint of what was reviewed. Every reply carries `next`, what can be done now, and `status` returns the same on demand. The CLI enforces the order.
+31. **The record is a schema'd data file, not Markdown.** The agent passes field content; the CLI owns the document's structure. Why: parsing fields out of Markdown needs regex validators, and validation and migrations become hard; the reader is the agent, and a human rarely reads the file. The LLM keeps the judgement; defining the document is the CLI's job.
 
 ## Parked
 
@@ -46,6 +47,8 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
+- Record layout: JSON; a folder per record with one file per unit, plus a small record file (name, schema version). A human view is rendered on demand, never stored.
+- Record types: the unit stays universal. A target type (skill, code, …) is defined in the CLI as a list of required topics; a unit may name its `topic`; `build` refuses while a required topic has no unit and is not marked not-applicable.
 - A record has a full name and a short name (`auth`); the short name is what outside references use.
 
 ## Open
