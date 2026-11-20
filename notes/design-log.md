@@ -20,6 +20,11 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 10. **Proofs are anchored too**, so weakening a test makes its item stale exactly like changing the code does.
 11. **Labels in the record, ranges in a lockfile.** The record carries a readable anchor label (`path::symbol`). A CLI-owned lockfile carries the exact range, hash and state. The baseline is the commit that last wrote the lockfile, which survives squash merges.
 12. **Four-step lifecycle, one skill per step.** `design` (a session that defines the intent) → `build` (takes the design session and writes the record file) → `implement` (writes the code, or generates the file for a `generated` target) → `check` (both ways: the implementation meets the record, and everything implemented is in the record). Each step has its own structure and instructions. Modelled on architecture decision records.
+13. **Design keeps a brief.** During the design session the agent maintains a dedicated working file; `build` takes that file as its input, not the conversation.
+14. **The record holds current state; git holds history.** A replaced unit is deleted from the record. The unit that replaces it carries `supersedes <short-hash> <id>`, where the hash is the `main` commit that last contained the old unit. How a decision changed is read from git by following these pointers. Why: superseded entries kept in the record bloat it.
+15. **The record is made of units.** A unit is a decision, a constraint or a rejected approach. Each is standalone, numbered (`D003`) and carries its justification. Units are written through the CLI, which enforces length limits, so no unit grows into prose.
+16. **The record is pure.** No implementation detail and no investigation numbers, so the implementation is not biased by it.
+17. **Anything verified goes through the CLI.** A check that is decided to be needed is a CLI command; a failure returns a hint that tells the model what to fix, which keeps the session context small.
 
 ## Parked
 
@@ -27,4 +32,10 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Tentative
 
-- History: the record holds current state and git holds history; a replacing decision says what it replaced and why; rejected approaches are never pruned. Not explicitly confirmed.
+- `build` runs as a subagent that reads only the brief.
+
+## Open
+
+- How to verify that the built record represents the decisions of the design session.
+- Purity (#16) against #4 ("implementation decisions included") and #11 (anchor labels in the record) — to settle with the implement step.
+- Whether a rejected approach ever leaves the record other than by being superseded.
