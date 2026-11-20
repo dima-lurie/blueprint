@@ -93,6 +93,7 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 ## Open
 
 - The implement step: what the implementer is given and may not touch, proofs, generated targets, its flow. Left out of #28; its own issue (#43). #54 and #55 are the only decisions made for it.
+- The check step: what it compares in each direction, which checks need judgement, what a failure is, when it runs. Left out of #28; its own issue (#44), after #43.
 - How far skipping a step can be prevented: the CLI cannot check that exploring was real, or that the user approved (#45).
 - A shared sentence shape for units, to revisit (#38).
 - Adopting Blueprint on code that has no records (#40).
