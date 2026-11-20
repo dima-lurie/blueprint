@@ -31,6 +31,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 21. **The build step runs two agents.** A builder places the units and must pass the CLI checks. A reviewer, which sees only the brief and the record diff, reports any unit whose meaning changed and any conflict the builder missed; it fixes nothing. Why: a writer judging its own work tends to approve it.
 22. **Unit ids are `D003.01`: kind, number, revision.** `D` decision, `C` constraint, `R` rejected approach. The number is the unit's identity for life and is never reused after the unit is retired; references use the number alone (`D003`). The revision is zero-padded, starts at `.01` and is set by the CLI at build, once per change that reaches `main`; a revised unit carries the hash of the `main` commit that held its previous form. A new number is used only for a structural change (units merged or split), and only that case carries the `supersedes` pointer of #14.
 23. **Ids stay small; what can change sits beside them.** Each kind has its own counter (`D003`, `C003` and `R003` can coexist). A relation between units is a field (`of: D003`), never part of the id. In the brief a new unit has a temporary id (`D-new-1`) and gets its number at build. A reference from outside the record is prefixed with the record's name (`auth:D003`).
+24. **The brief lives in the issue's worktree, git-ignored.** The CLI writes one structured JSON file per unit and shows a unit to the user as plain text; `build` reads the brief through the CLI. Beside units the brief holds open questions, which block `build`, and investigation notes, which never reach the record. It survives restarts, never reaches `main`, and goes when the worktree is removed. Accepted cost: the brief-against-record check runs locally at build and cannot be re-run on the PR.
 
 ## Parked
 
@@ -40,7 +41,6 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 ## Tentative
 
 - A record has a full name and a short name (`auth`); the short name is what outside references use.
-- The brief is one structured JSON file per unit, written through the CLI; `build` is given its location and reads it through the CLI. Where it lives (system tmp or the worktree) is not settled.
 
 ## Open
 
