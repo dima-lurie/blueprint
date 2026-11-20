@@ -46,6 +46,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 36. **Each discussion point is put as three options with a recommendation.** The user picks one or proposes another. Why: it forces the model to think through alternatives before recommending.
 37. **Exploring is required.** It may draw on anything relevant: the code, online guidance and documentation, other records. Findings go to the brief as notes, never as units.
 38. **Past decisions are read from git on demand.** At the scope beat the CLI gives the design session a list of the record's earlier unit forms and retired units, one line each (id, title, date); the full text of any of them comes on request. The CLI builds this from git, including the tree of units merged or split; nothing of the past is stored in the record. Why: a session that sees only the current state may re-propose what was already replaced. On a clone without history the CLI says so.
+39. **Records live in the repo of the code they describe.** No separate records repo and no submodule (#41, not planned). Why: a decision and the code that implements it travel together in one PR; a repo that is made public has public records, and there is no need to hide them.
 
 ## Parked
 
@@ -61,7 +62,6 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Open
 
-- Where records live: in the code's repo, or in a separate private repo the CLI manages (#41).
 - A short path for a small change (#39).
 - A shared sentence shape for units, to revisit (#38).
 - When a record change reaches `main` relative to its implementation.
