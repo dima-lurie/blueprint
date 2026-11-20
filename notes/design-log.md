@@ -54,6 +54,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 44. **The workflow graph stays simple.** Steps, one done check each, an arrow to the next; no parallel steps, no nesting. If a workflow needs more, an existing workflow engine is adopted; the CLI's own is not grown. Rejected: LangGraph — as the driver it would call the model itself, so Blueprint would stop being a Claude Code plugin (#2) and lose the interactive session; as a library it is a large dependency that would replace only the choice of the next step.
 45. **The CLI confirms a unit only after a user turn.** The plugin ships a hook that adds one line to the session log each time the user sends a message. The confirm command is refused unless a user turn came after the unit was shown. This proves the user had the chance to answer, not that they agreed; the reviewer and the user reading the record diff remain the backstop. Why: the failure to stop is the agent writing, showing and confirming a unit in one turn. Rejected: no guard (a bad unit is caught only after build ran on it); the user typing each confirm (15 units means 15 commands, and it would be skipped).
 46. **A record change and its implementation land in one PR.** `main` never holds a unit that the code does not match, so the check step treats any mismatch on `main` as a failure, with no "not built yet" state to tell apart from "broken". The design can still be reviewed first: the record change is committed first and the PR stays a draft until the implementation is added. Accepted cost: large designs make large PRs. Rejected: record first always (two PRs for a one-line revision); either order with unit state telling them apart (the check step would depend on that state being right).
+47. **A unit lands with whatever implements it; a unit with nothing to implement lands on its own.** A `system` record's units are implemented by no code directly: they constrain component records, and the check step checks them against those records. So a system record can land alone, and a component record lands with its code (#46). A component the system names that has no record yet is reported as "not designed yet": a missing record, not mismatched code. Rejected: the system record growing as components land (the overall design would have no home in the repo until the code exists); system and all components in one PR (nothing ships until everything is built).
 
 ## Parked
 
@@ -71,7 +72,6 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 - How far skipping a step can be prevented: the CLI cannot check that exploring was real. Confirmation is covered by #45.
 - A shared sentence shape for units, to revisit (#38).
-- How #46 (record and implementation land together) applies to a `system` record (#34), which lands before its components are built.
 - Adopting Blueprint on code that has no records (#40).
 - Relationships between records (#32).
 - How to verify that the built record represents the decisions of the design session.
