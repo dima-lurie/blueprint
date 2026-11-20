@@ -45,6 +45,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 35. **A design session runs in six beats.** Start (the contract and the record types). Scope (the record, its types; the CLI loads the existing record and its parent and returns the required topics). Explore. Discuss (one question at a time; each is logged as open; when it settles the unit is written, shown and confirmed). Coverage (`status` lists uncovered topics and open questions, which the agent raises next). Close (nothing open, every topic covered or not-applicable; the agent shows the whole brief and the user approves the handoff to `build`).
 36. **Each discussion point is put as three options with a recommendation.** The user picks one or proposes another. Why: it forces the model to think through alternatives before recommending.
 37. **Exploring is required.** It may draw on anything relevant: the code, online guidance and documentation, other records. Findings go to the brief as notes, never as units.
+38. **Past decisions are read from git on demand.** At the scope beat the CLI gives the design session a list of the record's earlier unit forms and retired units, one line each (id, title, date); the full text of any of them comes on request. The CLI builds this from git, including the tree of units merged or split; nothing of the past is stored in the record. Why: a session that sees only the current state may re-propose what was already replaced. On a clone without history the CLI says so.
 
 ## Parked
 
@@ -60,7 +61,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 ## Open
 
-- A design session cannot see earlier forms of a unit or retired units, so it may re-propose what was already replaced. How the CLI makes past decisions available.
+- Where records live: in the code's repo, or in a separate private repo the CLI manages (#41).
 - A short path for a small change (#39).
 - A shared sentence shape for units, to revisit (#38).
 - When a record change reaches `main` relative to its implementation.
