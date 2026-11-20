@@ -64,6 +64,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 54. **Unit-to-code links live in a links file beside the units, owned by the CLI.** Unit files hold only the design. The links file holds, for each unit, its anchor labels (`path::symbol`), its proofs and its state; the implement step writes it through the CLI. The lockfile keeps the exact ranges and hashes (#9, #10). The CLI joins the files when a combined view is asked for. Why: a unit file then changes only when the design changes, so renaming a function does not demand a new revision (#49); a diff shows whether a PR changed the design or moved the code; and an implementer given the units sees what must be true and nothing about how it was done before. Settles #16 against #11. Rejected: labels in the unit file (code moves and design changes look the same); a comment in the code naming the unit (cannot express an absence proof or a generated target, and loses the fingerprint). *Refined by #55: one links file per unit, and no separate lockfile.*
 55. **Each unit has its own links file, holding everything about its implementation.** Beside `D003.json` sits a links file for `D003` with: a list of anchors, each a file, start line, end line, hash of the range (#9) and an optional readable name; a list of proofs in the same shape (#10); the state (#8); and the revision the unit was verified against (`D003.01`). A unit may have several anchors and several proofs. The unit is tracked by its revision and the code by its hash: a link goes stale when an anchored range or proof changes, or when the unit's revision is no longer the one verified. The baseline for following a range (#9) is the commit that last wrote that links file. Why: each fact has one home; two branches conflict only when they touch the same unit's code; it mirrors how units are stored (#32). Rejected: one links file per record (parallel branches conflict in it whenever any anchored lines move); a separate lockfile (an anchor split across two files that must be kept in step); a hash of the unit's content (duplicates the revision, which #49 already forces to change with the content).
 56. **A unit stores no commit hash.** A revised unit stores nothing about its past: it keeps its number and its file (`D003.json`, #49), so the file's git log is its history. A unit made by merging or splitting stores `supersedes` with the old ids only (`[D003, D004]`); the CLI finds the commits from git when asked (#38). Why: revisions and exact file names made the pointer redundant, and the commit that last holds the old form on `main` is not known at build time. Needs full git history, as #38 already does. Rejected: a hash of the commit the branch started from (duplicates git and needs explaining); the previous revision id (the form before `.02` is always `.01`).
+57. **Retiring a unit needs a reason, kept in the commit, and is refused while the unit is referenced.** Any kind of unit can be retired. The build step makes the record commit itself, with a message the CLI composes; for a retirement it carries a fixed line (`Retired: auth:D003 — <reason>`), which the list of retired units (#38) reads back from git. The CLI refuses to retire a unit while another unit names it in `of` or another record in the repo refers to it. When a decision is retired because it was wrong, a rejected approach is still the place for the lesson (#19). Known limit: with a squash merge the line reaches `main` only if the squash message keeps the commit messages. Rejected: a list of retired units in `record.json` (it only grows); no stored reason (nothing forces the explanation when one is needed).
 
 ## Parked
 
@@ -82,7 +83,6 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 - **Reopening design after build, inside one PR (#19, #20, #22, #46).** Not defined: what "the record moved since" compares against, and whether a second build bumps the revision again. *Moved to #43.*
 - **Why JSON (#31).** "A human rarely reads the file" conflicts with the user reading the record diff as the backstop (#45, #46). A plain-text rendering in the PR would cover it.
 - **Record type against target type (#3, #33, #34).** The two terms are mixed, and nothing says where a record's targets are listed.
-- **Retirement (#14, #38).** A retired unit records no reason, and nothing covers units that refer to it.
 - **Stale list entries.** #39 is still open: #40 was removed by #52, and the weight of a small change is not settled.
 
 ## Tentative
@@ -90,6 +90,7 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 
 ## Open
 
+- How the `Retired:` line (#57) survives a squash merge, where the branch's commit messages may be dropped.
 - The implement step: what the implementer is given and may not touch, proofs, generated targets, its flow. Left out of #28; its own issue (#43). #54 and #55 are the only decisions made for it.
 - The check step: what it compares in each direction, which checks need judgement, what a failure is, when it runs. Left out of #28; its own issue (#44), after #43.
 - How far skipping a step can be prevented: the CLI cannot check that exploring was real, or that the user approved (#45).
@@ -97,4 +98,3 @@ An independent review of decisions 12–48. Each is a problem to settle, not a d
 - Adopting Blueprint on code that has no records (#40).
 - Relationships between records other than parent and component, which #34 and #53 settle (#32).
 - Purity (#16) against #4 ("implementation decisions included"): the wording of the two. Anchor labels are settled by #54.
-- Whether a rejected approach ever leaves the record other than by being superseded.
