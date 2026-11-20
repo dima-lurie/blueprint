@@ -53,6 +53,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 43. **A step's definition of done lives in the CLI's graph.** The CLI states it in the reply that names the step file, and checks it before naming the next step. The step file says how to do the work; the graph says when it is finished. Some conditions the CLI can check fully (no open questions, every topic covered); for others it can only check that evidence exists (exploring left notes that name their sources).
 44. **The workflow graph stays simple.** Steps, one done check each, an arrow to the next; no parallel steps, no nesting. If a workflow needs more, an existing workflow engine is adopted; the CLI's own is not grown. Rejected: LangGraph — as the driver it would call the model itself, so Blueprint would stop being a Claude Code plugin (#2) and lose the interactive session; as a library it is a large dependency that would replace only the choice of the next step.
 45. **The CLI confirms a unit only after a user turn.** The plugin ships a hook that adds one line to the session log each time the user sends a message. The confirm command is refused unless a user turn came after the unit was shown. This proves the user had the chance to answer, not that they agreed; the reviewer and the user reading the record diff remain the backstop. Why: the failure to stop is the agent writing, showing and confirming a unit in one turn. Rejected: no guard (a bad unit is caught only after build ran on it); the user typing each confirm (15 units means 15 commands, and it would be skipped).
+46. **A record change and its implementation land in one PR.** `main` never holds a unit that the code does not match, so the check step treats any mismatch on `main` as a failure, with no "not built yet" state to tell apart from "broken". The design can still be reviewed first: the record change is committed first and the PR stays a draft until the implementation is added. Accepted cost: large designs make large PRs. Rejected: record first always (two PRs for a one-line revision); either order with unit state telling them apart (the check step would depend on that state being right).
 
 ## Parked
 
@@ -70,7 +71,7 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 - How far skipping a step can be prevented: the CLI cannot check that exploring was real. Confirmation is covered by #45.
 - A shared sentence shape for units, to revisit (#38).
-- When a record change reaches `main` relative to its implementation.
+- How #46 (record and implementation land together) applies to a `system` record (#34), which lands before its components are built.
 - Adopting Blueprint on code that has no records (#40).
 - Relationships between records (#32).
 - How to verify that the built record represents the decisions of the design session.
