@@ -64,6 +64,24 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 - Tags on records or units — may bloat and go unmaintained; not needed to ship (#33).
 - Hooks or other automatic triggers for staleness checks — check runs when asked for now.
 
+## Review findings (PR #42) — not yet decided
+
+An independent review of decisions 12–48. Each is a problem to settle, not a decision.
+
+- **Unit numbers (#22, #32).** A git conflict catches two branches taking the same number only when both files have the same name; #32 does not fix the file name. A retired number can be reused, because the record holds only current units and nothing stores the highest number used. Two branches revising different fields of one unit can merge cleanly into a unit nobody confirmed. "The later one is renumbered" names no actor and ignores references.
+- **Landing (#46).** One PR for record and code makes each PR consistent, not `main`: a PR branched earlier can change anchored code and merge cleanly, because `protect-main` does not require an up-to-date branch. `stale` (#8) is a mismatch on `main` by definition.
+- **System records (#33, #34, #47).** #34 lets a system session seed an incomplete component record; #33 has `build` refuse an incomplete record; #46 says `main` holds no unit without its code. A shared convention in a system record is implemented by component code, so revising it alone leaves every component mismatched. `record.json` has no parent field and no component list for "not designed yet" to be computed from.
+- **User-turn guard (#45).** The hook also fires on turns no human typed: a subagent reporting back, a scheduled task, a message from another session. Seen in the session that wrote this log. Whether it fires when the user answers through the question tool is not known. The hook writing the log conflicts with "written only by the CLI" (#42), and the hook must find the session folder from its working directory.
+- **Enforcement is local (#24, #30, #42, #43).** The log, fingerprints, confirmations and the reviewer's verdict live in a git-ignored folder, so the PR cannot tell a unit that went through the session from one written by hand. #42 gives no way to recover a session after a file is fixed by hand.
+- **Reviewer scope and the short path (#21, #40).** The reviewer sees only the brief and the diff, so it cannot see a conflict with an untouched unit; on the short path nobody does. A revision can invert a decision, so "revisions only" is not "small". Who accepts the offered short path is not stated.
+- **The hash on a revised unit (#14, #22, #25).** "The `main` commit that held its previous form" must be a commit known at build time (the merge base), not the head before merge. The file's git log already gives the history. Three names are in use: `supersedes`, the hash, `previous`. #14 is narrowed by #22 without saying so.
+- **The graph (#44).** "An arrow to the next" does not cover the loop in Discuss, Coverage sending back to Discuss, `build` bouncing to `design` (#20), or the short-path branch (#40). "Stage", "step" and "beat" are not related to each other.
+- **Reopening design after build, inside one PR (#19, #20, #22, #46).** Not defined: what "the record moved since" compares against, and whether a second build bumps the revision again.
+- **Why JSON (#31).** "A human rarely reads the file" conflicts with the user reading the record diff as the backstop (#45, #46). A plain-text rendering in the PR would cover it.
+- **Record type against target type (#3, #33, #34).** The two terms are mixed, and nothing says where a record's targets are listed.
+- **Retirement (#14, #38).** A retired unit records no reason, and nothing covers units that refer to it.
+- **Stale list entries.** Tentative "full name and short name" is settled by #32. Open "relationships between records" is partly settled by #34. Open "how to verify that the built record represents the design session" is answered by #18, #20, #21. #39 is still open although #40 decides it.
+
 ## Tentative
 
 - No stored hash or index of units: git already holds what changed, and an index would conflict on every branch. One check instead (#35): a unit whose content differs from `main` must carry a higher revision.
