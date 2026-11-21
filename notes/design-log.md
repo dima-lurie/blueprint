@@ -80,19 +80,13 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 - Tags on records or units — may bloat and go unmaintained; not needed to ship (#33).
 - Hooks or other automatic triggers for staleness checks — when the check runs is part of #44.
 
-## Review findings (PR #42) — not yet decided
+## Review findings (PR #42)
 
-An independent review of decisions 12–48. Each is a problem to settle, not a decision.
-
-- **Landing (#46).** One PR for record and code makes each PR consistent, not `main`: a PR branched earlier can change anchored code and merge cleanly, because `protect-main` does not require an up-to-date branch. `stale` (#8) is a mismatch on `main` by definition. *Moved to #43.*
-- **Reopening design after build, inside one PR (#19, #20, #22, #46).** Not defined: what "the record moved since" compares against, and whether a second build bumps the revision again. *Moved to #43.*
-- **Stale list entries.** #39 is still open: #40 was removed by #52, and the weight of a small change is not settled.
-
-## Tentative
-
+An independent review of decisions 12–48. Its findings are settled by #45, #49, #52, #53 and #56–#61. Two moved to the implement step (#43): keeping `main` consistent when an older PR merges (#46), and reopening design after build inside one PR (#19, #20, #22).
 
 ## Open
 
+- The weight of a small change, such as revising one unit: left to #39, to decide after real use. Every change takes the same path for now (#52).
 - How the `Retired:` line (#57) survives a squash merge, where the branch's commit messages may be dropped.
 - The implement step: what the implementer is given and may not touch, proofs, generated targets, its flow. Left out of #28; its own issue (#43). #54 and #55 are the only decisions made for it.
 - The check step: what it compares in each direction, which checks need judgement, what a failure is, when it runs. Left out of #28; its own issue (#44), after #43.
