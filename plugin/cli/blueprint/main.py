@@ -43,8 +43,7 @@ def main(argv: list[str]) -> int:
         reply: Reply = dispatch(argv)
     except Refusal as refusal:
         reply = Failure(refusal.code, refusal.message, refusal.hint, next_actions())
-    # The one guard that keeps any crash inside the reply envelope
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - the one guard that keeps any crash inside the reply envelope
         reply = internal_error(exc, argv)
     sys.stdout.write(to_json(reply) + "\n")
     return 0 if isinstance(reply, Ok) else 1
