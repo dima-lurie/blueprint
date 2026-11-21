@@ -1,4 +1,4 @@
-# Repo tooling only: scripts/ and their tests (agent-contracts/env.md E2). Not a package.
+# Dev tooling for the repo: scripts/ (agent-contracts/env.md E2) and the tests of the plugin's CLI. Not a package.
 [project]
 name = "blueprint-tools"
 version = "0"
@@ -13,7 +13,7 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
+pythonpath = ["scripts", "plugin/cli"]
 
 [tool.ruff]
-src = ["scripts"]
+src = ["scripts", "plugin/cli"]

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the bundled CLI with uv. A failure before the CLI starts still answers in the reply envelope.
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+refuse() {
+  printf '{"ok": false, "error": "environment", "message": "%s", "hint": "%s", "next": []}\n' "$1" "$2"
+  exit 1
+}
+
+command -v uv >/dev/null 2>&1 ||
+  refuse "uv is not installed or not on the path." \
+    "Tell the user to install uv (https://docs.astral.sh/uv/), then run the command again."
+
+uv run --quiet --script "$root/cli/run.py" "$@"
+status=$?
+# The CLI itself exits 0 or 1; anything else means uv could not start it.
+[ "$status" -le 1 ] ||
+  refuse "uv could not start the Blueprint CLI (exit status $status)." \
+    "Show the user the error printed above. The first run needs network access to fetch dependencies."
+exit "$status"

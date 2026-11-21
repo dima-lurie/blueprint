@@ -1,0 +1,87 @@
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+BIN = Path(__file__).parents[2] / "plugin" / "bin"
+SYSTEM_PATH = "/usr/bin:/bin"
+
+
+def blueprint(
+    *args: str, path: str, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["blueprint", *args],
+        check=False,
+        env={**os.environ, "PATH": f"{BIN}:{path}"},
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_the_command_runs_by_name_from_any_folder(tmp_path):
+    result = blueprint("status", path=os.environ["PATH"], cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["ok"] is True
+
+
+def test_a_refusal_exits_with_1(tmp_path):
+    result = blueprint("nope", path=os.environ["PATH"], cwd=tmp_path)
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["error"] == "unknown_command"
+
+
+def test_without_uv_the_reply_is_an_environment_error():
+    assert shutil.which("uv", path=SYSTEM_PATH) is None
+    result = blueprint("status", path=SYSTEM_PATH)
+    reply = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert set(reply) == {"ok", "error", "message", "hint", "next"}
+    assert reply["error"] == "environment"
+    assert "install uv" in reply["hint"]
+
+
+def test_when_uv_cannot_start_the_cli_the_reply_is_an_environment_error(tmp_path):
+    fake_uv = tmp_path / "uv"
+    fake_uv.write_text("#!/bin/sh\necho 'error: no network' >&2\nexit 2\n")
+    fake_uv.chmod(0o755)
+    result = blueprint("status", path=f"{tmp_path}:{SYSTEM_PATH}")
+    reply = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert reply["error"] == "environment"
+    assert "no network" in result.stderr
+
+
+@pytest.mark.skipif(
+    not os.environ.get("BLUEPRINT_LIVE"),
+    reason="starts a real Claude Code session; set BLUEPRINT_LIVE=1 to run",
+)
+def test_claude_code_puts_the_plugin_bin_folder_on_the_path(tmp_path):
+    assert shutil.which("blueprint") is None, "the session must be the one to add it"
+    result = subprocess.run(
+        [
+            "claude",
+            "-p",
+            (
+                "Run the shell command `blueprint status` "
+                "and reply with its exact output and nothing else."
+            ),
+            "--plugin-dir",
+            str(BIN.parent),
+            "--allowedTools",
+            "Bash(blueprint status)",
+            "--model",
+            "haiku",
+        ],
+        check=False,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stderr
+    assert '"ok": true' in result.stdout

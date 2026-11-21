@@ -1,4 +1,4 @@
-# The tests of the repo's scripts (agent-contracts/env.md E2), required by the ruleset protect-main.
+# The tests of the repo's scripts (agent-contracts/env.md E2) and of the plugin's CLI, required by the ruleset protect-main.
 # Runs on every PR, not only ones touching Python: a required check that never runs blocks the merge.
 name: Tests
 
@@ -14,6 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3  # no moving major tag
-      - run: uv run --locked ruff format --check scripts tests
-      - run: uv run --locked ruff check scripts tests
+      - run: uv run --locked ruff format --check scripts tests plugin
+      - run: uv run --locked ruff check scripts tests plugin
       - run: uv run --locked pytest
