@@ -104,6 +104,17 @@ def test_a_crash_still_answers_when_the_details_cannot_be_saved(
     assert "could not be saved" in reply["hint"]
 
 
+@pytest.mark.parametrize("name", ["ok", "error", "message", "hint", "next"])
+def test_a_command_cannot_overwrite_the_envelope(capsys, monkeypatch, tmp_path, name):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setitem(COMMANDS, "clash", Command("clashes", lambda args: {name: 1}))
+
+    code, reply = run(capsys, "clash")
+
+    assert code == 1
+    assert reply["error"] == "internal"
+
+
 def test_the_error_codes_are_the_fixed_list():
     assert [c.value for c in ErrorCode] == [
         "invalid_input",

@@ -1,3 +1,4 @@
+import json
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 
@@ -26,20 +27,42 @@ class Refusal(Exception):
         self.hint = hint
 
 
-type Reply = dict[str, object]
+ENVELOPE_KEYS = frozenset({"ok", "error", "message", "hint", "next"})
 
 
-def ok(fields: dict[str, object], next_actions: list[NextAction]) -> Reply:
-    return {"ok": True, **fields, "next": [asdict(a) for a in next_actions]}
+@dataclass(frozen=True)
+class Ok:
+    fields: dict[str, object]
+    next: list[NextAction]
+
+    def __post_init__(self) -> None:
+        clash = sorted(ENVELOPE_KEYS & self.fields.keys())
+        if clash:
+            raise ValueError(f"a command's fields use envelope names: {clash}")
 
 
-def failure(
-    code: ErrorCode, message: str, hint: str, next_actions: list[NextAction]
-) -> Reply:
-    return {
-        "ok": False,
-        "error": code,
-        "message": message,
-        "hint": hint,
-        "next": [asdict(a) for a in next_actions],
-    }
+@dataclass(frozen=True)
+class Failure:
+    error: ErrorCode
+    message: str
+    hint: str
+    next: list[NextAction]
+
+
+type Reply = Ok | Failure
+
+
+def to_json(reply: Reply) -> str:
+    next_actions = [asdict(action) for action in reply.next]
+    match reply:
+        case Ok():
+            body = {"ok": True, **reply.fields, "next": next_actions}
+        case Failure():
+            body = {
+                "ok": False,
+                "error": reply.error,
+                "message": reply.message,
+                "hint": reply.hint,
+                "next": next_actions,
+            }
+    return json.dumps(body)
