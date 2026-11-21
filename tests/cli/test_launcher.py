@@ -59,15 +59,31 @@ def test_without_uv_the_reply_is_an_environment_error():
     assert "install uv" in reply["hint"]
 
 
-def test_when_uv_cannot_start_the_cli_the_reply_is_an_environment_error(tmp_path):
+@pytest.mark.parametrize("status", [1, 2, 143])
+def test_when_the_cli_gives_no_reply_the_launcher_answers(tmp_path, status):
     fake_uv = tmp_path / "uv"
-    fake_uv.write_text("#!/bin/sh\necho 'error: no network' >&2\nexit 2\n")
+    fake_uv.write_text(f"#!/bin/sh\necho 'error: no network' >&2\nexit {status}\n")
     fake_uv.chmod(0o755)
     result = blueprint("status", path=f"{tmp_path}:{SYSTEM_PATH}")
     reply = json.loads(result.stdout)
     assert result.returncode == 1
     assert reply["error"] == "environment"
+    assert str(status) in reply["message"]
     assert "no network" in result.stderr
+
+
+def test_the_command_runs_through_a_symlink(tmp_path):
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "blueprint").symlink_to(BIN / "blueprint")
+    result = subprocess.run(
+        ["blueprint", "status"],
+        check=False,
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["ok"] is True
 
 
 @pytest.mark.skipif(

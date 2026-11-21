@@ -1,6 +1,14 @@
 #!/bin/sh
-# Runs the bundled CLI with uv. A failure before the CLI starts still answers in the reply envelope.
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Runs the bundled CLI with uv. When the CLI gives no reply, this file answers in the reply envelope.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname -- "$self")/$target ;;
+  esac
+done
+root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
 
 refuse() {
   printf '{"ok": false, "error": "environment", "message": "%s", "hint": "%s", "next": []}\n' "$1" "$2"
@@ -11,10 +19,11 @@ command -v uv >/dev/null 2>&1 ||
   refuse "uv is not installed or not on the path." \
     "Tell the user to install uv (https://docs.astral.sh/uv/), then run the command again."
 
-uv run --quiet --script "$root/cli/run.py" "$@"
+# The CLI always prints its reply, so no output means it never got that far, whatever the exit status.
+reply=$(uv run --quiet --script "$root/cli/run.py" "$@")
 status=$?
-# The CLI itself exits 0 or 1; anything else means uv could not start it.
-[ "$status" -le 1 ] ||
-  refuse "uv could not start the Blueprint CLI (exit status $status)." \
-    "Show the user the error printed above. The first run needs network access to fetch dependencies."
+[ -n "$reply" ] ||
+  refuse "The Blueprint CLI stopped without a reply (exit status $status)." \
+    "Show the user the error printed above. If it is about downloading packages, the first run needs network access; otherwise it is a bug in Blueprint."
+printf '%s\n' "$reply"
 exit "$status"

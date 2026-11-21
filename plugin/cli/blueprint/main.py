@@ -41,6 +41,8 @@ def internal_error(exc: Exception, argv: list[str]) -> Failure:
 def main(argv: list[str]) -> int:
     try:
         reply: Reply = dispatch(argv)
+    except KeyboardInterrupt:
+        return 130  # no reply and no traceback; the launcher reports the missing reply
     except Refusal as refusal:
         reply = Failure(refusal.code, refusal.message, refusal.hint, next_actions())
     except Exception as exc:  # noqa: BLE001 - the one guard that keeps any crash inside the reply envelope

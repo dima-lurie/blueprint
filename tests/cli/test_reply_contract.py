@@ -83,6 +83,7 @@ def test_a_crash_is_an_internal_error_with_the_details_in_a_file(
     assert "Traceback" not in captured.out
     assert "secret detail" not in captured.out
     [saved] = (tmp_path / "blueprint" / "crashes").iterdir()
+    assert saved.stat().st_mode & 0o077 == 0, "only the user can read the report"
     assert str(saved) in reply["hint"]
     report = saved.read_text()
     assert "ZeroDivisionError: secret detail" in report
@@ -113,6 +114,17 @@ def test_a_command_cannot_overwrite_the_envelope(capsys, monkeypatch, tmp_path, 
 
     assert code == 1
     assert reply["error"] == "internal"
+
+
+def interrupted(args: list[str]) -> dict[str, object]:
+    raise KeyboardInterrupt
+
+
+def test_an_interrupt_prints_no_traceback(capsys, monkeypatch):
+    monkeypatch.setitem(COMMANDS, "wait", Command("waits", interrupted))
+    assert main(["wait"]) == 130
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""
 
 
 def test_the_error_codes_are_the_fixed_list():

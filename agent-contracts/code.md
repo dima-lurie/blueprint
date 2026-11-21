@@ -15,9 +15,10 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - A reply has `ok` and `next`; a failure adds `error`, `message` and `hint`. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for ok and 1 for a failure.
 - A command returns its fields or raises `Refusal` with a code, a message and a hint that says what to do instead. It never prints and never exits.
 - A crash becomes `internal`: no traceback is printed, and the details go to a file the hint names.
+- When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
 - pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.
 - **Why:** the caller is an agent, which acts on a code and a hint and is thrown off by free text or a traceback (`notes/design-log.md`, decisions 17, 28 and 29).
-- **Enforced by:** `tests/cli/test_reply_contract.py` and `tests/cli/test_launcher.py`.
+- **Enforced by:** `tests/cli/test_reply_contract.py` and `tests/cli/test_launcher.py` for the envelope, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
 
 ## C3. Behaviour is tested through the command
 
@@ -33,4 +34,4 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A commit is never made with `--no-verify`.
 - pytest is run before a push.
 - **Why:** findings left for CI, or for the user's editor, arrive after the code was presented as finished.
-- **Enforced by:** the hook locally, on a clone where `start` has run; the check `tests`, required by `protect-main`. Not skipping the hook and running pytest before a push — nothing (judgement).
+- **Enforced by:** the hook locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, not skipping the hook, and running pytest before a push — nothing (judgement).
