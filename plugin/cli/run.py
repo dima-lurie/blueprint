@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = []
+# dependencies = ["pydantic>=2.12,<3"]
 # ///
 import sys
 

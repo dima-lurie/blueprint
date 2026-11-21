@@ -2,12 +2,26 @@ import json
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
 
 BIN = Path(__file__).parents[2] / "plugin" / "bin"
 SYSTEM_PATH = "/usr/bin:/bin"
+REPO = BIN.parents[1]
+
+
+def locked_versions(lock: Path) -> dict[str, str]:
+    packages = tomllib.loads(lock.read_text())["package"]
+    return {p["name"]: p["version"] for p in packages if "version" in p}
+
+
+def test_the_tests_run_against_the_dependency_versions_the_plugin_ships():
+    shipped = locked_versions(BIN.parent / "cli" / "run.py.lock")
+    tested = locked_versions(REPO / "uv.lock")
+    assert "pydantic" in shipped
+    assert shipped.items() <= tested.items()
 
 
 def blueprint(
