@@ -163,6 +163,12 @@ def test_start_creates_linked_branch_and_worktree(world: World) -> None:
     assert world.gh.status == {7: "In Progress"}
 
 
+def test_start_points_git_at_the_committed_hooks(world: World) -> None:
+    world.run("start", "7", "work")
+
+    assert git(world.worktree("7-work"), "config", "core.hooksPath") == ".githooks"
+
+
 def test_start_refuses_closed_issue(world: World) -> None:
     world.gh.issues[7] = ("CLOSED", "COMPLETED")
 

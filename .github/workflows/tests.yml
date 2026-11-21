@@ -14,6 +14,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3  # no moving major tag
-      - run: uv run --locked ruff format --check scripts tests plugin
-      - run: uv run --locked ruff check scripts tests plugin
+      - run: .githooks/pre-commit  # ruff and ty, the same file the local commit hook runs
       - run: uv run --locked pytest
