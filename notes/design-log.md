@@ -80,6 +80,18 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 - Tags on records or units — may bloat and go unmaintained; not needed to ship (#33).
 - Hooks or other automatic triggers for staleness checks — when the check runs is part of #44.
 
+## Build order
+
+Decided at the end of #28. The record core is built first and used at once on this log, so the unit format and its limits (#25) are tested on real decisions before a skill depends on them.
+
+1. **The record core.** The `blueprint` command on the path (#62), the reply shape and error codes (#28, #29), the record folder and `record.json` (#32, #49, #53), writing, reading and validating units (#25–#27), types and required topics (#33, #61). No skills.
+2. **Bootstrap.** This log becomes Blueprint's first record, written by running the CLI's commands directly: one system record, and planned records for the four skills and the CLI. The limits and the format are tuned on what that shows, and this log is retired.
+3. **The design skill.** The session folder, the beats, the judge, the approval at close.
+4. **The build step and the PR check** (#35).
+5. **The implement and check steps are designed (#43, #44) with Blueprint's own design skill**, then built.
+
+Rejected: bootstrapping by hand before the CLI exists (a record written against a format nothing validates); bootstrapping after the design and build skills (the format gets its first real test after two skills depend on it).
+
 ## Review findings (PR #42)
 
 An independent review of decisions 12–48. Its findings are settled by #45, #49, #52, #53 and #56–#61. Two moved to the implement step (#43): keeping `main` consistent when an older PR merges (#46), and reopening design after build inside one PR (#19, #20, #22).
