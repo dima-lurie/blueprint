@@ -18,7 +18,7 @@ Read on demand, before filing or editing an issue; extends `env.md`. Each rule: 
 ## I3. The build is planned as phases: parent issues with ordered sub-issues
 
 - A phase is an issue filed with the Phase form, titled `Phase <n>: <name>`. Its issues are its sub-issues, in the order they are built. A "blocked by" link marks an issue that needs another one done first, and each phase is blocked by the one before it.
-- The next issue to work on: in the lowest open phase, the first open sub-issue, in order, with no open blocker and not held by another session (`uv run scripts/issue.py status <n>` shows a claim or a branch). If every open sub-issue there is blocked, its blockers come first.
+- The next issue to work on: in the lowest open phase, the first open sub-issue, in order, with no open blocker and not held by another session (`uv run scripts/issue.py status <n>` shows a branch, or a claim that is not `yours`). If every open sub-issue there is blocked, its blockers come first.
 - An open issue without a phase is not scheduled; it joins a phase when it is planned. Chores need no phase.
 - An issue filed for a planned phase uses its form's headings (I2), gets `--parent <phase>`, is moved to its place in the order, and gets its "blocked by" links. A phase filed from the CLI uses the Phase form's headings, `### Goal` and `### Done when`, and the label `phase`.
 - After the last sub-issue's `finish`, the agent closes the phase, as part of finishing that issue (U3).

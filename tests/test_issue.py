@@ -413,7 +413,7 @@ def test_status_reports_the_claim_and_each_branch_as_it_is_now(world: World) -> 
         "issue": 7,
         "state": "OPEN",
         "state_reason": "",
-        "claim": {"session": "s-1", "since": result["claim"]["since"], "finished": None},
+        "claim": {"session": "s-1", "since": result["claim"]["since"], "finished": None, "yours": True},
         "branches": [
             {
                 "branch": "7-work",
@@ -422,6 +422,28 @@ def test_status_reports_the_claim_and_each_branch_as_it_is_now(world: World) -> 
             }
         ],
     }
+
+
+def test_status_says_whose_claim_it_is(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    started(world)
+    as_session(monkeypatch, "s-2")
+
+    assert world.run("status", "7")["claim"]["yours"] is False
+
+
+def test_claim_after_a_finished_claim_leaves_a_new_one(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pr = world.open_pr(started(world))
+    pr.state = "CLOSED"
+    world.run("finish", "7", "--not-planned")
+    world.gh.issues[7] = ("OPEN", "REOPENED")
+    git(world.main, "branch", "7-later", "main")
+    as_session(monkeypatch, "s-2")
+
+    assert world.run("claim", "7")["previous"] is None
+
+    first, second = world.gh.bodies(7)
+    assert first.splitlines()[1].startswith("**Finished**")
+    assert "s-2" in second
 
 
 def test_status_of_an_issue_never_started(world: World) -> None:
@@ -518,7 +540,7 @@ def test_finish_marks_the_claim_finished(world: World) -> None:
     found = issue.find_claim(world.gh, 7)
     assert found is not None
     assert found[1].finished is not None
-    assert world.run("status", "7")["claim"]["finished"] == found[1].finished
+    assert world.run("status", "7")["claim"] is None  # nobody holds it now
 
 
 def test_start_after_a_finished_claim_leaves_a_new_one(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -837,7 +859,7 @@ def test_github_reads_and_writes_comments(monkeypatch: pytest.MonkeyPatch) -> No
     gh.add_comment(5, "hello")
     gh.edit_comment(12, "bye")
 
-    assert calls[0][:4] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/5/comments"]
+    assert calls[0] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/5/comments", "--jq", ".[] | {id, body}"]
     assert calls[1] == ["gh", "api", "-X", "POST", "repos/{owner}/{repo}/issues/5/comments", "-f", "body=hello"]
     assert calls[2] == ["gh", "api", "-X", "PATCH", "repos/{owner}/{repo}/issues/comments/12", "-f", "body=bye"]
 

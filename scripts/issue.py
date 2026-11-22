@@ -431,7 +431,7 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
 
 def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     state, state_reason = gh.issue_state(n)
-    found = find_claim(gh, n)
+    holder = held(find_claim(gh, n))
     branches = []
     for b in repo.issue_branches(n):
         pr = repo.pr_of(gh, b)
@@ -445,7 +445,8 @@ def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
         "issue": n,
         "state": state,
         "state_reason": state_reason,
-        "claim": asdict(found[1]) if found is not None else None,
+        # Only a claim someone still holds; a finished one is history, kept on the issue.
+        "claim": {**asdict(holder), "yours": holder.session == this_session()} if holder is not None else None,
         "branches": branches,
     }
 
