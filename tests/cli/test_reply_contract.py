@@ -28,10 +28,11 @@ def test_status_answers_ok_with_what_can_be_done_next(capsys):
     code, reply = run(capsys, "status")
     assert code == 0
     assert reply["ok"] is True
-    assert reply["next"] == [{"command": "blueprint status", "about": COMMANDS["status"].about}]
+    assert reply["next"] == [{"command": f"blueprint {name}", "about": c.about} for name, c in COMMANDS.items()]
+    assert {"command": "blueprint status", "about": COMMANDS["status"].about} in reply["next"]
 
 
-@pytest.mark.parametrize("argv", [[], ["nope"], ["nope", "status"]])
+@pytest.mark.parametrize("argv", [[], ["nope"], ["nope", "status"], ["record"], ["record", "nope"], ["rec", "show"]])
 def test_unknown_command_says_what_can_be_run(capsys, argv):
     code, reply = run(capsys, *argv)
     assert code == 1

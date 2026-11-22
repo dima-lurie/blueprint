@@ -13,14 +13,15 @@ def dispatch(argv: list[str]) -> Ok:
             "No command was given.",
             f"Run one of: {known}.",
         )
-    name, *args = argv
-    if name not in COMMANDS:
-        raise RefusalError(
-            ErrorCode.UNKNOWN_COMMAND,
-            f"There is no command named {name!r}.",
-            f"Run one of: {known}.",
-        )
-    return Ok(COMMANDS[name].run(args), next_actions())
+    for words in (1, 2):
+        name = " ".join(argv[:words])
+        if name in COMMANDS and len(argv) >= words:
+            return Ok(COMMANDS[name].run(argv[words:]), next_actions())
+    raise RefusalError(
+        ErrorCode.UNKNOWN_COMMAND,
+        f"There is no command named {' '.join(argv[:2])!r}.",
+        f"Run one of: {known}.",
+    )
 
 
 def internal_error(exc: Exception, argv: list[str]) -> Failure:

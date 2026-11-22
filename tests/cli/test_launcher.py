@@ -24,12 +24,15 @@ def test_the_tests_run_against_the_dependency_versions_the_plugin_ships():
     assert shipped.items() <= tested.items()
 
 
-def blueprint(*args: str, path: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+def blueprint(
+    *args: str, path: str, cwd: Path | None = None, stdin: str | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["blueprint", *args],
         check=False,
         env={**os.environ, "PATH": f"{BIN}:{path}"},
         cwd=cwd,
+        input=stdin,
         capture_output=True,
         text=True,
     )
@@ -39,6 +42,14 @@ def test_the_command_runs_by_name_from_any_folder(tmp_path):
     result = blueprint("status", path=os.environ["PATH"], cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["ok"] is True
+
+
+def test_standard_input_reaches_the_command(tmp_path):
+    (tmp_path / ".git").mkdir()
+    new = json.dumps({"name": "Sign-in", "short_name": "auth", "types": ["code"]})
+    result = blueprint("record", "create", path=os.environ["PATH"], cwd=tmp_path, stdin=new)
+    assert result.returncode == 0, result.stdout
+    assert json.loads((tmp_path / "blueprint" / "auth" / "record.json").read_text())["name"] == "Sign-in"
 
 
 def test_a_refusal_exits_with_1(tmp_path):
