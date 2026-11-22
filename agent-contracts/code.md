@@ -39,9 +39,10 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 ## C5. A command's arguments have one spelling
 
 - Commands are `blueprint <noun> <verb>`, matched exactly: no abbreviations, no default subcommand, no two verbs that mean nearly the same. `status` is the one command without a noun.
-- At most one positional argument, the thing acted on. Everything else is a long flag written `--name value`. An unknown flag or extra argument is refused as `invalid_input`.
+- At most one positional argument, the thing acted on. Everything else is a long flag: `--name value`, or a bare `--name` for a switch; a list repeats the flag. Anything else is refused as `invalid_input`: `--name=value`, a short or abbreviated flag, an unknown flag, a repeated single-value flag, an extra argument.
 - Content goes in as JSON on standard input; flags only select and address.
-- A value that becomes a file or folder name is matched against a strict pattern before use.
-- A command validates everything before it writes, and running it twice is either harmless or refused with `conflict`.
+- A value that becomes a file or folder name is matched before use against a pattern that admits no path separator, no leading dot and no control character, and is refused as `invalid_input` otherwise.
+- A command validates everything before it writes. Running it twice is either harmless or refused with a code that says why (`conflict`, `not_found`); it never does the work a second time.
+- Each command has a test in `tests/cli/` for an extra argument and, if it writes, for a repeated call.
 - **Why:** an agent guesses spellings and re-runs after a timeout; one spelling and a safe repeat make a wrong call fail loudly, not act on the wrong thing.
-- **Enforced by:** each command's tests in `tests/cli/` cover an unknown flag or extra argument and, for a command that writes, a repeated call. The rest — nothing (judgement).
+- **Enforced by:** `tests/cli/test_reply_contract.py` runs every registered command with an unknown flag; the other tests, for the commands that have them. That each command has them, and the rest — nothing (judgement).
