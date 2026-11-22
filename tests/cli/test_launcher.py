@@ -113,7 +113,7 @@ def test_claude_code_puts_the_plugin_bin_folder_on_the_path(tmp_path):
         [
             "claude",
             "-p",
-            ("Run the shell command `blueprint status` and reply with its exact output and nothing else."),
+            "Run the shell command `blueprint status` and reply with its exact output and nothing else.",
             "--plugin-dir",
             str(BIN.parent),
             "--allowedTools",

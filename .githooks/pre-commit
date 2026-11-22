@@ -7,4 +7,5 @@ uv run --locked ruff format --check .
 echo "== ruff check"
 uv run --locked ruff check .
 echo "== ty"
-uv run --locked ty check
+# An empty config home keeps ty off the user-level ~/.config/ty/ty.toml, so this matches CI.
+uv run --locked env XDG_CONFIG_HOME="$(mktemp -d)" ty check
