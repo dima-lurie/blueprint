@@ -48,6 +48,14 @@ def test_unexpected_arguments_are_invalid_input(capsys):
     assert "extra" in reply["message"]
 
 
+@pytest.mark.parametrize("name", list(COMMANDS))
+def test_every_command_refuses_an_unknown_flag(capsys, name):
+    code, reply = run(capsys, *name.split(), "--no-such-flag")
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert "--no-such-flag" in reply["message"]
+
+
 @pytest.mark.parametrize("code", [c for c in ErrorCode if c is not ErrorCode.INTERNAL])
 def test_every_refusal_code_uses_the_failure_envelope(capsys, monkeypatch, code):
     monkeypatch.setitem(COMMANDS, "refuse", refusing(code))
