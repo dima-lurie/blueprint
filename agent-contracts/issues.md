@@ -10,7 +10,18 @@ Read on demand, before filing or editing an issue; extends `env.md`. Each rule: 
 
 ## I2. Every issue follows a form in `.github/ISSUE_TEMPLATE/`
 
-- Forms: Ask, Drift, Chore. Blank issues are disabled.
+- Forms: Ask, Drift, Chore, Phase. Blank issues are disabled.
 - An agent filing from the CLI bypasses the form, so its body uses the form's headings in order (`### Ask`, `### Done when`, `### Record`, …) and applies the form's label.
 - **Why:** issues read the same whoever filed them, and can later be linted.
 - **Enforced by:** the forms in the web UI; nothing for CLI-filed issues yet.
+
+## I3. The build is planned as phases: parent issues with ordered sub-issues
+
+- A phase is an issue filed with the Phase form, titled `Phase <n>: <name>`. Its issues are its sub-issues, in the order they are built. A "blocked by" link marks an issue that needs another one done first, and each phase is blocked by the one before it.
+- The next issue to work on: in the lowest open phase, the first open sub-issue, in order, with no open blocker. If every open sub-issue there is blocked, its blockers come first.
+- An open issue without a phase is not scheduled; it joins a phase when it is planned. Chores need no phase.
+- An issue filed for a planned phase uses its form's headings (I2), gets `--parent <phase>`, is moved to its place in the order, and gets its "blocked by" links. A phase filed from the CLI uses the Phase form's headings, `### Goal` and `### Done when`, and the label `phase`.
+- After the last sub-issue's `finish`, the agent closes the phase, as part of finishing that issue (U3).
+- Until the bootstrap retires `notes/design-log.md`, its "Build order" lists each phase's issues with a checkbox, and the PR that closes an issue ticks its box.
+- **Why:** the order is decided once and anyone, a fresh session included, can read the next step from GitHub without asking. The checkboxes repeat what GitHub knows so progress shows beside the decisions; that duplication is accepted while the log exists.
+- **Enforced by:** nothing (judgement).
