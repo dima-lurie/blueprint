@@ -13,7 +13,7 @@ REPO = BIN.parents[1]
 
 
 def locked_versions(lock: Path) -> dict[str, str]:
-    packages = tomllib.loads(lock.read_text())["package"]
+    packages = tomllib.loads(lock.read_text(encoding="utf-8"))["package"]
     return {p["name"]: p["version"] for p in packages if "version" in p}
 
 

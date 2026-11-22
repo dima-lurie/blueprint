@@ -19,7 +19,7 @@ class NextAction:
     about: str
 
 
-class Refusal(Exception):
+class RefusalError(Exception):
     def __init__(self, code: ErrorCode, message: str, hint: str) -> None:
         super().__init__(message)
         self.code = code
@@ -38,7 +38,8 @@ class Ok:
     def __post_init__(self) -> None:
         clash = sorted(ENVELOPE_KEYS & self.fields.keys())
         if clash:
-            raise ValueError(f"a command's fields use envelope names: {clash}")
+            msg = f"a command's fields use envelope names: {clash}"
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True)

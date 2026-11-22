@@ -13,7 +13,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 ## C2. Every reply of the CLI is one JSON object in the envelope
 
 - A reply has `ok` and `next`; a failure adds `error`, `message` and `hint`. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for ok and 1 for a failure.
-- A command returns its fields or raises `Refusal` with a code, a message and a hint that says what to do instead. It never prints and never exits.
+- A command returns its fields or raises `RefusalError` with a code, a message and a hint that says what to do instead. It never prints and never exits.
 - A crash becomes `internal`: no traceback is printed, and the details go to a file the hint names.
 - When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
 - pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.

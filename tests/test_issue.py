@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import issue
-from issue import PR, CommandFailed, GitHub, Refusal, branch_pr, execute
+from issue import PR, CommandFailedError, GitHub, RefusalError, branch_pr, execute
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -81,7 +81,7 @@ class World:
 
     def open_pr(self, branch: str) -> FakePR:
         head = self.push_commit(branch)
-        pr = FakePR(100 + len(self.gh.prs), branch, "OPEN", head, int(branch.split("-")[0]))
+        pr = FakePR(100 + len(self.gh.prs), branch, "OPEN", head, int(branch.split("-", maxsplit=1)[0]))
         self.gh.prs.append(pr)
         return pr
 
@@ -107,7 +107,11 @@ class World:
         return local.split(), remote.split()
 
 
-@pytest.fixture(autouse=True)
+# Every test in this file is kept off the real git config.
+pytestmark = pytest.mark.usefixtures("isolated_git")
+
+
+@pytest.fixture
 def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "gitconfig").write_text("")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
@@ -444,7 +448,7 @@ def test_failed_command_is_an_envelope_with_what_was_done(world: World) -> None:
     pr.state = "CLOSED"
 
     def fail(n: int, branch: str) -> None:
-        raise CommandFailed(["gh", "issue", "develop"], "HTTP 502")
+        raise CommandFailedError(["gh", "issue", "develop"], "HTTP 502")
 
     world.gh.develop = fail  # type: ignore[method-assign]
     result = world.run("start", "7", "work")
@@ -481,7 +485,7 @@ def test_a_failed_removal_reports_only_what_was_deleted(
 
     def git_failing(self: issue.Repo, *args: str) -> str:
         if args[: len(failing)] == failing:
-            raise CommandFailed(["git", *args], "failed")
+            raise CommandFailedError(["git", *args], "failed")
         return real_git(self, *args)
 
     monkeypatch.setattr(issue.Repo, "git", git_failing)
@@ -545,7 +549,7 @@ def test_github_reads_issue_and_pr_state(monkeypatch: pytest.MonkeyPatch) -> Non
             ]""",
         },
     )
-    gh = GitHub(Path("."))
+    gh = GitHub(Path())
 
     assert gh.issue_state(10) == ("OPEN", "")
     assert gh.open_prs_linked(10) == [27, 26]
@@ -558,7 +562,7 @@ def test_github_reads_prs_of_a_branch(monkeypatch: pytest.MonkeyPatch) -> None:
         {"pr list": '[{"headRefOid": "f39d0b8", "number": 12, "state": "MERGED"}]'},
     )
 
-    assert GitHub(Path(".")).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
+    assert GitHub(Path()).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
 
 
 PROJECT_OUTPUTS = {
@@ -581,7 +585,7 @@ def test_github_set_status_edits_the_issue_item(
 ) -> None:
     calls = recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
-    GitHub(Path(".")).set_status(10, "In Progress")
+    GitHub(Path()).set_status(10, "In Progress")
 
     assert calls[-1] == [
         "gh", "project", "item-edit", "--project-id", "P_1", "--id", "I_10",
@@ -594,8 +598,8 @@ def test_github_set_status_refuses_an_issue_not_on_the_project(
 ) -> None:
     recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
-    with pytest.raises(Refusal) as e:
-        GitHub(Path(".")).set_status(99, "In Progress")
+    with pytest.raises(RefusalError) as e:
+        GitHub(Path()).set_status(99, "In Progress")
     assert e.value.code == "not_on_project"
 
 
@@ -605,4 +609,4 @@ def test_github_set_status_names_a_missing_option(
     recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
     with pytest.raises(RuntimeError, match="no Status option 'Blocked'"):
-        GitHub(Path(".")).set_status(10, "Blocked")
+        GitHub(Path()).set_status(10, "Blocked")
