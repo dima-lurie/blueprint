@@ -41,6 +41,7 @@ class ErrorCode(StrEnum):
     NO_MERGED_PR = "no_merged_pr"
     NOT_ON_PROJECT = "not_on_project"
     CLAIMED = "claimed"
+    BAD_CLAIM = "bad_claim"
     NOT_STARTED = "not_started"
     COMMAND_FAILED = "command_failed"
     INTERRUPTED = "interrupted"
@@ -206,9 +207,19 @@ def find_claim(gh: GitHub, n: int) -> tuple[int, Claim] | None:
     """The issue's latest claim comment, with its id."""
     found = None
     for comment_id, body in gh.comments(n):
-        if (m := CLAIM_RE.match(body)) is not None:
+        if (m := CLAIM_RE.match(body)) is None:
+            continue
+        try:
             facts = json.loads(m.group(1))
-            found = comment_id, Claim(facts.get("session"), facts["since"], facts.get("finished"))
+        except json.JSONDecodeError:
+            facts = None
+        if not isinstance(facts, dict) or not isinstance(facts.get("since"), str):
+            raise RefusalError(
+                ErrorCode.BAD_CLAIM,
+                f"issue #{n} has a claim comment (id {comment_id}) whose first line is not one this script wrote",
+                hint="fix its first line on GitHub, or delete the comment, then rerun",
+            )
+        found = comment_id, Claim(facts.get("session"), facts["since"], facts.get("finished"))
     return found
 
 
@@ -475,6 +486,7 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
         repo.check_removable(b, pr)
         merged += pr.state == "MERGED"
     state, state_reason = gh.issue_state(n)
+    found = find_claim(gh, n)
     if state == "OPEN" and reason == "completed" and merged == 0:
         raise RefusalError(
             ErrorCode.NO_MERGED_PR,
@@ -495,7 +507,6 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     state, state_reason = gh.issue_state(n)
     result: dict[str, Any] = {"issue": n, "state": state, "state_reason": state_reason}
 
-    found = find_claim(gh, n)
     if (holder := held(found)) is not None and found is not None:
         gh.edit_comment(found[0], Claim(holder.session, holder.since, now()).render())
 

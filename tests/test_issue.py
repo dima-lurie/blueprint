@@ -503,6 +503,26 @@ def test_start_after_a_finished_claim_leaves_a_new_one(world: World, monkeypatch
     assert world.run("status", "7")["claim"]["session"] == "s-2"
 
 
+@pytest.mark.parametrize("facts", ["{}", '{"session": "s-1", since: oops}', '{"since": 5}'])
+@pytest.mark.parametrize("argv", [["status", "7"], ["claim", "7"], ["start", "7", "other"]])
+def test_a_claim_comment_edited_by_hand_is_refused_by_name(world: World, facts: str, argv: list[str]) -> None:
+    started(world)
+    world.gh.add_comment(7, f"<!-- issue.py claim {facts} -->\nedited")
+
+    result = world.run(*argv)
+
+    assert result["error"] == "bad_claim"
+    assert "id 2" in result["message"]
+
+
+def test_finish_refuses_a_bad_claim_before_deleting(world: World) -> None:
+    world.merge(world.open_pr(started(world)))
+    world.gh.add_comment(7, "<!-- issue.py claim {} -->")
+
+    assert world.run("finish", "7")["error"] == "bad_claim"
+    assert world.worktree("7-work").exists()
+
+
 def test_a_comment_that_only_mentions_the_mark_is_not_a_claim(world: World) -> None:
     world.gh.add_comment(7, "see <!-- issue.py claim {} --> in the docs")
 
