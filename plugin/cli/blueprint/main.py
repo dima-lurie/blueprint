@@ -15,7 +15,8 @@ def dispatch(argv: list[str]) -> Ok:
         )
     for words in (1, 2):
         name = " ".join(argv[:words])
-        if name in COMMANDS and len(argv) >= words:
+        # Split again, so one argument holding "record show" is not taken for the two words.
+        if name in COMMANDS and name.split(" ") == argv[:words]:
             return Ok(COMMANDS[name].run(argv[words:]), next_actions())
     raise RefusalError(
         ErrorCode.UNKNOWN_COMMAND,

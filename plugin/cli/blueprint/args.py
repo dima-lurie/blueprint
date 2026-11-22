@@ -21,7 +21,7 @@ def refusal(usage: Usage, message: str) -> RefusalError:
 
 
 def parse(args: list[str], usage: Usage) -> Parsed:
-    positional = ""
+    positional: str | None = None
     lists: dict[str, list[str]] = {name: [] for name in usage.lists}
     rest = iter(args)
     for arg in rest:
@@ -33,10 +33,10 @@ def parse(args: list[str], usage: Usage) -> Parsed:
             if value is None or value.startswith("-"):
                 raise refusal(usage, f"{arg} needs a value after it.")
             lists[name].append(value)
-        elif positional or not usage.positional:
+        elif positional is not None or not usage.positional:
             raise refusal(usage, f"Unexpected argument {arg!r}.")
         else:
             positional = arg
-    if usage.positional and not positional:
+    if usage.positional and positional is None:
         raise refusal(usage, f"<{usage.positional}> is missing.")
-    return Parsed(positional, lists)
+    return Parsed(positional or "", lists)

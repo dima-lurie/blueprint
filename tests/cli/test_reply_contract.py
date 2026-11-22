@@ -32,7 +32,9 @@ def test_status_answers_ok_with_what_can_be_done_next(capsys):
     assert {"command": "blueprint status", "about": COMMANDS["status"].about} in reply["next"]
 
 
-@pytest.mark.parametrize("argv", [[], ["nope"], ["nope", "status"], ["record"], ["record", "nope"], ["rec", "show"]])
+@pytest.mark.parametrize(
+    "argv", [[], ["nope"], ["nope", "status"], ["record"], ["record", "nope"], ["rec", "show"], ["record show", "auth"]]
+)
 def test_unknown_command_says_what_can_be_run(capsys, argv):
     code, reply = run(capsys, *argv)
     assert code == 1

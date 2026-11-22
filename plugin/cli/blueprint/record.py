@@ -1,10 +1,12 @@
+import fcntl
 import json
 import os
 import re
-import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
 
@@ -13,12 +15,14 @@ from blueprint.reply import ErrorCode, RefusalError
 RECORDS_FOLDER = "blueprint"
 RECORD_FILE = "record.json"
 SCHEMA_VERSION = 1
-SHORT_NAME_PATTERN = r"^[a-z][a-z0-9-]*$"
+# One pattern for every place a short name is taken, and it bounds the length: the name becomes a folder.
+SHORT_NAME_PATTERN = r"^[a-z][a-z0-9-]{0,39}$"
 SHORT_NAME = re.compile(SHORT_NAME_PATTERN)
-UNIT_ID = re.compile(r"[DCR]\d{3,}")
+# One spelling for each number: D001 and D0001 would otherwise be two files for one unit.
+UNIT_ID = re.compile(r"[DCR](?:[0-9]{3}|[1-9][0-9]{3,})")
 SYSTEM = "system"
 
-ShortName = Annotated[str, Field(pattern=SHORT_NAME_PATTERN, max_length=40)]
+ShortName = Annotated[str, Field(pattern=SHORT_NAME_PATTERN)]
 
 
 class Status(StrEnum):
@@ -58,6 +62,14 @@ class NewRecord(BaseModel):
         "A component may have no record yet.",
     )
 
+    @field_validator("name")
+    @classmethod
+    def readable(cls, value: str) -> str:
+        if not value.strip() or not value.isprintable():
+            msg = "a name is visible text on one line"
+            raise ValueError(msg)
+        return value
+
     @field_validator("types", "components")
     @classmethod
     def no_repeats(cls, value: list[str]) -> list[str]:
@@ -77,7 +89,8 @@ class NewRecord(BaseModel):
     @field_validator("components")
     @classmethod
     def only_a_system_has_components(cls, value: list[str], info: ValidationInfo) -> list[str]:
-        if value and SYSTEM not in info.data.get("types", []):
+        # "types" is absent when it failed its own check; its error is the one to report then.
+        if value and SYSTEM not in info.data.get("types", [SYSTEM]):
             msg = f"only a record with the type {SYSTEM} has components"
             raise ValueError(msg)
         if info.data.get("short_name") in value:
@@ -87,7 +100,7 @@ class NewRecord(BaseModel):
 
 
 class RecordFile(NewRecord):
-    schema_version: Literal[1]
+    schema_version: int = Field(ge=1, le=SCHEMA_VERSION)
     next_number: dict[Kind, Annotated[int, Field(ge=1)]]
 
     @field_validator("next_number")
@@ -126,31 +139,55 @@ def record_folder(root: Path, short_name: str) -> Path:
 
 
 def existing_records(root: Path) -> list[str]:
-    return sorted(path.parent.name for path in (root / RECORDS_FOLDER).glob(f"*/{RECORD_FILE}"))
+    return sorted(path.parent.name for path in (root / RECORDS_FOLDER).glob(f"*/{RECORD_FILE}") if path.is_file())
 
 
-def read_json(path: Path, root: Path) -> object:
+@contextmanager
+def file_errors_refused() -> Generator[None]:
+    # A file or folder in a state Blueprint cannot work with is the user's to fix, not a bug to report.
+    try:
+        yield
+    except OSError as error:
+        raise RefusalError(
+            ErrorCode.ENVIRONMENT,
+            f"{error.strerror}: {error.filename}",
+            "Tell the user: that file or folder has to be fixed by hand before Blueprint can use it.",
+        ) from None
+
+
+@contextmanager
+def locked(folder: Path) -> Generator[None]:
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(handle)
+
+
+def read_json(path: Path) -> object:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:  # not JSON, or not text
-        where = path.relative_to(root)
+    except (ValueError, RecursionError):  # not JSON, not text, or nested too deeply to read
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
-            f"{where} is not valid JSON.",
-            f"Tell the user that {where} was changed outside Blueprint and has to be repaired by hand.",
+            f"{path} is not valid JSON.",
+            f"Tell the user that {path} was changed outside Blueprint and has to be repaired by hand.",
         ) from None
 
 
 def write_json(path: Path, data: object) -> None:
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")
-    with os.fdopen(handle, "w", encoding="utf-8") as file:
-        file.write(json.dumps(data, indent=2) + "\n")
-    # A process killed here leaves the old file or the new one, never half of one.
-    Path(temporary).replace(path)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        # A process killed here leaves the old file or the new one, never half of one.
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def unit_ids(folder: Path) -> list[str]:
-    ids = [path.stem for path in folder.glob("*.json") if UNIT_ID.fullmatch(path.stem)]
+    ids = [path.stem for path in folder.glob("*.json") if UNIT_ID.fullmatch(path.stem) and path.is_file()]
     return sorted(ids, key=lambda unit: (unit[0], int(unit[1:])))
 
 
@@ -179,8 +216,7 @@ def check_version(raw: object, where: Path) -> None:
 
 def load(root: Path, short_name: str) -> RecordFile:
     folder = record_folder(root, short_name)
-    path = folder / RECORD_FILE
-    where = path.relative_to(root)
+    path = where = folder / RECORD_FILE
     if not path.is_file():
         known = ", ".join(existing_records(root)) or "none yet"
         raise RefusalError(
@@ -188,10 +224,10 @@ def load(root: Path, short_name: str) -> RecordFile:
             f"There is no record named {short_name!r} in {root / RECORDS_FOLDER}.",
             f"Records here: {known}. `blueprint record create` makes one.",
         )
-    raw = read_json(path, root)
-    check_version(raw, where)
+    check_version(read_json(path), where)
     try:
-        record = RecordFile.model_validate(raw)
+        # Strict, from the text: true is not a counter and "3" is not a number, as the PR check will also hold.
+        record = RecordFile.model_validate_json(path.read_bytes(), strict=True)
     except ValidationError as error:
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
@@ -208,30 +244,43 @@ def load(root: Path, short_name: str) -> RecordFile:
     return record
 
 
+def check_parent(root: Path, new: NewRecord) -> None:
+    if new.parent is not None and SYSTEM not in load(root, new.parent).types:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"The record was not created. parent: {new.parent!r} is not a record with the type {SYSTEM}.",
+            f"Only a {SYSTEM} record has components. Name a {SYSTEM} record as the parent, or leave parent out.",
+        )
+
+
 def create(root: Path, new: NewRecord) -> RecordFile:
     folder = record_folder(root, new.short_name)
-    if (folder / RECORD_FILE).exists():
-        raise RefusalError(
-            ErrorCode.CONFLICT,
-            f"A record named {new.short_name!r} already exists in {folder}.",
-            f"`blueprint record show {new.short_name}` returns it. A new record needs another short_name.",
-        )
-    if new.parent is not None:
-        load(root, new.parent)
     record = RecordFile(
         **new.model_dump(),
         schema_version=SCHEMA_VERSION,
         next_number=dict.fromkeys(Kind, 1),
     )
-    folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / RECORD_FILE, record.model_dump(mode="json"))
+    with locked(root):
+        if (folder / RECORD_FILE).is_file():
+            raise RefusalError(
+                ErrorCode.CONFLICT,
+                f"A record named {new.short_name!r} already exists in {folder}.",
+                f"`blueprint record show {new.short_name}` returns it. A new record needs another short_name.",
+            )
+        check_parent(root, new)
+        folder.mkdir(parents=True, exist_ok=True)
+        write_json(folder / RECORD_FILE, record.model_dump(mode="json"))
     return record
 
 
 def take_number(root: Path, short_name: str, kind: Kind) -> int:
-    record = load(root, short_name)
-    number = record.next_number[kind]
-    record.next_number[kind] = number + 1
-    # Saved before the number is returned, so a number that was handed out is never handed out again.
-    write_json(record_folder(root, short_name) / RECORD_FILE, record.model_dump(mode="json"))
+    folder = record_folder(root, short_name)
+    load(root, short_name)
+    # Two processes reading the same counter would both hand out its number, so one waits for the other.
+    with locked(folder):
+        record = load(root, short_name)
+        number = record.next_number[kind]
+        counters = record.next_number | {kind: number + 1}
+        # Saved before the number is returned, so a number that was handed out is never handed out again.
+        write_json(folder / RECORD_FILE, record.model_dump(mode="json") | {"next_number": counters})
     return number

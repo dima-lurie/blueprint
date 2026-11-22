@@ -38,15 +38,17 @@ def status(args: list[str]) -> dict[str, object]:
 
 
 def read_input() -> object:
-    if sys.stdin.isatty():
+    # A terminal would wait for typing that never comes; a closed standard input is None.
+    text = "" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    if not text.strip():
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
             "Nothing was sent on standard input.",
             "Send the JSON on standard input. `blueprint record schema` returns its schema.",
         )
     try:
-        return json.loads(sys.stdin.read())
-    except ValueError:
+        return json.loads(text)
+    except (ValueError, RecursionError):  # RecursionError: nested too deeply to read
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
             "Standard input is not valid JSON.",
@@ -70,26 +72,27 @@ def record_create(args: list[str]) -> dict[str, object]:
             "Fix every field named and send it again. `blueprint record schema` returns the schema.",
         ) from None
     root = record.repo_root()
-    created = record.create(root, new)
+    with record.file_errors_refused():
+        created = record.create(root, new)
     return {
         "record": created.model_dump(mode="json"),
         "folder": str(record.record_folder(root, created.short_name)),
     }
 
 
-def wanted_units(asked: list[str], present: list[str], short_name: str) -> list[str]:
+def wanted_units(asked: list[str], present: list[str], folder: Path) -> list[str]:
     malformed = [unit for unit in asked if not record.UNIT_ID.fullmatch(unit)]
     if malformed:
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
             f"Not a unit id: {', '.join(malformed)}.",
-            "A unit id is D, C or R and a number of at least three digits, such as D003.",
+            "A unit id is D, C or R and a number padded to three digits, such as D003.",
         )
     missing = [unit for unit in asked if unit not in present]
     if missing:
         raise RefusalError(
             ErrorCode.NOT_FOUND,
-            f"The record {short_name!r} has no unit {', '.join(missing)}.",
+            f"The record in {folder} has no unit {', '.join(missing)}.",
             f"Its units: {', '.join(present) or 'none yet'}.",
         )
     return asked or present
@@ -102,17 +105,18 @@ def record_show(args: list[str]) -> dict[str, object]:
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
             f"{short_name!r} is not a record's short name.",
-            "A short name is lowercase letters, digits and hyphens, starting with a letter.",
+            "A short name is at most 40 lowercase letters, digits and hyphens, starting with a letter.",
         )
     root = record.repo_root()
-    loaded = record.load(root, short_name)
     folder = record.record_folder(root, short_name)
-    units = wanted_units(parsed.lists["unit"], record.unit_ids(folder), short_name)
-    return {
-        "record": loaded.model_dump(mode="json"),
-        "folder": str(folder),
-        "units": {unit: record.read_json(folder / f"{unit}.json", root) for unit in units},
-    }
+    with record.file_errors_refused():
+        loaded = record.load(root, short_name)
+        units = wanted_units(parsed.lists["unit"], record.unit_ids(folder), folder)
+        return {
+            "record": loaded.model_dump(mode="json"),
+            "folder": str(folder),
+            "units": {unit: record.read_json(folder / f"{unit}.json") for unit in units},
+        }
 
 
 COMMANDS: dict[str, Command] = {
