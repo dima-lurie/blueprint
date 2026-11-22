@@ -112,12 +112,16 @@ class World:
 pytestmark = pytest.mark.usefixtures("isolated_git")
 
 
-@pytest.fixture
-def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def clear_git_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     # Run from a git hook, pytest inherits GIT_DIR and friends, and the test repos' git commands
     # would then act on the real repo.
     for name in [n for n in os.environ if n.startswith("GIT_")]:
         monkeypatch.delenv(name)
+
+
+@pytest.fixture
+def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clear_git_variables(monkeypatch)
     (tmp_path / "gitconfig").write_text("")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -126,15 +130,11 @@ def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(f"GIT_{role}_EMAIL", "test@example.com")
 
 
-def test_git_variables_from_the_caller_are_cleared() -> None:
-    assert sorted(n for n in os.environ if n.startswith("GIT_")) == [
-        "GIT_AUTHOR_EMAIL",
-        "GIT_AUTHOR_NAME",
-        "GIT_COMMITTER_EMAIL",
-        "GIT_COMMITTER_NAME",
-        "GIT_CONFIG_GLOBAL",
-        "GIT_CONFIG_NOSYSTEM",
-    ]
+def test_git_variables_from_the_caller_are_cleared(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_KEY_0"):
+        monkeypatch.setenv(name, "/the/real/repo")
+    clear_git_variables(monkeypatch)
+    assert not [n for n in os.environ if n.startswith("GIT_")]
 
 
 @pytest.fixture

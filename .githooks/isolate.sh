@@ -2,7 +2,7 @@
 set -e
 cd "$(git rev-parse --show-toplevel)"
 # git hands a hook GIT_DIR and friends; a tool or test that runs git must not inherit them.
-for name in $(env | sed -n 's/^\(GIT_[A-Za-z_]*\)=.*/\1/p'); do unset "$name"; done
+for name in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$name"; done
 # An empty config home: no user-level ruff, ty or uv config (ty would merge ~/.config/ty/ty.toml).
 XDG_CONFIG_HOME=$(mktemp -d)
 export XDG_CONFIG_HOME
