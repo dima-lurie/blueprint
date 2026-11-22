@@ -5,16 +5,20 @@
 """Start or finish work on an issue (agent-contracts/env.md E4).
 
     uv run scripts/issue.py start <n> <slug>
+    uv run scripts/issue.py status <n>
+    uv run scripts/issue.py claim <n>
     uv run scripts/issue.py finish <n> [--not-planned]
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -36,6 +40,8 @@ class ErrorCode(StrEnum):
     CHECKED_OUT_IN_MAIN = "checked_out_in_main"
     NO_MERGED_PR = "no_merged_pr"
     NOT_ON_PROJECT = "not_on_project"
+    CLAIMED = "claimed"
+    NOT_STARTED = "not_started"
     COMMAND_FAILED = "command_failed"
     INTERRUPTED = "interrupted"
     INTERNAL = "internal"
@@ -150,6 +156,64 @@ class GitHub:
             "project", "item-edit", "--project-id", project_id, "--id", item["id"],
             "--field-id", status_field["id"], "--single-select-option-id", option["id"],
         )  # fmt: skip
+
+    def comments(self, n: int) -> list[tuple[int, str]]:
+        out = self._gh(
+            "api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{n}/comments",
+            "--jq", ".[] | {id, body}",
+        )  # fmt: skip
+        return [(c["id"], c["body"]) for line in out.splitlines() if line for c in [json.loads(line)]]
+
+    def add_comment(self, n: int, body: str) -> None:
+        self._gh("api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{n}/comments", "-f", f"body={body}")
+
+    def edit_comment(self, comment_id: int, body: str) -> None:
+        self._gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{comment_id}", "-f", f"body={body}")
+
+
+# The claim is one comment on the issue; its first line carries the facts as JSON, the rest is for people.
+CLAIM_MARK = "<!-- issue.py claim "
+CLAIM_RE = re.compile(re.escape(CLAIM_MARK) + r"(\{.*?\}) -->")
+
+
+@dataclass(frozen=True)
+class Claim:
+    session: str | None
+    since: str
+    finished: str | None = None
+
+    def render(self) -> str:
+        facts = json.dumps(asdict(self))
+        who = f"session `{self.session}`" if self.session else "no session id (started outside Claude Code)"
+        if self.finished:
+            text = f"**Finished** {self.finished}. Held since {self.since} by {who}."
+        else:
+            text = f"**In progress** since {self.since}, held by {who}."
+            if self.session:
+                text += f"\n\nAsk that session: `claude --resume {self.session}`"
+        return f"{CLAIM_MARK}{facts} -->\n{text}"
+
+
+def now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def this_session() -> str | None:
+    return os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+
+
+def find_claim(gh: GitHub, n: int) -> tuple[int, Claim] | None:
+    """The issue's latest claim comment, with its id."""
+    found = None
+    for comment_id, body in gh.comments(n):
+        if (m := CLAIM_RE.match(body)) is not None:
+            facts = json.loads(m.group(1))
+            found = comment_id, Claim(facts.get("session"), facts["since"], facts.get("finished"))
+    return found
+
+
+def held(found: tuple[int, Claim] | None) -> Claim | None:
+    return found[1] if found is not None and found[1].finished is None else None
 
 
 # A branch name can be reused, so it can have several PRs: its open one counts, else the latest.
@@ -292,6 +356,15 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     path = repo.worktree_path(branch)
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
+    holder = held(find_claim(gh, n))
+    if holder is not None and holder.session != this_session():
+        who = f"session {holder.session}" if holder.session else "a run without a session id"
+        ask = f"ask it with claude --resume {holder.session}; or, " if holder.session else ""
+        raise RefusalError(
+            ErrorCode.CLAIMED,
+            f"issue #{n} is held by {who} since {holder.since}",
+            hint=f"{ask}if the user agrees, uv run scripts/issue.py claim {n}",
+        )
     if open_prs := gh.open_prs_linked(n):
         raise RefusalError(
             ErrorCode.OPEN_PR,
@@ -328,12 +401,57 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     # Shared by every worktree of the clone; the path is relative to each worktree's root.
     repo.git("config", "core.hooksPath", ".githooks")
     gh.set_status(n, "In Progress")
+    claim = Claim(this_session(), now())
+    gh.add_comment(n, claim.render())
     return {
         "issue": n,
         "branch": branch,
         "worktree": str(path),
         "status": "In Progress",
+        "claim": asdict(claim),
     }
+
+
+def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
+    state, state_reason = gh.issue_state(n)
+    found = find_claim(gh, n)
+    branches = []
+    for b in repo.issue_branches(n):
+        pr = repo.pr_of(gh, b)
+        wt = repo.worktree_of(b)
+        branches.append({
+            "branch": b,
+            "worktree": str(wt) if wt is not None else None,
+            "pr": {"number": pr.number, "state": pr.state} if pr is not None else None,
+        })  # fmt: skip
+    return {
+        "issue": n,
+        "state": state,
+        "state_reason": state_reason,
+        "claim": asdict(found[1]) if found is not None else None,
+        "branches": branches,
+    }
+
+
+def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
+    if gh.issue_state(n)[0] != "OPEN":
+        raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
+    if not repo.issue_branches(n):
+        raise RefusalError(
+            ErrorCode.NOT_STARTED,
+            f"issue #{n} has no branch to take over",
+            hint=f"uv run scripts/issue.py start {n} <slug>",
+        )
+    found = find_claim(gh, n)
+    holder = held(found)
+    if found is not None and holder is not None and holder.session == this_session():
+        return {"issue": n, "claim": asdict(holder), "previous": None}
+    new = Claim(this_session(), now())
+    if found is not None and holder is not None:
+        gh.edit_comment(found[0], new.render())
+    else:
+        gh.add_comment(n, new.render())
+    return {"issue": n, "claim": asdict(new), "previous": asdict(holder) if holder else None}
 
 
 def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
@@ -377,6 +495,10 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     state, state_reason = gh.issue_state(n)
     result: dict[str, Any] = {"issue": n, "state": state, "state_reason": state_reason}
 
+    found = find_claim(gh, n)
+    if (holder := held(found)) is not None and found is not None:
+        gh.edit_comment(found[0], Claim(holder.session, holder.since, now()).render())
+
     if repo.git("branch", "--show-current").strip() == "main":
         try:
             repo.git("merge", "-q", "--ff-only", "origin/main")
@@ -391,7 +513,7 @@ def parse_issue_number(arg: str) -> int:
     return int(arg)
 
 
-USAGE = "issue.py start <n> <slug> | finish <n> [--not-planned]"
+USAGE = "issue.py start <n> <slug> | status <n> | claim <n> | finish <n> [--not-planned]"
 
 
 def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
@@ -404,6 +526,10 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
                     field="slug",
                 )
             return start(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), slug)
+        case ["status", n]:
+            return status(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+        case ["claim", n]:
+            return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
         case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
             reason = "not planned" if rest else "completed"
             return finish(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason)
