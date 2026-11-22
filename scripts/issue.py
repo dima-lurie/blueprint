@@ -367,7 +367,8 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     path = repo.worktree_path(branch)
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
-    holder = held(find_claim(gh, n))
+    found = find_claim(gh, n)
+    holder = held(found)
     if holder is not None and holder.session != this_session():
         who = f"session {holder.session}" if holder.session else "a run without a session id"
         ask = f"ask it with claude --resume {holder.session}; or, " if holder.session else ""
@@ -389,7 +390,7 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
             raise RefusalError(
                 ErrorCode.BRANCH_WITHOUT_PR,
                 f"branch {b} has no PR yet",
-                hint="continue in it, or delete it by hand",
+                hint=f"continue in it (run issue.py claim {n} if it has no claim), or delete it by hand",
             )
         if pr.state == "OPEN":
             raise RefusalError(
@@ -409,11 +410,16 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     repo.git("fetch", "-q", "origin", branch)
     repo.worktrees_dir.mkdir(exist_ok=True)
     repo.git("worktree", "add", "-q", str(path), branch)
+    # Written as soon as the worktree exists, so a later failure leaves the work claimed; a claim
+    # this session already holds is rewritten rather than left open beside a new one.
+    claim = Claim(this_session(), now())
+    if found is not None and holder is not None:
+        gh.edit_comment(found[0], claim.render())
+    else:
+        gh.add_comment(n, claim.render())
     # Shared by every worktree of the clone; the path is relative to each worktree's root.
     repo.git("config", "core.hooksPath", ".githooks")
     gh.set_status(n, "In Progress")
-    claim = Claim(this_session(), now())
-    gh.add_comment(n, claim.render())
     return {
         "issue": n,
         "branch": branch,

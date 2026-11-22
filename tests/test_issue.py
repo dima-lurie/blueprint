@@ -477,6 +477,21 @@ def test_a_claim_whose_branch_is_gone_can_be_taken_over_and_started(
     assert world.run("claim", "7")["previous"]["session"] == "s-1"
 
     assert world.run("start", "7", "again")["ok"]
+    [body] = world.gh.bodies(7)  # start rewrote the claim it held, and left no second one open
+    assert "s-2" in body
+
+
+def test_start_leaves_its_claim_even_when_the_issue_is_not_on_the_project(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def not_on_project(n: int, status: str) -> None:
+        raise RefusalError(issue.ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project")
+
+    monkeypatch.setattr(world.gh, "set_status", not_on_project)
+
+    assert world.run("start", "7", "work")["error"] == "not_on_project"
+    assert world.run("status", "7")["claim"]["session"] == "s-1"
+    assert "issue.py claim 7" in world.run("start", "7", "work")["hint"]
 
 
 def test_claim_refuses_an_issue_with_no_branch(world: World) -> None:
