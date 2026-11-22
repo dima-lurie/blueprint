@@ -2,6 +2,9 @@
 # The lint and type checks a commit must pass (agent-contracts/code.md C4). CI runs this same file.
 set -e
 cd "$(git rev-parse --show-toplevel)"
+echo "== ruff format"
 uv run --locked ruff format --check .
+echo "== ruff check"
 uv run --locked ruff check .
+echo "== ty"
 uv run --locked ty check
