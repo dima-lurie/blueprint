@@ -86,6 +86,25 @@ def test_the_command_runs_through_a_symlink(tmp_path):
     assert json.loads(result.stdout)["ok"] is True
 
 
+def test_a_lock_out_of_step_with_the_script_is_refused_not_rewritten(tmp_path):
+    plugin = tmp_path / "plugin"
+    shutil.copytree(BIN.parent, plugin, ignore=shutil.ignore_patterns("__pycache__"))
+    script = plugin / "cli" / "run.py"
+    script.write_text(script.read_text().replace("pydantic>=2.12", "pydantic>=2.13"))
+    lock = plugin / "cli" / "run.py.lock"
+    before = lock.read_text()
+
+    result = subprocess.run(
+        [plugin / "bin" / "blueprint", "status"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert json.loads(result.stdout)["error"] == "environment"
+    assert lock.read_text() == before
+
+
 @pytest.mark.skipif(
     not os.environ.get("BLUEPRINT_LIVE"),
     reason="starts a real Claude Code session; set BLUEPRINT_LIVE=1 to run",
