@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -6,13 +7,11 @@ from pathlib import Path
 import pytest
 
 import issue
-from issue import PR, CommandFailed, GitHub, Refusal, branch_pr, execute
+from issue import PR, CommandFailedError, GitHub, RefusalError, branch_pr, execute
 
 
 def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 @dataclass
@@ -83,9 +82,7 @@ class World:
 
     def open_pr(self, branch: str) -> FakePR:
         head = self.push_commit(branch)
-        pr = FakePR(
-            100 + len(self.gh.prs), branch, "OPEN", head, int(branch.split("-")[0])
-        )
+        pr = FakePR(100 + len(self.gh.prs), branch, "OPEN", head, int(branch.split("-", maxsplit=1)[0]))
         self.gh.prs.append(pr)
         return pr
 
@@ -106,23 +103,38 @@ class World:
 
     def branches(self) -> tuple[list[str], list[str]]:
         git(self.main, "fetch", "-q", "--prune", "origin")
-        local = git(
-            self.main, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"
-        )
-        remote = git(
-            self.origin, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"
-        )
+        local = git(self.main, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
+        remote = git(self.origin, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
         return local.split(), remote.split()
 
 
-@pytest.fixture(autouse=True)
+# Every test in this file is kept off the real git config.
+pytestmark = pytest.mark.usefixtures("isolated_git")
+
+
+def clear_git_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Run from a git hook, pytest inherits GIT_DIR and friends, and the test repos' git commands
+    # would then act on the real repo.
+    for name in [n for n in os.environ if n.startswith("GIT_")]:
+        monkeypatch.delenv(name)
+
+
+@pytest.fixture
 def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clear_git_variables(monkeypatch)
     (tmp_path / "gitconfig").write_text("")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for role in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{role}_NAME", "test")
         monkeypatch.setenv(f"GIT_{role}_EMAIL", "test@example.com")
+
+
+def test_git_variables_from_the_caller_are_cleared(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_KEY_0"):
+        monkeypatch.setenv(name, "/the/real/repo")
+    clear_git_variables(monkeypatch)
+    assert not [n for n in os.environ if n.startswith("GIT_")]
 
 
 @pytest.fixture
@@ -208,9 +220,7 @@ def test_start_removes_closed_pr_branch_and_reuses_its_slug(world: World) -> Non
             "remote": "deleted",
         }
     ]
-    assert git(world.worktree("7-work"), "rev-parse", "HEAD") == git(
-        world.main, "rev-parse", "HEAD"
-    )
+    assert git(world.worktree("7-work"), "rev-parse", "HEAD") == git(world.main, "rev-parse", "HEAD")
 
 
 def test_start_refuses_branch_moved_since_its_pr_closed(world: World) -> None:
@@ -238,9 +248,7 @@ def test_a_reused_branch_name_is_not_taken_for_its_old_pr(world: World) -> None:
 
 
 @pytest.mark.parametrize("how", ["merge", "squash"])
-def test_a_branch_cut_after_a_merge_is_not_taken_for_the_merged_pr(
-    world: World, how: str
-) -> None:
+def test_a_branch_cut_after_a_merge_is_not_taken_for_the_merged_pr(world: World, how: str) -> None:
     world.merge(world.open_pr(started(world)), how)
     world.gh.issues[7] = ("OPEN", "REOPENED")
     assert world.run("start", "7", "work")["ok"]  # 7-work again, from the new main
@@ -328,9 +336,7 @@ def test_start_ignores_branches_of_other_issues(world: World) -> None:
 
 
 @pytest.mark.parametrize("how", ["merge", "squash", "fast-forward"])
-def test_finish_after_merge_removes_everything_and_fast_forwards_main(
-    world: World, how: str
-) -> None:
+def test_finish_after_merge_removes_everything_and_fast_forwards_main(world: World, how: str) -> None:
     pr = world.open_pr(started(world))
     world.merge(pr, how)
 
@@ -347,9 +353,7 @@ def test_finish_after_merge_removes_everything_and_fast_forwards_main(
     ]
     assert not world.worktree("7-work").exists()
     assert world.branches() == (["main"], ["main"])
-    assert git(world.main, "rev-parse", "main") == git(
-        world.origin, "rev-parse", "main"
-    )
+    assert git(world.main, "rev-parse", "main") == git(world.origin, "rev-parse", "main")
     assert world.gh.calls == ["develop 7 7-work"]
 
 
@@ -460,7 +464,7 @@ def test_failed_command_is_an_envelope_with_what_was_done(world: World) -> None:
     pr.state = "CLOSED"
 
     def fail(n: int, branch: str) -> None:
-        raise CommandFailed(["gh", "issue", "develop"], "HTTP 502")
+        raise CommandFailedError(["gh", "issue", "develop"], "HTTP 502")
 
     world.gh.develop = fail  # type: ignore[method-assign]
     result = world.run("start", "7", "work")
@@ -497,7 +501,7 @@ def test_a_failed_removal_reports_only_what_was_deleted(
 
     def git_failing(self: issue.Repo, *args: str) -> str:
         if args[: len(failing)] == failing:
-            raise CommandFailed(["git", *args], "failed")
+            raise CommandFailedError(["git", *args], "failed")
         return real_git(self, *args)
 
     monkeypatch.setattr(issue.Repo, "git", git_failing)
@@ -534,9 +538,7 @@ def test_branch_pr_prefers_open_then_latest() -> None:
 # the real GitHub class, against gh output in the shape recorded from the live repo
 
 
-def recorded_gh(
-    monkeypatch: pytest.MonkeyPatch, outputs: dict[str, str]
-) -> list[list[str]]:
+def recorded_gh(monkeypatch: pytest.MonkeyPatch, outputs: dict[str, str]) -> list[list[str]]:
     calls: list[list[str]] = []
 
     def fake_run(argv: list[str], cwd: Path) -> str:
@@ -563,7 +565,7 @@ def test_github_reads_issue_and_pr_state(monkeypatch: pytest.MonkeyPatch) -> Non
             ]""",
         },
     )
-    gh = GitHub(Path("."))
+    gh = GitHub(Path())
 
     assert gh.issue_state(10) == ("OPEN", "")
     assert gh.open_prs_linked(10) == [27, 26]
@@ -576,7 +578,7 @@ def test_github_reads_prs_of_a_branch(monkeypatch: pytest.MonkeyPatch) -> None:
         {"pr list": '[{"headRefOid": "f39d0b8", "number": 12, "state": "MERGED"}]'},
     )
 
-    assert GitHub(Path(".")).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
+    assert GitHub(Path()).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
 
 
 PROJECT_OUTPUTS = {
@@ -599,7 +601,7 @@ def test_github_set_status_edits_the_issue_item(
 ) -> None:
     calls = recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
-    GitHub(Path(".")).set_status(10, "In Progress")
+    GitHub(Path()).set_status(10, "In Progress")
 
     assert calls[-1] == [
         "gh", "project", "item-edit", "--project-id", "P_1", "--id", "I_10",
@@ -612,8 +614,8 @@ def test_github_set_status_refuses_an_issue_not_on_the_project(
 ) -> None:
     recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
-    with pytest.raises(Refusal) as e:
-        GitHub(Path(".")).set_status(99, "In Progress")
+    with pytest.raises(RefusalError) as e:
+        GitHub(Path()).set_status(99, "In Progress")
     assert e.value.code == "not_on_project"
 
 
@@ -623,4 +625,4 @@ def test_github_set_status_names_a_missing_option(
     recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
     with pytest.raises(RuntimeError, match="no Status option 'Blocked'"):
-        GitHub(Path(".")).set_status(10, "Blocked")
+        GitHub(Path()).set_status(10, "Blocked")

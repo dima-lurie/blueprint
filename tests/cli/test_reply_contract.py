@@ -5,7 +5,7 @@ import pytest
 
 from blueprint.commands import COMMANDS, Command
 from blueprint.main import main
-from blueprint.reply import ErrorCode, Refusal
+from blueprint.reply import ErrorCode, RefusalError
 
 FAILURE_KEYS = {"ok", "error", "message", "hint", "next"}
 
@@ -19,7 +19,7 @@ def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict]:
 
 def refusing(code: ErrorCode) -> Command:
     def raise_it(args: list[str]) -> dict[str, object]:
-        raise Refusal(code, "what happened", "what to do instead")
+        raise RefusalError(code, "what happened", "what to do instead")
 
     return Command("refuses", raise_it)
 
@@ -28,9 +28,7 @@ def test_status_answers_ok_with_what_can_be_done_next(capsys):
     code, reply = run(capsys, "status")
     assert code == 0
     assert reply["ok"] is True
-    assert reply["next"] == [
-        {"command": "blueprint status", "about": COMMANDS["status"].about}
-    ]
+    assert reply["next"] == [{"command": "blueprint status", "about": COMMANDS["status"].about}]
 
 
 @pytest.mark.parametrize("argv", [[], ["nope"], ["nope", "status"]])
@@ -66,9 +64,7 @@ def crashing(args: list[str]) -> dict[str, object]:
     raise ZeroDivisionError("secret detail")
 
 
-def test_a_crash_is_an_internal_error_with_the_details_in_a_file(
-    capsys, monkeypatch, tmp_path
-):
+def test_a_crash_is_an_internal_error_with_the_details_in_a_file(capsys, monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     monkeypatch.setitem(COMMANDS, "crash", Command("crashes", crashing))
 
@@ -79,7 +75,7 @@ def test_a_crash_is_an_internal_error_with_the_details_in_a_file(
     assert code == 1
     assert set(reply) == FAILURE_KEYS
     assert reply["error"] == "internal"
-    assert captured.err == ""
+    assert not captured.err
     assert "Traceback" not in captured.out
     assert "secret detail" not in captured.out
     [saved] = (tmp_path / "blueprint" / "crashes").iterdir()
@@ -90,9 +86,7 @@ def test_a_crash_is_an_internal_error_with_the_details_in_a_file(
     assert "['crash', 'arg']" in report
 
 
-def test_a_crash_still_answers_when_the_details_cannot_be_saved(
-    capsys, monkeypatch, tmp_path
-):
+def test_a_crash_still_answers_when_the_details_cannot_be_saved(capsys, monkeypatch, tmp_path):
     not_a_folder = tmp_path / "file"
     not_a_folder.write_text("")
     monkeypatch.setenv("XDG_STATE_HOME", str(not_a_folder))
@@ -124,7 +118,8 @@ def test_an_interrupt_prints_no_traceback(capsys, monkeypatch):
     monkeypatch.setitem(COMMANDS, "wait", Command("waits", interrupted))
     assert main(["wait"]) == 130
     captured = capsys.readouterr()
-    assert captured.out == captured.err == ""
+    assert not captured.out
+    assert not captured.err
 
 
 def test_the_error_codes_are_the_fixed_list():

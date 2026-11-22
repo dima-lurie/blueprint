@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from blueprint.reply import ErrorCode, NextAction, Refusal
+from blueprint.reply import ErrorCode, NextAction, RefusalError
 
 PLUGIN_MANIFEST = Path(__file__).resolve().parents[2] / ".claude-plugin" / "plugin.json"
 
@@ -20,7 +20,7 @@ def version() -> str:
 
 def status(args: list[str]) -> dict[str, object]:
     if args:
-        raise Refusal(
+        raise RefusalError(
             ErrorCode.INVALID_INPUT,
             f"status takes no arguments, got: {' '.join(args)}",
             "Run `blueprint status` with nothing after it.",
@@ -34,7 +34,4 @@ COMMANDS: dict[str, Command] = {
 
 
 def next_actions() -> list[NextAction]:
-    return [
-        NextAction(f"blueprint {name}", command.about)
-        for name, command in COMMANDS.items()
-    ]
+    return [NextAction(f"blueprint {name}", command.about) for name, command in COMMANDS.items()]

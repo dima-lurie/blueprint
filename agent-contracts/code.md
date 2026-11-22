@@ -13,7 +13,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 ## C2. Every reply of the CLI is one JSON object in the envelope
 
 - A reply has `ok` and `next`; a failure adds `error`, `message` and `hint`. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for ok and 1 for a failure.
-- A command returns its fields or raises `Refusal` with a code, a message and a hint that says what to do instead. It never prints and never exits.
+- A command returns its fields or raises `RefusalError` with a code, a message and a hint that says what to do instead. It never prints and never exits.
 - A crash becomes `internal`: no traceback is printed, and the details go to a file the hint names.
 - When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
 - pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.
@@ -28,10 +28,10 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
 
-## C4. Done means ruff, ty and pytest pass, and the first two are checked before every commit
+## C4. Done means ruff, ty and pytest pass, checked the same way locally and in CI
 
-- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`, and refuses the commit on any finding. `scripts/issue.py start` points git at that folder; CI runs the same file, then pytest.
-- A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A commit is never made with `--no-verify`.
-- pytest is run before a push.
-- **Why:** findings left for CI, or for the user's editor, arrive after the code was presented as finished.
-- **Enforced by:** the hook locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, not skipping the hook, and running pytest before a push — nothing (judgement).
+- The configuration of ruff, ty and pytest lives in `pyproject.toml` and nowhere else in the repo. `.python-version` sets the Python the tests run on (the oldest the repo supports) and `required-version` in `pyproject.toml` the uv; both are read locally and by CI.
+- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/pre-push` runs pytest. Both run each tool on the repo's config alone: they clear git's `GIT_*` variables, `PYTEST_ADDOPTS` and `BLUEPRINT_LIVE`, and point `XDG_CONFIG_HOME` at an empty folder, which hides user-level ruff, ty and uv config. A push that only deletes branches skips the tests. `scripts/issue.py start` points git at that folder, and CI runs the same two files.
+- A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
+- **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other, and findings left for CI arrive after the code was presented as finished.
+- **Enforced by:** the hooks locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, and not skipping a hook — nothing (judgement).

@@ -2,20 +2,20 @@ import sys
 
 from blueprint import crash
 from blueprint.commands import COMMANDS, next_actions
-from blueprint.reply import ErrorCode, Failure, Ok, Refusal, Reply, to_json
+from blueprint.reply import ErrorCode, Failure, Ok, RefusalError, Reply, to_json
 
 
 def dispatch(argv: list[str]) -> Ok:
     known = ", ".join(COMMANDS)
     if not argv:
-        raise Refusal(
+        raise RefusalError(
             ErrorCode.UNKNOWN_COMMAND,
             "No command was given.",
             f"Run one of: {known}.",
         )
     name, *args = argv
     if name not in COMMANDS:
-        raise Refusal(
+        raise RefusalError(
             ErrorCode.UNKNOWN_COMMAND,
             f"There is no command named {name!r}.",
             f"Run one of: {known}.",
@@ -25,11 +25,7 @@ def dispatch(argv: list[str]) -> Ok:
 
 def internal_error(exc: Exception, argv: list[str]) -> Failure:
     saved = crash.save(exc, argv)
-    where = (
-        f"The details are saved in {saved}."
-        if saved
-        else "The details could not be saved to a file."
-    )
+    where = f"The details are saved in {saved}." if saved else "The details could not be saved to a file."
     return Failure(
         ErrorCode.INTERNAL,
         "Blueprint failed with an internal error; this is a bug in Blueprint, not in the input.",
@@ -43,9 +39,9 @@ def main(argv: list[str]) -> int:
         reply: Reply = dispatch(argv)
     except KeyboardInterrupt:
         return 130  # no reply and no traceback; the launcher reports the missing reply
-    except Refusal as refusal:
+    except RefusalError as refusal:
         reply = Failure(refusal.code, refusal.message, refusal.hint, next_actions())
-    except Exception as exc:  # noqa: BLE001 - the one guard that keeps any crash inside the reply envelope
+    except Exception as exc:  # the one guard that keeps any crash inside the reply envelope
         reply = internal_error(exc, argv)
     sys.stdout.write(to_json(reply) + "\n")
     return 0 if isinstance(reply, Ok) else 1

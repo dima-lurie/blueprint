@@ -15,13 +15,60 @@ dev = [
 
 [tool.uv]
 package = false
+# Read by uv locally and by setup-uv in CI, so both run the same uv.
+required-version = ">=0.13.6,<0.14"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["scripts", "plugin/cli"]
 
+# The user's own rule set (~/.config/ruff.toml), copied so the editor, the hook and CI agree.
+# The Python version comes from requires-python.
 [tool.ruff]
 src = ["scripts", "plugin/cli"]
+line-length = 120
+
+[tool.ruff.lint]
+preview = true
+select = ["ALL"]
+ignore = [
+    # whole linters or groups (these have no names)
+    "DOC",
+    "TD",
+    "D",
+    "ANN",
+    "FA",
+    "PT",
+    "S",
+    "PLR",
+    "FBT",
+    "ARG",
+    "TC",
+    "E26",
+    # single rules
+    "bad-quotes-inline-string",
+    "blind-except",
+    "complex-structure",
+    "datetime-timezone-utc",
+    "implicit-namespace-package",
+    "line-contains-todo",
+    "logging-f-string",
+    "missing-copyright-notice",
+    "missing-trailing-comma",
+    "private-member-access",
+    "raise-vanilla-args",
+    "raw-string-in-exception",
+    "try-consider-else",
+    "unsorted-imports",
+    "zip-without-explicit-strict",
+]
+extend-fixable = ["B"]
+
+[tool.ruff.lint.pylint]
+max-args = 5
+
+[tool.ruff.lint.mccabe]
+max-complexity = 7
 
 [tool.ty.environment]
 extra-paths = ["scripts", "plugin/cli"]

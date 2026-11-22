@@ -41,7 +41,7 @@ class ErrorCode(StrEnum):
     INTERNAL = "internal"
 
 
-class Refusal(Exception):
+class RefusalError(Exception):
     def __init__(
         self,
         code: ErrorCode,
@@ -56,7 +56,7 @@ class Refusal(Exception):
         self.field = field
 
 
-class CommandFailed(Exception):
+class CommandFailedError(Exception):
     def __init__(self, argv: list[str], stderr: str) -> None:
         super().__init__(f"{' '.join(argv)}: {stderr.strip()}")
 
@@ -64,7 +64,7 @@ class CommandFailed(Exception):
 def run(argv: list[str], cwd: Path) -> str:
     proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
-        raise CommandFailed(argv, proc.stderr or proc.stdout)
+        raise CommandFailedError(argv, proc.stderr or proc.stdout)
     return proc.stdout
 
 
@@ -94,11 +94,7 @@ class GitHub:
             "pr", "list", "--state", "open", "--limit", "200",
             "--json", "number,closingIssuesReferences",
         )  # fmt: skip
-        return [
-            pr["number"]
-            for pr in prs
-            if any(ref["number"] == n for ref in pr["closingIssuesReferences"])
-        ]
+        return [pr["number"] for pr in prs if any(ref["number"] == n for ref in pr["closingIssuesReferences"])]
 
     def prs_of_branch(self, branch: str) -> list[PR]:
         prs = self._json(
@@ -123,20 +119,16 @@ class GitHub:
         self._gh("issue", "reopen", str(n))
 
     def set_status(self, n: int, status: str) -> None:
-        fields = self._json(
-            "project", "field-list", PROJECT, "--owner", OWNER, "--format", "json"
-        )
-        project_id = self._json(
-            "project", "view", PROJECT, "--owner", OWNER, "--format", "json"
-        )["id"]
-        status_field = next(
-            (f for f in fields["fields"] if f["name"] == "Status"), None
-        )
+        fields = self._json("project", "field-list", PROJECT, "--owner", OWNER, "--format", "json")
+        project_id = self._json("project", "view", PROJECT, "--owner", OWNER, "--format", "json")["id"]
+        status_field = next((f for f in fields["fields"] if f["name"] == "Status"), None)
         if status_field is None:
-            raise RuntimeError(f"project {PROJECT} has no Status field")
+            msg = f"project {PROJECT} has no Status field"
+            raise RuntimeError(msg)
         option = next((o for o in status_field["options"] if o["name"] == status), None)
         if option is None:
-            raise RuntimeError(f"project {PROJECT} has no Status option {status!r}")
+            msg = f"project {PROJECT} has no Status option {status!r}"
+            raise RuntimeError(msg)
         items = self._json(
             "project",
             "item-list",
@@ -149,18 +141,11 @@ class GitHub:
             "json",
         )["items"]
         item = next(
-            (
-                i
-                for i in items
-                if i.get("content", {}).get("type") == "Issue"
-                and i["content"].get("number") == n
-            ),
+            (i for i in items if i.get("content", {}).get("type") == "Issue" and i["content"].get("number") == n),
             None,
         )
         if item is None:
-            raise Refusal(
-                ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project {PROJECT}"
-            )
+            raise RefusalError(ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project {PROJECT}")
         self._gh(
             "project", "item-edit", "--project-id", project_id, "--id", item["id"],
             "--field-id", status_field["id"], "--single-select-option-id", option["id"],
@@ -169,9 +154,7 @@ class GitHub:
 
 # A branch name can be reused, so it can have several PRs: its open one counts, else the latest.
 def branch_pr(prs: list[PR]) -> PR | None:
-    return next((p for p in prs if p.state == "OPEN"), None) or max(
-        prs, key=lambda p: p.number, default=None
-    )
+    return next((p for p in prs if p.state == "OPEN"), None) or max(prs, key=lambda p: p.number, default=None)
 
 
 @dataclass
@@ -181,9 +164,7 @@ class Repo:
 
     @classmethod
     def at(cls, cwd: Path) -> "Repo":
-        common = run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd
-        )
+        common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)
         return cls(Path(common.strip()).parent)
 
     @property
@@ -213,9 +194,7 @@ class Repo:
 
     def merge_base(self, a: str, b: str) -> str | None:
         argv = ["git", "merge-base", a, b]
-        proc = subprocess.run(
-            argv, cwd=self.main_dir, capture_output=True, text=True, check=False
-        )
+        proc = subprocess.run(argv, cwd=self.main_dir, capture_output=True, text=True, check=False)
         return proc.stdout.strip() if proc.returncode == 0 else None
 
     def builds_on(self, head: str, tip: str) -> bool:
@@ -238,22 +217,14 @@ class Repo:
 
     def issue_branches(self, n: int) -> list[str]:
         self.git("fetch", "-q", "--prune", "origin")
-        local = self.git(
-            "for-each-ref", "--format=%(refname:lstrip=2)", f"refs/heads/{n}-*"
-        )
-        remote = self.git(
-            "for-each-ref", "--format=%(refname:lstrip=3)", f"refs/remotes/origin/{n}-*"
-        )
+        local = self.git("for-each-ref", "--format=%(refname:lstrip=2)", f"refs/heads/{n}-*")
+        remote = self.git("for-each-ref", "--format=%(refname:lstrip=3)", f"refs/remotes/origin/{n}-*")
         return sorted(set(local.split()) | set(remote.split()))
 
     def worktree_entry(self, branch: str) -> dict[str, str] | None:
         blocks = self.git("worktree", "list", "--porcelain").strip().split("\n\n")
-        entries = [
-            dict(line.partition(" ")[::2] for line in b.splitlines()) for b in blocks
-        ]
-        return next(
-            (e for e in entries if e.get("branch") == f"refs/heads/{branch}"), None
-        )
+        entries = [dict(line.partition(" ")[::2] for line in b.splitlines()) for b in blocks]
+        return next((e for e in entries if e.get("branch") == f"refs/heads/{branch}"), None)
 
     def worktree_of(self, branch: str) -> Path | None:
         entry = self.worktree_entry(branch)
@@ -264,10 +235,9 @@ class Repo:
         for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
             oid = self.oid(ref)
             if oid is not None and oid != pr.head:
-                raise Refusal(
+                raise RefusalError(
                     ErrorCode.BRANCH_MOVED,
-                    f"{ref} has commits since PR #{pr.number} was closed or merged; "
-                    "not deleting anything",
+                    f"{ref} has commits since PR #{pr.number} was closed or merged; not deleting anything",
                     hint="open a PR for them, or delete the branch by hand if abandoned",
                 )
         entry = self.worktree_entry(branch)
@@ -275,25 +245,25 @@ class Repo:
             return
         wt = entry["worktree"]
         if Path(wt).resolve() == self.main_dir.resolve():
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.CHECKED_OUT_IN_MAIN,
                 f"{branch} is checked out in the main checkout; not deleting anything",
                 hint=f"git -C {wt} switch main, then rerun",
             )
         if "prunable" in entry or not Path(wt).is_dir():
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.MISSING_WORKTREE,
                 f"{wt} is gone but still registered; not deleting anything",
                 hint="git worktree prune, then rerun",
             )
         if "locked" in entry:
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.LOCKED_WORKTREE,
                 f"{wt} is locked; not deleting anything",
                 hint=f"git worktree unlock {wt}, then rerun",
             )
         if run(["git", "status", "--porcelain"], Path(wt)).strip():
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.DIRTY_WORKTREE,
                 f"{wt} has changes or untracked files; not deleting anything",
                 hint="clean it and rerun",
@@ -321,9 +291,9 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     branch = f"{n}-{slug}"
     path = repo.worktree_path(branch)
     if gh.issue_state(n)[0] != "OPEN":
-        raise Refusal(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
+        raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
     if open_prs := gh.open_prs_linked(n):
-        raise Refusal(
+        raise RefusalError(
             ErrorCode.OPEN_PR,
             f"issue #{n} already has open PR {', '.join(f'#{p}' for p in open_prs)}",
             hint="continue in its worktree",
@@ -332,13 +302,13 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     for b in repo.issue_branches(n):
         pr = repo.pr_of(gh, b)
         if pr is None:
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.BRANCH_WITHOUT_PR,
                 f"branch {b} has no PR yet",
                 hint="continue in it, or delete it by hand",
             )
         if pr.state == "OPEN":
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.OPEN_PR,
                 f"branch {b} has open PR #{pr.number}",
                 hint="continue in its worktree",
@@ -347,7 +317,7 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
         stale.append(b)
     reused = {wt.resolve() for b in stale if (wt := repo.worktree_of(b)) is not None}
     if path.exists() and path.resolve() not in reused:
-        raise Refusal(ErrorCode.PATH_EXISTS, f"{path} already exists")
+        raise RefusalError(ErrorCode.PATH_EXISTS, f"{path} already exists")
 
     for b in stale:
         repo.remove_branch(b)
@@ -373,13 +343,13 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     for b in branches:
         pr = repo.pr_of(gh, b)
         if pr is None:
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.BRANCH_WITHOUT_PR,
                 f"branch {b} has no PR; not deleting anything",
                 hint="delete it by hand if abandoned",
             )
         if pr.state == "OPEN":
-            raise Refusal(
+            raise RefusalError(
                 ErrorCode.OPEN_PR,
                 f"branch {b} has open PR #{pr.number}",
                 hint="merge or close it first",
@@ -388,7 +358,7 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
         merged += pr.state == "MERGED"
     state, state_reason = gh.issue_state(n)
     if state == "OPEN" and reason == "completed" and merged == 0:
-        raise Refusal(
+        raise RefusalError(
             ErrorCode.NO_MERGED_PR,
             f"issue #{n} has no merged branch",
             hint="pass --not-planned to close it unmerged",
@@ -410,16 +380,14 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     if repo.git("branch", "--show-current").strip() == "main":
         try:
             repo.git("merge", "-q", "--ff-only", "origin/main")
-        except CommandFailed as e:
-            result["warnings"] = [
-                f"could not fast-forward main in {repo.main_dir}: {e}"
-            ]
+        except CommandFailedError as e:
+            result["warnings"] = [f"could not fast-forward main in {repo.main_dir}: {e}"]
     return result
 
 
 def parse_issue_number(arg: str) -> int:
     if not re.fullmatch(r"[0-9]+", arg):
-        raise Refusal(ErrorCode.USAGE, f"issue number must be digits: {arg}", field="n")
+        raise RefusalError(ErrorCode.USAGE, f"issue number must be digits: {arg}", field="n")
     return int(arg)
 
 
@@ -430,7 +398,7 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
     match argv:
         case ["start", n, slug]:
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
-                raise Refusal(
+                raise RefusalError(
                     ErrorCode.USAGE,
                     f"slug must be lowercase letters, digits and dashes: {slug}",
                     field="slug",
@@ -438,11 +406,9 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
             return start(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), slug)
         case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
             reason = "not planned" if rest else "completed"
-            return finish(
-                repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason
-            )
+            return finish(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason)
         case _:
-            raise Refusal(ErrorCode.USAGE, f"usage: {USAGE}")
+            raise RefusalError(ErrorCode.USAGE, f"usage: {USAGE}")
 
 
 def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, Any]:
@@ -450,13 +416,13 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, A
     try:
         repo = Repo.at(cwd)
         envelope: dict[str, Any] = {"ok": True, **dispatch(argv, repo, gh)}
-    except Refusal as e:
+    except RefusalError as e:
         envelope = {"ok": False, "error": e.code, "message": e.message}
         if e.hint:
             envelope["hint"] = e.hint
         if e.field:
             envelope["field"] = e.field
-    except CommandFailed as e:
+    except CommandFailedError as e:
         envelope = {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e)}
     except KeyboardInterrupt:
         envelope = {
@@ -464,7 +430,7 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, A
             "error": ErrorCode.INTERRUPTED,
             "message": "interrupted",
         }
-    except Exception as e:  # noqa: BLE001 - the caller gets an envelope, never a traceback
+    except Exception as e:  # the caller gets an envelope, never a traceback
         envelope = {
             "ok": False,
             "error": ErrorCode.INTERNAL,
@@ -477,7 +443,7 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, A
 
 def main() -> int:
     result = execute(sys.argv[1:], Path.cwd())
-    print(json.dumps(result, indent=2))
+    sys.stdout.write(json.dumps(result, indent=2) + "\n")
     return 0 if result["ok"] else 1
 
 
