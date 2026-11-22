@@ -18,7 +18,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - Scripts are Python, stdlib only, with inline script metadata so `uv run scripts/<name>.py` does not install the dev tools first, and tested with pytest (`uv run pytest`) against a temporary git repo and a fake GitHub. A script prints one JSON object; a refusal is `{"ok": false, "error", "message", "hint"}`.
 - **Why:** the agent already knows standard tools, so a wrapper adds names to learn without adding knowledge. Skipped steps are what actually fails. A script's refusal and cleanup paths are proven by tests, not by throwaway issues and PRs on GitHub.
 - **Overrides global:** check for / prefer Makefile targets.
-- **Enforced by:** `scripts/issue.py` runs the start/finish sequence (E4); using it is judgement. The check `tests` (`.github/workflows/tests.yml`: ruff and pytest), required by `protect-main`. It runs the PR's own copy of the workflow (`pull_request`), so unlike `issue-link` a PR can weaken it; the review catches that.
+- **Enforced by:** `scripts/issue.py` runs the start/finish sequence (E4); using it is judgement. The check `tests` (`.github/workflows/tests.yml`: ruff, ty and pytest), required by `protect-main`. It runs the PR's own copy of the workflow (`pull_request`), so unlike `issue-link` a PR can weaken it; the review catches that.
 
 ## E3. Work is tracked as issues on the Blueprint project
 
@@ -28,7 +28,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 
 ## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.py`
 
-- `uv run scripts/issue.py start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
+- `uv run scripts/issue.py start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, points git at the hooks in `.githooks/` (C4), and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
 - After the PR merges or is closed, `uv run scripts/issue.py finish <n> [--not-planned]`, run from the main checkout, removes the worktrees and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
 - GitHub deletes the remote branch on merge (repo setting); the project moves closed issues to Done.
 - **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.

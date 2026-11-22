@@ -355,6 +355,8 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     repo.git("fetch", "-q", "origin", branch)
     repo.worktrees_dir.mkdir(exist_ok=True)
     repo.git("worktree", "add", "-q", str(path), branch)
+    # Shared by every worktree of the clone; the path is relative to each worktree's root.
+    repo.git("config", "core.hooksPath", ".githooks")
     gh.set_status(n, "In Progress")
     return {
         "issue": n,
@@ -447,9 +449,9 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, A
     repo: Repo | None = None
     try:
         repo = Repo.at(cwd)
-        envelope = {"ok": True, **dispatch(argv, repo, gh)}
+        envelope: dict[str, Any] = {"ok": True, **dispatch(argv, repo, gh)}
     except Refusal as e:
-        envelope: dict[str, Any] = {"ok": False, "error": e.code, "message": e.message}
+        envelope = {"ok": False, "error": e.code, "message": e.message}
         if e.hint:
             envelope["hint"] = e.hint
         if e.field:

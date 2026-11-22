@@ -163,6 +163,12 @@ def test_start_creates_linked_branch_and_worktree(world: World) -> None:
     assert world.gh.status == {7: "In Progress"}
 
 
+def test_start_points_git_at_the_committed_hooks(world: World) -> None:
+    world.run("start", "7", "work")
+
+    assert git(world.worktree("7-work"), "config", "core.hooksPath") == ".githooks"
+
+
 def test_start_refuses_closed_issue(world: World) -> None:
     world.gh.issues[7] = ("CLOSED", "COMPLETED")
 
@@ -515,14 +521,14 @@ def test_unexpected_exception_is_an_envelope(world: World) -> None:
 
 
 def test_branch_pr_prefers_open_then_latest() -> None:
-    assert branch_pr([]) is None
-    assert (
-        branch_pr(
-            [PR(1, "CLOSED", "a"), PR(3, "MERGED", "c"), PR(2, "OPEN", "b")]
-        ).number
-        == 2
+    closed, merged, opened = (
+        PR(1, "CLOSED", "a"),
+        PR(3, "MERGED", "c"),
+        PR(2, "OPEN", "b"),
     )
-    assert branch_pr([PR(1, "CLOSED", "a"), PR(3, "MERGED", "c")]).number == 3
+    assert branch_pr([]) is None
+    assert branch_pr([closed, merged, opened]) == opened
+    assert branch_pr([closed, merged]) == merged
 
 
 # the real GitHub class, against gh output in the shape recorded from the live repo

@@ -2,4 +2,36 @@
 
 Architecture, conventions, how to test, and what "done" means. Each rule: claim, why, and how it is enforced.
 
-No rules yet — they land here once there is code.
+## C1. The plugin is the `plugin/` folder; everything else is repo tooling
+
+- `plugin/` is what a user installs: `.claude-plugin/plugin.json`, `bin/blueprint` (a launcher that runs the CLI with `uv`), `cli/` (the Python program: `run.py` and the `blueprint` package), and later `skills/`. The plugin's version has one home, `plugin.json`.
+- `scripts/`, `tests/`, `notes/` and `agent-contracts/` never ship, and nothing in `plugin/` imports from them.
+- The CLI's dependencies are listed in `plugin/cli/run.py` and pinned in `run.py.lock`. pydantic is the only one; another needs the user's approval. The dev tools pin the same versions, so the tests run against what ships.
+- **Why:** an installed copy carries the plugin and nothing else, and a dependency is fetched on the user's machine on first run, so each one is a cost every user pays.
+- **Enforced by:** a test compares `run.py.lock` with `uv.lock`. The rest — nothing (judgement).
+
+## C2. Every reply of the CLI is one JSON object in the envelope
+
+- A reply has `ok` and `next`; a failure adds `error`, `message` and `hint`. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for ok and 1 for a failure.
+- A command returns its fields or raises `Refusal` with a code, a message and a hint that says what to do instead. It never prints and never exits.
+- A crash becomes `internal`: no traceback is printed, and the details go to a file the hint names.
+- When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
+- pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.
+- **Why:** the caller is an agent, which acts on a code and a hint and is thrown off by free text or a traceback (`notes/design-log.md`, decisions 17, 28 and 29).
+- **Enforced by:** `tests/cli/test_reply_contract.py` and `tests/cli/test_launcher.py` for the envelope, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
+
+## C3. Behaviour is tested through the command
+
+- A test in `tests/cli/` calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. The launcher is tested by running `bin/blueprint` as a process.
+- Every error code a change introduces a producer for gets a test that produces it.
+- One test starts a real Claude Code session to prove the plugin's `bin` folder is on the path. It is skipped unless `BLUEPRINT_LIVE=1` is set, and is run by hand when the launcher or the plugin's layout changes.
+- **Why:** the reply is the contract the skills depend on; the internals are free to change.
+- **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
+
+## C4. Done means ruff, ty and pytest pass, and the first two are checked before every commit
+
+- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`, and refuses the commit on any finding. `scripts/issue.py start` points git at that folder; CI runs the same file, then pytest.
+- A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A commit is never made with `--no-verify`.
+- pytest is run before a push.
+- **Why:** findings left for CI, or for the user's editor, arrive after the code was presented as finished.
+- **Enforced by:** the hook locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, not skipping the hook, and running pytest before a push — nothing (judgement).
