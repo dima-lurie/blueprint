@@ -447,14 +447,15 @@ def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
 def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
-    if not repo.issue_branches(n):
-        raise RefusalError(
-            ErrorCode.NOT_STARTED,
-            f"issue #{n} has no branch to take over",
-            hint=f"uv run scripts/issue.py start {n} <slug>",
-        )
     found = find_claim(gh, n)
     holder = held(found)
+    # A held claim can be taken over even when its branch is gone: start refuses it, so claim must not.
+    if holder is None and not repo.issue_branches(n):
+        raise RefusalError(
+            ErrorCode.NOT_STARTED,
+            f"issue #{n} has no branch and no claim to take over",
+            hint=f"uv run scripts/issue.py start {n} <slug>",
+        )
     if found is not None and holder is not None and holder.session == this_session():
         return {"issue": n, "claim": asdict(holder), "previous": None}
     new = Claim(this_session(), now())

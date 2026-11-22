@@ -464,6 +464,21 @@ def test_claim_of_an_issue_started_before_claims_existed(world: World) -> None:
     assert issue.find_claim(world.gh, 7) is not None
 
 
+def test_a_claim_whose_branch_is_gone_can_be_taken_over_and_started(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    branch = started(world)
+    git(world.main, "worktree", "remove", str(world.worktree(branch)))
+    git(world.main, "branch", "-q", "-D", branch)
+    git(world.origin, "branch", "-D", branch)
+    as_session(monkeypatch, "s-2")
+    assert world.run("start", "7", "again")["error"] == "claimed"
+
+    assert world.run("claim", "7")["previous"]["session"] == "s-1"
+
+    assert world.run("start", "7", "again")["ok"]
+
+
 def test_claim_refuses_an_issue_with_no_branch(world: World) -> None:
     result = world.run("claim", "7")
 
