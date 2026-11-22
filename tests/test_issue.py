@@ -10,9 +10,7 @@ from issue import PR, CommandFailed, GitHub, Refusal, branch_pr, execute
 
 
 def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 @dataclass
@@ -83,9 +81,7 @@ class World:
 
     def open_pr(self, branch: str) -> FakePR:
         head = self.push_commit(branch)
-        pr = FakePR(
-            100 + len(self.gh.prs), branch, "OPEN", head, int(branch.split("-")[0])
-        )
+        pr = FakePR(100 + len(self.gh.prs), branch, "OPEN", head, int(branch.split("-")[0]))
         self.gh.prs.append(pr)
         return pr
 
@@ -106,12 +102,8 @@ class World:
 
     def branches(self) -> tuple[list[str], list[str]]:
         git(self.main, "fetch", "-q", "--prune", "origin")
-        local = git(
-            self.main, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"
-        )
-        remote = git(
-            self.origin, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"
-        )
+        local = git(self.main, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
+        remote = git(self.origin, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
         return local.split(), remote.split()
 
 
@@ -208,9 +200,7 @@ def test_start_removes_closed_pr_branch_and_reuses_its_slug(world: World) -> Non
             "remote": "deleted",
         }
     ]
-    assert git(world.worktree("7-work"), "rev-parse", "HEAD") == git(
-        world.main, "rev-parse", "HEAD"
-    )
+    assert git(world.worktree("7-work"), "rev-parse", "HEAD") == git(world.main, "rev-parse", "HEAD")
 
 
 def test_start_refuses_branch_moved_since_its_pr_closed(world: World) -> None:
@@ -238,9 +228,7 @@ def test_a_reused_branch_name_is_not_taken_for_its_old_pr(world: World) -> None:
 
 
 @pytest.mark.parametrize("how", ["merge", "squash"])
-def test_a_branch_cut_after_a_merge_is_not_taken_for_the_merged_pr(
-    world: World, how: str
-) -> None:
+def test_a_branch_cut_after_a_merge_is_not_taken_for_the_merged_pr(world: World, how: str) -> None:
     world.merge(world.open_pr(started(world)), how)
     world.gh.issues[7] = ("OPEN", "REOPENED")
     assert world.run("start", "7", "work")["ok"]  # 7-work again, from the new main
@@ -328,9 +316,7 @@ def test_start_ignores_branches_of_other_issues(world: World) -> None:
 
 
 @pytest.mark.parametrize("how", ["merge", "squash", "fast-forward"])
-def test_finish_after_merge_removes_everything_and_fast_forwards_main(
-    world: World, how: str
-) -> None:
+def test_finish_after_merge_removes_everything_and_fast_forwards_main(world: World, how: str) -> None:
     pr = world.open_pr(started(world))
     world.merge(pr, how)
 
@@ -347,9 +333,7 @@ def test_finish_after_merge_removes_everything_and_fast_forwards_main(
     ]
     assert not world.worktree("7-work").exists()
     assert world.branches() == (["main"], ["main"])
-    assert git(world.main, "rev-parse", "main") == git(
-        world.origin, "rev-parse", "main"
-    )
+    assert git(world.main, "rev-parse", "main") == git(world.origin, "rev-parse", "main")
     assert world.gh.calls == ["develop 7 7-work"]
 
 
@@ -534,9 +518,7 @@ def test_branch_pr_prefers_open_then_latest() -> None:
 # the real GitHub class, against gh output in the shape recorded from the live repo
 
 
-def recorded_gh(
-    monkeypatch: pytest.MonkeyPatch, outputs: dict[str, str]
-) -> list[list[str]]:
+def recorded_gh(monkeypatch: pytest.MonkeyPatch, outputs: dict[str, str]) -> list[list[str]]:
     calls: list[list[str]] = []
 
     def fake_run(argv: list[str], cwd: Path) -> str:

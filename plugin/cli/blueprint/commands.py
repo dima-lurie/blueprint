@@ -34,7 +34,4 @@ COMMANDS: dict[str, Command] = {
 
 
 def next_actions() -> list[NextAction]:
-    return [
-        NextAction(f"blueprint {name}", command.about)
-        for name, command in COMMANDS.items()
-    ]
+    return [NextAction(f"blueprint {name}", command.about) for name, command in COMMANDS.items()]

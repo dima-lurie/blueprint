@@ -25,11 +25,7 @@ def dispatch(argv: list[str]) -> Ok:
 
 def internal_error(exc: Exception, argv: list[str]) -> Failure:
     saved = crash.save(exc, argv)
-    where = (
-        f"The details are saved in {saved}."
-        if saved
-        else "The details could not be saved to a file."
-    )
+    where = f"The details are saved in {saved}." if saved else "The details could not be saved to a file."
     return Failure(
         ErrorCode.INTERNAL,
         "Blueprint failed with an internal error; this is a bug in Blueprint, not in the input.",

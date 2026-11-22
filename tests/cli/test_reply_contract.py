@@ -28,9 +28,7 @@ def test_status_answers_ok_with_what_can_be_done_next(capsys):
     code, reply = run(capsys, "status")
     assert code == 0
     assert reply["ok"] is True
-    assert reply["next"] == [
-        {"command": "blueprint status", "about": COMMANDS["status"].about}
-    ]
+    assert reply["next"] == [{"command": "blueprint status", "about": COMMANDS["status"].about}]
 
 
 @pytest.mark.parametrize("argv", [[], ["nope"], ["nope", "status"]])
@@ -66,9 +64,7 @@ def crashing(args: list[str]) -> dict[str, object]:
     raise ZeroDivisionError("secret detail")
 
 
-def test_a_crash_is_an_internal_error_with_the_details_in_a_file(
-    capsys, monkeypatch, tmp_path
-):
+def test_a_crash_is_an_internal_error_with_the_details_in_a_file(capsys, monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     monkeypatch.setitem(COMMANDS, "crash", Command("crashes", crashing))
 
@@ -90,9 +86,7 @@ def test_a_crash_is_an_internal_error_with_the_details_in_a_file(
     assert "['crash', 'arg']" in report
 
 
-def test_a_crash_still_answers_when_the_details_cannot_be_saved(
-    capsys, monkeypatch, tmp_path
-):
+def test_a_crash_still_answers_when_the_details_cannot_be_saved(capsys, monkeypatch, tmp_path):
     not_a_folder = tmp_path / "file"
     not_a_folder.write_text("")
     monkeypatch.setenv("XDG_STATE_HOME", str(not_a_folder))

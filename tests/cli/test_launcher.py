@@ -24,9 +24,7 @@ def test_the_tests_run_against_the_dependency_versions_the_plugin_ships():
     assert shipped.items() <= tested.items()
 
 
-def blueprint(
-    *args: str, path: str, cwd: Path | None = None
-) -> subprocess.CompletedProcess[str]:
+def blueprint(*args: str, path: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["blueprint", *args],
         check=False,
@@ -115,10 +113,7 @@ def test_claude_code_puts_the_plugin_bin_folder_on_the_path(tmp_path):
         [
             "claude",
             "-p",
-            (
-                "Run the shell command `blueprint status` "
-                "and reply with its exact output and nothing else."
-            ),
+            ("Run the shell command `blueprint status` and reply with its exact output and nothing else."),
             "--plugin-dir",
             str(BIN.parent),
             "--allowedTools",
