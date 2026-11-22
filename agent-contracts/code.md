@@ -35,3 +35,13 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
 - **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other, and findings left for CI arrive after the code was presented as finished.
 - **Enforced by:** the hooks locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, and not skipping a hook — nothing (judgement).
+
+## C5. A command's arguments have one spelling
+
+- Commands are `blueprint <noun> <verb>`, matched exactly: no abbreviations, no default subcommand, no two verbs that mean nearly the same. `status` is the one command without a noun.
+- At most one positional argument, the thing acted on. Everything else is a long flag written `--name value`. An unknown flag or extra argument is refused as `invalid_input`.
+- Content goes in as JSON on standard input; flags only select and address.
+- A value that becomes a file or folder name is matched against a strict pattern before use.
+- A command validates everything before it writes, and running it twice is either harmless or refused with `conflict`.
+- **Why:** an agent guesses spellings and re-runs after a timeout; one spelling and a safe repeat make a wrong call fail loudly, not act on the wrong thing.
+- **Enforced by:** each command's tests in `tests/cli/` cover an unknown flag or extra argument and, for a command that writes, a repeated call. The rest — nothing (judgement).
