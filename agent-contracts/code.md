@@ -28,10 +28,10 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
 
-## C4. Done means ruff, ty and pytest pass, and the first two are checked before every commit
+## C4. Done means ruff, ty and pytest pass, checked the same way locally and in CI
 
-- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`, and refuses the commit on any finding. `scripts/issue.py start` points git at that folder; CI runs the same file, then pytest.
-- A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A commit is never made with `--no-verify`.
-- pytest is run before a push.
-- **Why:** findings left for CI, or for the user's editor, arrive after the code was presented as finished.
-- **Enforced by:** the hook locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, not skipping the hook, and running pytest before a push — nothing (judgement).
+- The configuration of ruff, ty and pytest lives in `pyproject.toml` and nowhere else in the repo.
+- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/pre-push` runs pytest. Both run each tool on the repo's config alone: user-level config, `PYTEST_ADDOPTS` and `BLUEPRINT_LIVE` are cleared first. `scripts/issue.py start` points git at that folder, and CI runs the same two files.
+- A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
+- **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other, and findings left for CI arrive after the code was presented as finished.
+- **Enforced by:** the hooks locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, and not skipping a hook — nothing (judgement).

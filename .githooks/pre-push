@@ -1,0 +1,5 @@
+#!/bin/sh
+# The tests a push must pass (agent-contracts/code.md C4). CI runs this same file.
+. "$(dirname "$0")/isolate.sh"
+echo "== pytest"
+uv run --locked pytest </dev/null
