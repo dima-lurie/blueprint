@@ -84,11 +84,31 @@ Working notes from the founding design conversation. Superseded by blueprint's o
 
 Decided at the end of #28. The record core is built first and used at once on this log, so the unit format and its limits (#25) are tested on real decisions before a skill depends on them.
 
-1. **The record core.** The `blueprint` command on the path (#62), the reply shape and error codes (#28, #29), the record folder and `record.json` (#32, #49, #53), writing, reading and validating units (#25–#27), types and required topics (#33, #61). No skills.
-2. **Bootstrap.** This log becomes Blueprint's first record, written by running the CLI's commands directly: one system record, and planned records for the four skills and the CLI. The limits and the format are tuned on what that shows, and this log is retired.
-3. **The design skill.** The session folder, the beats, the judge, the approval at close.
-4. **The build step and the PR check** (#35).
-5. **The implement and check steps are designed (#43, #44) with Blueprint's own design skill**, then built.
+Each phase is a GitHub issue whose sub-issues are its work, in order (`agent-contracts/issues.md` I3). In this list a number is a GitHub issue, not a decision. The PR that closes an issue ticks its box.
+
+1. **The record core** ([Phase 1](https://github.com/dima-lurie/blueprint/issues/61)). The `blueprint` command on the path (#62), the reply shape and error codes (#28, #29), the record folder and `record.json` (#32, #49, #53), writing, reading and validating units (#25–#27), types and required topics (#33, #61). No skills.
+   - [ ] [45](https://github.com/dima-lurie/blueprint/issues/45) The blueprint command and its reply contract
+   - [ ] [46](https://github.com/dima-lurie/blueprint/issues/46) Create and load a record
+   - [ ] [47](https://github.com/dima-lurie/blueprint/issues/47) Write, read and show units
+   - [ ] [48](https://github.com/dima-lurie/blueprint/issues/48) Types and their required topics
+   - [ ] [49](https://github.com/dima-lurie/blueprint/issues/49) Validate a record
+   - [ ] [50](https://github.com/dima-lurie/blueprint/issues/50) Revise, retire, renumber, merge and split units
+   - [ ] [34](https://github.com/dima-lurie/blueprint/issues/34) Report an internal CLI error as a bug
+2. **Bootstrap** ([Phase 2](https://github.com/dima-lurie/blueprint/issues/62)). This log becomes Blueprint's first record, written by running the CLI's commands directly: one system record, and planned records for the four skills and the CLI. The limits and the format are tuned on what that shows, and this log is retired.
+   - [ ] [51](https://github.com/dima-lurie/blueprint/issues/51) The design log becomes Blueprint's first record
+3. **The design skill** ([Phase 3](https://github.com/dima-lurie/blueprint/issues/63)). The session folder, the beats, the judge, the approval at close.
+   - [ ] [56](https://github.com/dima-lurie/blueprint/issues/56) The session folder and the brief
+   - [ ] [57](https://github.com/dima-lurie/blueprint/issues/57) The workflow graph, status and next
+   - [ ] [58](https://github.com/dima-lurie/blueprint/issues/58) The judge
+   - [ ] [31](https://github.com/dima-lurie/blueprint/issues/31) Show how a decision changed, from git
+   - [ ] [59](https://github.com/dima-lurie/blueprint/issues/59) The design skill and its six beats
+4. **The build step and the PR check** ([Phase 4](https://github.com/dima-lurie/blueprint/issues/64)).
+   - [ ] [60](https://github.com/dima-lurie/blueprint/issues/60) Place units, review them, make the record commit
+   - [ ] [35](https://github.com/dima-lurie/blueprint/issues/35) Check records on every PR
+5. **The implement and check steps are designed with Blueprint's own design skill**, then built ([Phase 5](https://github.com/dima-lurie/blueprint/issues/65)). Their build issues are filed when the design settles.
+   - [ ] [43](https://github.com/dima-lurie/blueprint/issues/43) Design the implement step
+   - [ ] [44](https://github.com/dima-lurie/blueprint/issues/44) Design the check step
+   - [ ] [38](https://github.com/dima-lurie/blueprint/issues/38) A shared sentence shape for units
 
 Rejected: bootstrapping by hand before the CLI exists (a record written against a format nothing validates); bootstrapping after the design and build skills (the format gets its first real test after two skills depend on it).
 
