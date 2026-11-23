@@ -1,0 +1,60 @@
+import pytest
+
+from blueprint.cli.command import Command
+from blueprint.cli.index import COMMANDS
+from blueprint.cli.main import main
+from tests.plugin.cli.blueprint.support import FAILURE_KEYS, register, run
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["nope"],
+        ["status"],
+        ["show", "status"],
+        ["record"],
+        ["record", "nope"],
+        ["rec", "show"],
+        ["record show", "auth"],
+        ["record", "show auth"],
+    ],
+)
+def test_unknown_command_says_what_can_be_run(capsys, argv):
+    code, reply = run(capsys, *argv)
+    assert code == 1
+    assert set(reply) == FAILURE_KEYS
+    assert reply["error"] == "unknown_command"
+    assert "blueprint status show" in reply["hint"]
+    assert reply["next"]
+
+
+@pytest.mark.parametrize(("argv", "message"), [([], "No command was given."), ([""], "There is no command named ''.")])
+def test_an_empty_command_is_named_as_given(capsys, argv, message):
+    _, reply = run(capsys, *argv)
+    assert reply["message"] == message
+
+
+@pytest.mark.parametrize("words", list(COMMANDS))
+def test_every_command_refuses_an_unknown_flag(capsys, words):
+    code, reply = run(capsys, *words, "--no-such-flag")
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert "--no-such-flag" in reply["message"]
+
+
+def interrupted(args: list[str]) -> dict[str, object]:
+    raise KeyboardInterrupt
+
+
+def test_an_interrupt_prints_no_traceback(capsys, monkeypatch):
+    register(monkeypatch, Command("test", "wait", "waits", interrupted))
+    assert main(["test", "wait"]) == 130
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert not captured.err
+
+
+def test_every_reply_names_every_command_as_next(capsys):
+    _, reply = run(capsys, "status", "show")
+    assert reply["next"] == [{"command": c.spelling, "about": c.about} for c in COMMANDS.values()]
