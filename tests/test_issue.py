@@ -721,14 +721,48 @@ def test_next_never_returns_an_issue_without_a_phase(world: World) -> None:
         "phase": {"number": 30, "title": "Phase 1: first"},
         "next": None,
         "skipped": [],
+        "note": "phase #30 has no open sub-issues; close it (I3), then rerun",
     }
     del world.gh.subs[30]
     assert world.run("next") == {"ok": True, "phase": None, "next": None, "skipped": []}
 
 
-def test_next_refuses_a_phase_titled_otherwise(world: World) -> None:
+def test_when_one_is_held_and_one_blocked_the_blocker_from_outside_comes_first(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    held_by_s1(world, monkeypatch)
+    world.gh.blocked_by[8] = [12]
+    world.gh.issues[12] = ("OPEN", "")
+
+    result = world.run("next")
+
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(7, "held"), (8, "blocked")]
+    assert result["next"]["number"] == 12
+
+
+def test_a_blocker_that_is_a_phase_is_never_returned(world: World) -> None:
     plan(world, 30, "Phase 1: first", [7])
-    plan(world, 40, "Phase two: later", [8])
+    plan(world, 40, "Phase 2: later", [41])
+    world.gh.blocked_by[7] = [40]
+
+    assert world.run("next")["next"] is None
+
+
+def test_next_refuses_two_phases_with_one_number(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    plan(world, 40, "Phase 1: also first", [8])
+
+    result = world.run("next")
+
+    assert result["error"] == "bad_phase_title"
+    assert "#30 and #40" in result["message"]
+
+
+@pytest.mark.parametrize("title", ["Phase two: later", "Old Phase 1: x"])
+def test_next_refuses_a_phase_titled_otherwise(world: World, title: str) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    plan(world, 40, title, [8])
 
     result = world.run("next")
 
@@ -1096,3 +1130,13 @@ def test_github_reads_blockers(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert GitHub(Path()).blockers(47) == [Issue(46, "OPEN", "Record core 2")]
     assert calls[0] == ["gh", "issue", "view", "47", "--json", "blockedBy"]
+
+
+def test_github_refuses_a_list_gh_cut_short(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded_gh(
+        monkeypatch,
+        {"issue view": f"""{{"blockedBy": {{"nodes": [{node(46, "OPEN", "x")}], "totalCount": 51}}}}"""},
+    )
+
+    with pytest.raises(RuntimeError, match="51 blockedBy, more than gh returned"):
+        GitHub(Path()).blockers(47)

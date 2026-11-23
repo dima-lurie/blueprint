@@ -186,13 +186,19 @@ class GitHub:
         )
         return [Issue(i["number"], i["state"], i["title"]) for i in issues]
 
+    def _linked(self, n: int, kind: str) -> list[Issue]:
+        data = self._json("issue", "view", str(n), "--json", kind)[kind]
+        # gh reads one page; a longer list would be cut short without saying so.
+        if data["totalCount"] > len(data["nodes"]):
+            msg = f"issue #{n} has {data['totalCount']} {kind}, more than gh returned ({len(data['nodes'])})"
+            raise RuntimeError(msg)
+        return [Issue(i["number"], i["state"], i["title"]) for i in data["nodes"]]
+
     def sub_issues(self, n: int) -> list[Issue]:
-        nodes = self._json("issue", "view", str(n), "--json", "subIssues")["subIssues"]["nodes"]
-        return [Issue(i["number"], i["state"], i["title"]) for i in nodes]
+        return self._linked(n, "subIssues")
 
     def blockers(self, n: int) -> list[Issue]:
-        nodes = self._json("issue", "view", str(n), "--json", "blockedBy")["blockedBy"]["nodes"]
-        return [Issue(i["number"], i["state"], i["title"]) for i in nodes]
+        return self._linked(n, "blockedBy")
 
 
 # The claim is one comment on the issue; its first line carries the facts as JSON, the rest is for people.
@@ -504,6 +510,12 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
                 f"phase #{p.number} is titled {p.title!r}, not 'Phase <n>: <name>'",
                 hint=f"rename it with gh issue edit {p.number} --title, or remove its phase label, then rerun",
             )
+        if (other := phases.get(int(m.group(1)))) is not None:
+            raise RefusalError(
+                ErrorCode.BAD_PHASE_TITLE,
+                f"phases #{other.number} and #{p.number} are both numbered {m.group(1)}",
+                hint="renumber one of them with gh issue edit <n> --title, then rerun",
+            )
         phases[int(m.group(1))] = p
     if not phases:
         return {"phase": None, "next": None, "skipped": []}
@@ -519,7 +531,8 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
             found = i
             break
         skipped.append(reason)
-        outside |= {b.number: b for b in blockers if b.number not in in_phase and b.number not in outside}
+        others = in_phase | outside.keys() | {p.number for p in phases.values()}  # a phase is not work
+        outside |= {b.number: b for b in blockers if b.number not in others}
     else:
         # None is free, so the blockers come first; one level deep: their own blockers are named
         # in the skip list but not followed.
@@ -529,11 +542,14 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
                 found = b
                 break
             skipped.append(reason)
-    return {
+    result: dict[str, Any] = {
         "phase": {"number": phase.number, "title": phase.title},
         "next": {"number": found.number, "title": found.title} if found is not None else None,
         "skipped": skipped,
     }
+    if not subs:
+        result["note"] = f"phase #{phase.number} has no open sub-issues; close it (I3), then rerun"
+    return result
 
 
 def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
