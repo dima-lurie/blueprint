@@ -18,11 +18,11 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
 - pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.
 - **Why:** the caller is an agent, which acts on a code and a hint and is thrown off by free text or a traceback (`notes/design-log.md`, decisions 17, 28 and 29).
-- **Enforced by:** `tests/cli/test_reply_contract.py` and `tests/cli/test_launcher.py` for the envelope, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
+- **Enforced by:** `tests/plugin/cli/blueprint/cli/test_main.py`, `test_crash.py` beside it, and `tests/plugin/bin/test_blueprint.py` for the envelope, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
 
 ## C3. Behaviour is tested through the command
 
-- A test in `tests/cli/` calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. The launcher is tested by running `bin/blueprint` as a process.
+- A test of the CLI calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. The launcher is tested by running `bin/blueprint` as a process.
 - Every error code a change introduces a producer for gets a test that produces it.
 - One test starts a real Claude Code session to prove the plugin's `bin` folder is on the path. It is skipped unless `BLUEPRINT_LIVE=1` is set, and is run by hand when the launcher or the plugin's layout changes.
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
@@ -43,6 +43,6 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - Content goes in as JSON on standard input; flags only select and address.
 - A value that becomes a file or folder name is matched before use against a pattern that admits no path separator, no leading dot and no control character, and is refused as `invalid_input` otherwise.
 - A command validates everything before it writes. Running it twice is either harmless or refused with a code that says why (`conflict`, `not_found`); it never does the work a second time.
-- Each command has a test in `tests/cli/` for an extra argument and, if it writes, for a repeated call.
+- Each command has a test for an extra argument and, if it writes, for a repeated call.
 - **Why:** an agent guesses spellings and re-runs after a timeout; one spelling and a safe repeat make a wrong call fail loudly, not act on the wrong thing.
-- **Enforced by:** `tests/cli/test_reply_contract.py` runs every registered command with an unknown flag; the other tests, for the commands that have them. That each command has them, and the rest — nothing (judgement).
+- **Enforced by:** `tests/plugin/cli/blueprint/cli/test_main.py` runs every registered command with an unknown flag; the other tests, for the commands that have them. That each command has them, and the rest — nothing (judgement).
