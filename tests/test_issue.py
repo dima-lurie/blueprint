@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -706,6 +707,53 @@ def test_finish_checks_every_branch_before_deleting_any(world: World) -> None:
 
     assert world.run("finish", "7", "--not-planned")["error"] == "branch_without_pr"
     assert world.branches() == (["7-a", "7-b", "main"], ["7-a", "7-b", "main"])
+
+
+class Exec(BaseException):  # not an Exception, so execute lets it through
+    pass
+
+
+def merge_a_change_to_the_script(world: World, monkeypatch: pytest.MonkeyPatch) -> Path:
+    script = world.main / "scripts" / "issue.py"
+    script.parent.mkdir()
+    script.write_text("old\n")
+    git(world.main, "add", "scripts")
+    git(world.main, "commit", "-q", "-m", "the script")
+    git(world.main, "push", "-q", "origin", "main")
+    monkeypatch.setattr(issue, "SCRIPT", script)
+    wt = world.worktree(started(world))
+    (wt / "scripts" / "issue.py").write_text("new\n")
+    git(wt, "commit", "-q", "-am", "change the script")
+    world.merge(world.open_pr("7-work"))
+    return script
+
+
+def test_finish_reruns_the_new_script_when_the_merge_changed_it(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(issue.RERUN, raising=False)
+    script = merge_a_change_to_the_script(world, monkeypatch)
+
+    def execve(path: str, argv: list[str], env: dict[str, str]) -> None:
+        raise Exec(path, argv, env.get(issue.RERUN))
+
+    monkeypatch.setattr(issue.os, "execve", execve)
+    with pytest.raises(Exec) as e:
+        world.run("finish", "7", "--not-planned")
+
+    assert e.value.args == (sys.executable, [sys.executable, str(script), "finish", "7", "--not-planned"], "1")
+    assert script.read_text() == "new\n"
+    assert world.worktree("7-work").exists()  # the old code deleted nothing
+
+
+def test_finish_reruns_only_once(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(issue.RERUN, "1")
+    merge_a_change_to_the_script(world, monkeypatch)
+
+    def execve(path: str, argv: list[str], env: dict[str, str]) -> None:
+        raise Exec
+
+    monkeypatch.setattr(issue.os, "execve", execve)
+
+    assert world.run("finish", "7")["ok"]
 
 
 def test_finish_with_main_not_checked_out_leaves_it(world: World) -> None:

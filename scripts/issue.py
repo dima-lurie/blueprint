@@ -483,9 +483,25 @@ def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     return {"issue": n, "claim": asdict(new), "previous": asdict(holder) if holder else None}
 
 
+SCRIPT = Path(__file__).resolve()
+RERUN = "ISSUE_PY_RERUN"  # set in the rerun, so it happens once
+
+
 def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
-    # Every branch and the close reason are checked before anything is deleted.
     branches = repo.issue_branches(n)
+    # main is fast-forwarded first: when the merge changed this script, its new code does the finish.
+    warnings = []
+    if repo.git("branch", "--show-current").strip() == "main":
+        before = SCRIPT.read_bytes()
+        try:
+            repo.git("merge", "-q", "--ff-only", "origin/main")
+        except CommandFailedError as e:
+            warnings.append(f"could not fast-forward main in {repo.main_dir}: {e}")
+        if SCRIPT.read_bytes() != before and not os.environ.get(RERUN):
+            rest = [] if reason == "completed" else ["--not-planned"]
+            argv = [sys.executable, str(SCRIPT), "finish", str(n), *rest]
+            os.execve(sys.executable, argv, {**os.environ, RERUN: "1"})
+    # Every branch and the close reason are checked before anything is deleted.
     merged = 0
     for b in branches:
         pr = repo.pr_of(gh, b)
@@ -528,11 +544,8 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     if (holder := held(found)) is not None and found is not None:
         gh.edit_comment(found[0], Claim(holder.session, holder.since, now()).render())
 
-    if repo.git("branch", "--show-current").strip() == "main":
-        try:
-            repo.git("merge", "-q", "--ff-only", "origin/main")
-        except CommandFailedError as e:
-            result["warnings"] = [f"could not fast-forward main in {repo.main_dir}: {e}"]
+    if warnings:
+        result["warnings"] = warnings
     return result
 
 
