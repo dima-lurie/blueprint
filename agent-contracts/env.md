@@ -47,3 +47,10 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - PR labels start with `pr:`; issue labels are the form labels (I2).
 - **Why:** the user sees at a glance which PRs wait on them, and a draft cannot be merged, so a PR does not merge before its review fixes land (#8 did).
 - **Enforced by:** GitHub refuses to merge a draft. `.github/workflows/pr-labels.yml` sets `pr:contract-change` and removes `pr:ai-reviewed` on new commits. Marking ready only after the review, and re-adding `pr:ai-reviewed` — nothing (judgement).
+
+## E6. A pushed branch takes `main` by merging, not rebasing
+
+- Until a branch's first commits are pushed, it may be rebased onto `main`; the branch `start` creates on GitHub has none of its own. Once they are pushed, `main` is brought in with `git fetch origin` and `git merge origin/main`, and the branch is never force-pushed.
+- A PR lands on `main` as a squash merge, so the merge commits on its branch never reach `main`.
+- **Why:** a rebase gives every commit a new id, so the commits that review comments, PR replies and commit messages point at drop out of the PR, and pushing it needs a force-push. A merge keeps them and resolves a conflict once.
+- **Enforced by:** landing by squash — the repo allows only squash merges (repo setting). Merging rather than rebasing a pushed branch, and never force-pushing it — nothing (judgement).
