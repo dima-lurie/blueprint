@@ -32,6 +32,7 @@ class FakeGitHub(GitHub):
     prs: list[FakePR] = field(default_factory=list)
     status: dict[int, str] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
+    comments_by_issue: dict[int, list[list]] = field(default_factory=dict)  # [id, body] pairs
 
     def issue_state(self, n: int) -> tuple[str, str]:
         return self.issues[n]
@@ -57,6 +58,20 @@ class FakeGitHub(GitHub):
 
     def set_status(self, n: int, status: str) -> None:
         self.status[n] = status
+
+    def comments(self, n: int) -> list[tuple[int, str]]:
+        return [(i, b) for i, b in self.comments_by_issue.get(n, [])]
+
+    def add_comment(self, n: int, body: str) -> None:
+        all_ids = [i for cs in self.comments_by_issue.values() for i, _ in cs]
+        self.comments_by_issue.setdefault(n, []).append([max(all_ids, default=0) + 1, body])
+
+    def edit_comment(self, comment_id: int, body: str) -> None:
+        c = next(c for cs in self.comments_by_issue.values() for c in cs if c[0] == comment_id)
+        c[1] = body
+
+    def bodies(self, n: int) -> list[str]:
+        return [b for _, b in self.comments(n)]
 
 
 @dataclass
@@ -138,7 +153,8 @@ def test_git_variables_from_the_caller_are_cleared(monkeypatch: pytest.MonkeyPat
 
 
 @pytest.fixture
-def world(tmp_path: Path) -> World:
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
     origin = tmp_path / "origin.git"
     main = tmp_path / "blueprint"
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
@@ -169,6 +185,7 @@ def test_start_creates_linked_branch_and_worktree(world: World) -> None:
         "branch": "7-work",
         "worktree": str(world.worktree("7-work")),
         "status": "In Progress",
+        "claim": {"session": "s-1", "since": result["claim"]["since"], "finished": None},
     }
     assert git(world.worktree("7-work"), "branch", "--show-current") == "7-work"
     assert world.branches() == (["7-work", "main"], ["7-work", "main"])
@@ -332,6 +349,238 @@ def test_start_ignores_branches_of_other_issues(world: World) -> None:
     assert world.run("start", "8", "work")["ok"]
 
 
+# the claim: start, status, claim, finish
+
+
+def as_session(monkeypatch: pytest.MonkeyPatch, session: str | None) -> None:
+    if session is None:
+        monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    else:
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", session)
+
+
+def test_start_leaves_a_claim_comment_naming_the_session(world: World) -> None:
+    result = world.run("start", "7", "work")
+
+    [body] = world.gh.bodies(7)
+    assert result["claim"]["since"] in body
+    assert "claude --resume s-1" in body
+    assert issue.find_claim(world.gh, 7) == (1, issue.Claim("s-1", result["claim"]["since"]))
+
+
+def test_start_outside_claude_code_claims_without_a_session(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    as_session(monkeypatch, None)
+
+    result = world.run("start", "7", "work")
+
+    assert result["claim"]["session"] is None
+    assert "no session id" in world.gh.bodies(7)[0]
+
+
+def test_start_refuses_an_issue_another_session_holds(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    started(world)
+    as_session(monkeypatch, "s-2")
+
+    result = world.run("start", "7", "other")
+
+    assert result["error"] == "claimed"
+    assert "session s-1" in result["message"]
+    assert "claude --resume s-1" in result["hint"]
+    assert "issue.py claim 7" in result["hint"]
+    assert world.branches() == (["7-work", "main"], ["7-work", "main"])
+    assert len(world.gh.bodies(7)) == 1
+
+
+def test_start_names_a_holder_without_a_session(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    as_session(monkeypatch, None)
+    started(world)
+    as_session(monkeypatch, "s-2")
+
+    result = world.run("start", "7", "other")
+
+    assert result["error"] == "claimed"
+    assert "without a session id" in result["message"]
+    assert "--resume" not in result["hint"]
+
+
+def test_status_reports_the_claim_and_each_branch_as_it_is_now(world: World) -> None:
+    pr = world.open_pr(started(world))
+
+    result = world.run("status", "7")
+
+    assert result == {
+        "ok": True,
+        "issue": 7,
+        "state": "OPEN",
+        "state_reason": "",
+        "claim": {"session": "s-1", "since": result["claim"]["since"], "finished": None, "yours": True},
+        "branches": [
+            {
+                "branch": "7-work",
+                "worktree": str(world.worktree("7-work")),
+                "pr": {"number": pr.number, "state": "OPEN"},
+            }
+        ],
+    }
+
+
+def test_status_says_whose_claim_it_is(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    started(world)
+    as_session(monkeypatch, "s-2")
+
+    assert world.run("status", "7")["claim"]["yours"] is False
+
+
+def test_claim_after_a_finished_claim_leaves_a_new_one(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pr = world.open_pr(started(world))
+    pr.state = "CLOSED"
+    world.run("finish", "7", "--not-planned")
+    world.gh.issues[7] = ("OPEN", "REOPENED")
+    git(world.main, "branch", "7-later", "main")
+    as_session(monkeypatch, "s-2")
+
+    assert world.run("claim", "7")["previous"] is None
+
+    first, second = world.gh.bodies(7)
+    assert first.splitlines()[1].startswith("**Finished**")
+    assert "s-2" in second
+
+
+def test_status_of_an_issue_never_started(world: World) -> None:
+    result = world.run("status", "8")
+
+    assert (result["claim"], result["branches"]) == (None, [])
+
+
+def test_claim_moves_the_claim_to_this_session(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    started(world)
+    as_session(monkeypatch, "s-2")
+
+    result = world.run("claim", "7")
+
+    assert result["ok"], result
+    assert result["previous"]["session"] == "s-1"
+    assert result["claim"]["session"] == "s-2"
+    [body] = world.gh.bodies(7)  # the same comment, rewritten
+    assert "claude --resume s-2" in body
+    assert world.run("start", "7", "other")["error"] == "branch_without_pr"  # s-2 now holds it
+
+
+def test_claim_of_a_claim_already_held_changes_nothing(world: World) -> None:
+    started(world)
+    before = world.gh.bodies(7)
+
+    result = world.run("claim", "7")
+
+    assert (result["ok"], result["previous"]) == (True, None)
+    assert world.gh.bodies(7) == before
+
+
+def test_claim_of_an_issue_started_before_claims_existed(world: World) -> None:
+    started(world)
+    world.gh.comments_by_issue.clear()
+
+    result = world.run("claim", "7")
+
+    assert (result["ok"], result["previous"]) == (True, None)
+    assert issue.find_claim(world.gh, 7) is not None
+
+
+def test_a_claim_whose_branch_is_gone_can_be_taken_over_and_started(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    branch = started(world)
+    git(world.main, "worktree", "remove", str(world.worktree(branch)))
+    git(world.main, "branch", "-q", "-D", branch)
+    git(world.origin, "branch", "-D", branch)
+    as_session(monkeypatch, "s-2")
+    assert world.run("start", "7", "again")["error"] == "claimed"
+
+    assert world.run("claim", "7")["previous"]["session"] == "s-1"
+
+    assert world.run("start", "7", "again")["ok"]
+    [body] = world.gh.bodies(7)  # start rewrote the claim it held, and left no second one open
+    assert "s-2" in body
+
+
+def test_start_leaves_its_claim_even_when_the_issue_is_not_on_the_project(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def not_on_project(n: int, status: str) -> None:
+        raise RefusalError(issue.ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project")
+
+    monkeypatch.setattr(world.gh, "set_status", not_on_project)
+
+    assert world.run("start", "7", "work")["error"] == "not_on_project"
+    assert world.run("status", "7")["claim"]["session"] == "s-1"
+    assert "issue.py claim 7" in world.run("start", "7", "work")["hint"]
+
+
+def test_claim_refuses_an_issue_with_no_branch(world: World) -> None:
+    result = world.run("claim", "7")
+
+    assert result["error"] == "not_started"
+    assert "issue.py start 7" in result["hint"]
+    assert world.gh.bodies(7) == []
+
+
+def test_claim_refuses_a_closed_issue(world: World) -> None:
+    world.gh.issues[7] = ("CLOSED", "COMPLETED")
+
+    assert world.run("claim", "7")["error"] == "issue_not_open"
+
+
+def test_finish_marks_the_claim_finished(world: World) -> None:
+    world.merge(world.open_pr(started(world)))
+
+    assert world.run("finish", "7")["ok"]
+
+    [body] = world.gh.bodies(7)
+    assert body.splitlines()[1].startswith("**Finished**")
+    found = issue.find_claim(world.gh, 7)
+    assert found is not None
+    assert found[1].finished is not None
+    assert world.run("status", "7")["claim"] is None  # nobody holds it now
+
+
+def test_start_after_a_finished_claim_leaves_a_new_one(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.merge(world.open_pr(started(world)))
+    world.run("finish", "7", "--not-planned")
+    world.gh.issues[7] = ("OPEN", "REOPENED")
+    as_session(monkeypatch, "s-2")
+
+    assert world.run("start", "7", "again")["ok"]
+
+    assert len(world.gh.bodies(7)) == 2
+    assert world.run("status", "7")["claim"]["session"] == "s-2"
+
+
+@pytest.mark.parametrize("facts", ["{}", '{"session": "s-1", since: oops}', '{"since": 5}'])
+@pytest.mark.parametrize("argv", [["status", "7"], ["claim", "7"], ["start", "7", "other"]])
+def test_a_claim_comment_edited_by_hand_is_refused_by_name(world: World, facts: str, argv: list[str]) -> None:
+    started(world)
+    world.gh.add_comment(7, f"<!-- issue.py claim {facts} -->\nedited")
+
+    result = world.run(*argv)
+
+    assert result["error"] == "bad_claim"
+    assert "id 2" in result["message"]
+
+
+def test_finish_refuses_a_bad_claim_before_deleting(world: World) -> None:
+    world.merge(world.open_pr(started(world)))
+    world.gh.add_comment(7, "<!-- issue.py claim {} -->")
+
+    assert world.run("finish", "7")["error"] == "bad_claim"
+    assert world.worktree("7-work").exists()
+
+
+def test_a_comment_that_only_mentions_the_mark_is_not_a_claim(world: World) -> None:
+    world.gh.add_comment(7, "see <!-- issue.py claim {} --> in the docs")
+
+    assert issue.find_claim(world.gh, 7) is None
+
+
 # finish
 
 
@@ -450,6 +699,9 @@ def test_finish_with_main_not_checked_out_leaves_it(world: World) -> None:
         (["start", "x", "work"], "n"),
         (["start", "7", "Work"], "slug"),
         (["finish", "7", "--nope"], None),
+        (["status"], None),
+        (["status", "7", "extra"], None),
+        (["claim", "x"], "n"),
     ],
 )
 def test_usage_errors(world: World, argv: list[str], field: str | None) -> None:
@@ -594,6 +846,22 @@ PROJECT_OUTPUTS = {
         {"id": "I_10", "content": {"type": "Issue", "number": 10, "title": "z"}}
     ], "totalCount": 3}""",
 }
+
+
+def test_github_reads_and_writes_comments(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(
+        monkeypatch,
+        {"api --paginate": '{"body":"first\\nline","id":11}\n{"body":"x","id":12}\n'},
+    )
+    gh = GitHub(Path())
+
+    assert gh.comments(5) == [(11, "first\nline"), (12, "x")]
+    gh.add_comment(5, "hello")
+    gh.edit_comment(12, "bye")
+
+    assert calls[0] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/5/comments", "--jq", ".[] | {id, body}"]
+    assert calls[1] == ["gh", "api", "-X", "POST", "repos/{owner}/{repo}/issues/5/comments", "-f", "body=hello"]
+    assert calls[2] == ["gh", "api", "-X", "PATCH", "repos/{owner}/{repo}/issues/comments/12", "-f", "body=bye"]
 
 
 def test_github_set_status_edits_the_issue_item(

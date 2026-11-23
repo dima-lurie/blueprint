@@ -30,10 +30,13 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 
 - `uv run scripts/issue.py start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, points git at the hooks in `.githooks/` (C4), and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
 - After the PR merges or is closed, `uv run scripts/issue.py finish <n> [--not-planned]`, run from the main checkout, removes the worktrees and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
+- `start` leaves a claim on the issue: one comment with the time it started and the session's id (`CLAUDE_CODE_SESSION_ID`). It refuses an issue another session holds and names the holder. `finish` marks the claim finished.
+- `uv run scripts/issue.py status <n>` reports the claim and, as they are now, the issue's branches, worktrees and PRs. The claim holds only what does not change; the rest is looked up.
+- `uv run scripts/issue.py claim <n>` moves the claim to the running session and keeps the branch and worktree. The agent runs it only after the user says so; where it can, the holder is asked first (`claude --resume <id>`).
 - GitHub deletes the remote branch on merge (repo setting); the project moves closed issues to Done.
-- **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind.
+- **Why:** each issue's work is isolated, and a finished issue leaves no stale branch, worktree or card behind. Two sessions on one issue repeat or overwrite each other's work, and a claim says whom to ask.
 - **Overrides global:** worktrees as sibling dirs — here grouped under `../blueprint-worktrees/`; `.claude/task.md` in the worktree — the issue and PR track progress; ask before push — `start` and `finish` delete the remote branches of closed or merged PRs.
-- **Enforced by:** nothing (judgement) for using the script. The script deletes nothing unless every branch matches the head its merged or closed PR recorded and every worktree it would remove is clean.
+- **Enforced by:** nothing (judgement) for using the script, and for running `claim` only with the user's go-ahead. `start` refuses an issue held by another session. The script deletes nothing unless every branch matches the head its merged or closed PR recorded and every worktree it would remove is clean.
 
 ## E5. A PR shows its progress: draft until reviewed, then labelled
 
