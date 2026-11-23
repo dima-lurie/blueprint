@@ -1,6 +1,7 @@
+import json
+
 from blueprint.cli.command import Command
 from blueprint.cli.main import main
-import json
 from tests.plugin.cli.blueprint.support import FAILURE_KEYS, register, run
 
 

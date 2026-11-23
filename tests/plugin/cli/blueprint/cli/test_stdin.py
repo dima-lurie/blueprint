@@ -1,7 +1,9 @@
-from blueprint.cli.main import main
 import io
 import json
+
 import pytest
+
+from blueprint.cli.main import main
 
 
 @pytest.mark.parametrize("text", ["name: auth", "[" * 100_000])

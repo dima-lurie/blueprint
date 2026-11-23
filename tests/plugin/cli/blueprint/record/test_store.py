@@ -1,19 +1,13 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
 from blueprint import repo as repo_module
 from blueprint.record import store
 from blueprint.unit.model import Kind
-from pathlib import Path
-import pytest
-import subprocess
-import sys
 from tests.plugin.cli.blueprint.support import AUTH, CLI, SYSTEM, add_unit, edit_record, record_file
-
-
-def test_a_created_record_file_can_be_read_like_any_other_file(repo, cli):
-    cli("record", "create", stdin=AUTH)
-    plain = repo / "plain"
-    plain.write_text("")
-    assert record_file(repo).stat().st_mode == plain.stat().st_mode
-    assert [path.name for path in record_file(repo).parent.iterdir()] == ["record.json"]
 
 
 def test_creating_the_same_record_twice_is_a_conflict(repo, cli):

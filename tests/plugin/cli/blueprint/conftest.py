@@ -1,8 +1,10 @@
-from blueprint.cli.main import main
-from pathlib import Path
 import io
 import json
+from pathlib import Path
+
 import pytest
+
+from blueprint.cli.main import main
 
 
 @pytest.fixture

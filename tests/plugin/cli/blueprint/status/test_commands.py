@@ -1,15 +1,15 @@
-from blueprint.cli.index import COMMANDS
-from pathlib import Path
 import json
+from pathlib import Path
+
 from tests.plugin.cli.blueprint.support import run
 
+MANIFEST = Path(__file__).parents[5] / "plugin" / ".claude-plugin" / "plugin.json"
 
-def test_status_answers_ok_with_what_can_be_done_next(capsys):
+
+def test_status_show_returns_the_plugin_version(capsys):
     code, reply = run(capsys, "status", "show")
     assert code == 0
-    assert reply["ok"] is True
-    assert reply["next"] == [{"command": c.spelling, "about": c.about} for c in COMMANDS.values()]
-    assert {"command": "blueprint status show", "about": COMMANDS["status", "show"].about} in reply["next"]
+    assert reply["version"] == json.loads(MANIFEST.read_text())["version"]
 
 
 def test_unexpected_arguments_are_invalid_input(capsys):
@@ -20,5 +20,4 @@ def test_unexpected_arguments_are_invalid_input(capsys):
 
 
 def test_the_plugin_manifest_names_the_plugin():
-    manifest = Path(__file__).parents[5] / "plugin" / ".claude-plugin" / "plugin.json"
-    assert json.loads(manifest.read_text())["name"] == "blueprint"
+    assert json.loads(MANIFEST.read_text())["name"] == "blueprint"

@@ -1,10 +1,11 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from blueprint.cli.command import Command
 from blueprint.cli.index import COMMANDS
 from blueprint.cli.main import main
-from pathlib import Path
-import json
-import pytest
-
 
 FAILURE_KEYS = {"ok", "error", "message", "hint", "next"}
 

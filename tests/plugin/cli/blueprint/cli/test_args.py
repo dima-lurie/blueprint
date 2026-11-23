@@ -1,4 +1,5 @@
 import pytest
+
 from tests.plugin.cli.blueprint.support import AUTH
 
 

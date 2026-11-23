@@ -1,18 +1,15 @@
-from pathlib import Path
 import json
 import os
-import pytest
 import shutil
 import subprocess
+from pathlib import Path
 
+import pytest
 
 BIN = Path(__file__).parents[3] / "plugin" / "bin"
 
 
 SYSTEM_PATH = "/usr/bin:/bin"
-
-
-REPO = BIN.parents[1]
 
 
 def blueprint(

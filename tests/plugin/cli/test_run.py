@@ -1,5 +1,5 @@
-from pathlib import Path
 import tomllib
+from pathlib import Path
 
 CLI = Path(__file__).parents[3] / "plugin" / "cli"
 REPO = CLI.parents[1]
