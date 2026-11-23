@@ -6,7 +6,14 @@ from blueprint.cli.reply import ErrorCode, RefusalError
 
 def read_input(schema_command: str) -> object:
     # A terminal would wait for typing that never comes; a closed standard input is None.
-    text = "" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    try:
+        text = "" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    except UnicodeDecodeError:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            "Standard input is not UTF-8 text.",
+            f"Send one JSON object as UTF-8. `{schema_command}` returns its schema.",
+        ) from None
     if not text.strip():
         raise RefusalError(
             ErrorCode.INVALID_INPUT,

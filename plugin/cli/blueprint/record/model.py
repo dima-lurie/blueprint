@@ -27,7 +27,7 @@ class NewRecord(BaseModel):
     name: str = Field(min_length=1, max_length=80, description="The record's title, as a person would say it.")
     short_name: ShortName = Field(
         description=f"{SHORT_NAME_SHAPE.capitalize()}. Names the record's folder and prefixes "
-        "a reference to one of its units from outside the record, as in auth:D003.",
+        f"a reference to one of its units from outside the record, as in auth:{Kind.DECISION}003.",
     )
     types: list[ShortName] = Field(
         min_length=1,

@@ -35,3 +35,13 @@ def test_a_created_record_file_can_be_read_like_any_other_file(repo, cli):
     plain.write_text("")
     assert record_file(repo).stat().st_mode == plain.stat().st_mode
     assert [path.name for path in record_file(repo).parent.iterdir()] == ["record.json"]
+
+
+def test_a_current_folder_that_was_deleted_is_an_environment_error(tmp_path, monkeypatch, cli):
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+    code, reply = cli("record", "show", "auth")
+    assert code == 1
+    assert reply["error"] == "environment"

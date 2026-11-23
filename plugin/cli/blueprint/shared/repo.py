@@ -9,7 +9,14 @@ from blueprint.cli.reply import ErrorCode, RefusalError
 
 
 def repo_root() -> Path:
-    here = Path.cwd()
+    try:
+        here = Path.cwd()
+    except FileNotFoundError:
+        raise RefusalError(
+            ErrorCode.ENVIRONMENT,
+            "The current folder no longer exists.",
+            "Run the command from inside the repository whose records are meant.",
+        ) from None
     for folder in (here, *here.parents):
         if (folder / ".git").exists():
             return folder
