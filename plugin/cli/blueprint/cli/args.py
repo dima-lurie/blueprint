@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from blueprint.reply import ErrorCode, RefusalError
+from blueprint.cli.reply import ErrorCode, RefusalError
 
 
 @dataclass(frozen=True)

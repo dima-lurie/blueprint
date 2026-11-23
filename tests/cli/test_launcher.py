@@ -39,7 +39,7 @@ def blueprint(
 
 
 def test_the_command_runs_by_name_from_any_folder(tmp_path):
-    result = blueprint("status", path=os.environ["PATH"], cwd=tmp_path)
+    result = blueprint("status", "show", path=os.environ["PATH"], cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["ok"] is True
 
@@ -60,7 +60,7 @@ def test_a_refusal_exits_with_1(tmp_path):
 
 def test_without_uv_the_reply_is_an_environment_error():
     assert shutil.which("uv", path=SYSTEM_PATH) is None
-    result = blueprint("status", path=SYSTEM_PATH)
+    result = blueprint("status", "show", path=SYSTEM_PATH)
     reply = json.loads(result.stdout)
     assert result.returncode == 1
     assert set(reply) == {"ok", "error", "message", "hint", "next"}
@@ -73,7 +73,7 @@ def test_when_the_cli_gives_no_reply_the_launcher_answers(tmp_path, status):
     fake_uv = tmp_path / "uv"
     fake_uv.write_text(f"#!/bin/sh\necho 'error: no network' >&2\nexit {status}\n")
     fake_uv.chmod(0o755)
-    result = blueprint("status", path=f"{tmp_path}:{SYSTEM_PATH}")
+    result = blueprint("status", "show", path=f"{tmp_path}:{SYSTEM_PATH}")
     reply = json.loads(result.stdout)
     assert result.returncode == 1
     assert reply["error"] == "environment"
@@ -85,7 +85,7 @@ def test_the_command_runs_through_a_symlink(tmp_path):
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "blueprint").symlink_to(BIN / "blueprint")
     result = subprocess.run(
-        ["blueprint", "status"],
+        ["blueprint", "status", "show"],
         check=False,
         env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"},
         capture_output=True,
@@ -104,7 +104,7 @@ def test_a_lock_out_of_step_with_the_script_is_refused_not_rewritten(tmp_path):
     before = lock.read_text()
 
     result = subprocess.run(
-        [plugin / "bin" / "blueprint", "status"],
+        [plugin / "bin" / "blueprint", "status", "show"],
         check=False,
         capture_output=True,
         text=True,
@@ -124,11 +124,11 @@ def test_claude_code_puts_the_plugin_bin_folder_on_the_path(tmp_path):
         [
             "claude",
             "-p",
-            "Run the shell command `blueprint status` and reply with its exact output and nothing else.",
+            "Run the shell command `blueprint status show` and reply with its exact output and nothing else.",
             "--plugin-dir",
             str(BIN.parent),
             "--allowedTools",
-            "Bash(blueprint status)",
+            "Bash(blueprint status show)",
             "--model",
             "haiku",
         ],

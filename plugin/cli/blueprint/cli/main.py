@@ -1,28 +1,21 @@
 import sys
 
-from blueprint import crash
-from blueprint.commands import COMMANDS, next_actions
-from blueprint.reply import ErrorCode, Failure, Ok, RefusalError, Reply, to_json
+from blueprint.cli import crash
+from blueprint.cli.index import COMMANDS, next_actions
+from blueprint.cli.reply import ErrorCode, Failure, Ok, RefusalError, Reply, to_json
 
 
 def dispatch(argv: list[str]) -> Ok:
-    known = ", ".join(COMMANDS)
-    if not argv:
+    # A command is its first two words, matched exactly; the arguments after them go to the command's parser.
+    command = COMMANDS.get((argv[0], argv[1])) if len(argv) >= 2 else None
+    if command is None:
+        given = " ".join(argv[:2])
         raise RefusalError(
             ErrorCode.UNKNOWN_COMMAND,
-            "No command was given.",
-            f"Run one of: {known}.",
+            f"There is no command named {given!r}." if given else "No command was given.",
+            f"Run one of: {', '.join(command.spelling for command in COMMANDS.values())}.",
         )
-    for words in (1, 2):
-        name = " ".join(argv[:words])
-        # Split again, so one argument holding "record show" is not taken for the two words.
-        if name in COMMANDS and name.split(" ") == argv[:words]:
-            return Ok(COMMANDS[name].run(argv[words:]), next_actions())
-    raise RefusalError(
-        ErrorCode.UNKNOWN_COMMAND,
-        f"There is no command named {' '.join(argv[:2])!r}.",
-        f"Run one of: {known}.",
-    )
+    return Ok(command.run(argv[2:]), next_actions())
 
 
 def internal_error(exc: Exception, argv: list[str]) -> Failure:

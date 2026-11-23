@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from blueprint import record
-from blueprint.main import main
+from blueprint import repo as repo_module
+from blueprint.cli.main import main
+from blueprint.record import store
+from blueprint.unit.model import Kind
 
 AUTH = {"name": "Sign-in", "short_name": "auth", "types": ["code"]}
 SYSTEM = {"name": "Blueprint", "short_name": "blueprint", "types": ["system"]}
@@ -338,9 +340,9 @@ def test_a_counter_at_or_below_an_existing_unit_is_a_conflict(repo, cli):
 
 def test_a_number_is_not_handed_out_twice(repo, cli):
     cli("record", "create", stdin=AUTH)
-    taken = [record.take_number(repo, "auth", record.Kind.DECISION) for _ in range(3)]
+    taken = [store.take_number(repo, "auth", Kind.DECISION) for _ in range(3)]
     assert taken == [1, 2, 3]
-    assert record.take_number(repo, "auth", record.Kind.CONSTRAINT) == 1
+    assert store.take_number(repo, "auth", Kind.CONSTRAINT) == 1
 
     _, shown = cli("record", "show", "auth")
     assert shown["record"]["next_number"] == {"D": 4, "C": 2, "R": 1}
@@ -353,17 +355,18 @@ def test_a_save_that_fails_hands_out_nothing(repo, cli, monkeypatch):
         raise OSError
 
     with monkeypatch.context() as patch:
-        patch.setattr(record, "write_json", fail)
+        patch.setattr(repo_module, "write_json", fail)
         with pytest.raises(OSError):
-            record.take_number(repo, "auth", record.Kind.DECISION)
-    assert record.take_number(repo, "auth", record.Kind.DECISION) == 1
+            store.take_number(repo, "auth", Kind.DECISION)
+    assert store.take_number(repo, "auth", Kind.DECISION) == 1
 
 
 def test_processes_running_at_once_get_different_numbers(repo, cli):
     cli("record", "create", stdin=AUTH)
     take = (
-        "import sys; from pathlib import Path; from blueprint import record; "
-        "print(*[record.take_number(Path(sys.argv[1]), 'auth', record.Kind.DECISION) for _ in range(5)])"
+        "import sys; from pathlib import Path; "
+        "from blueprint.record import store; from blueprint.unit.model import Kind; "
+        "print(*[store.take_number(Path(sys.argv[1]), 'auth', Kind.DECISION) for _ in range(5)])"
     )
     running = [
         subprocess.Popen([sys.executable, "-c", take, str(repo)], cwd=CLI, stdout=subprocess.PIPE, text=True)
