@@ -355,11 +355,21 @@ class Repo:
                 self.git("branch", "-q", "-D", branch)
                 done["local"] = "deleted"
             if self.oid(f"refs/remotes/origin/{branch}") is not None:
-                self.git("push", "-q", "origin", "--delete", branch)
-                done["remote"] = "deleted"
+                done["remote"] = self.delete_remote(branch)
         finally:
             if len(done) > 1:
                 self.removed.append(done)
+
+    def delete_remote(self, branch: str) -> str:
+        try:
+            self.git("push", "-q", "origin", "--delete", branch)
+        except CommandFailedError:
+            # GitHub deletes a merged PR's branch on its own, and may do so after the fetch saw it.
+            if self.git("ls-remote", "--heads", "origin", f"refs/heads/{branch}").strip():
+                raise
+            self.git("update-ref", "-d", f"refs/remotes/origin/{branch}")
+            return "already gone"
+        return "deleted"
 
 
 def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:

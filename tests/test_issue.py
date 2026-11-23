@@ -606,6 +606,37 @@ def test_finish_after_merge_removes_everything_and_fast_forwards_main(world: Wor
     assert world.gh.calls == ["develop 7 7-work"]
 
 
+def test_finish_counts_a_remote_branch_github_deleted_after_the_fetch_as_gone(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pr = world.open_pr(started(world))
+    world.merge(pr)
+    git(world.origin, "branch", pr.branch, pr.head)  # GitHub has not deleted it yet
+    real_issue_branches = issue.Repo.issue_branches
+
+    def then_github_deletes_it(self: issue.Repo, n: int) -> list[str]:
+        found = real_issue_branches(self, n)
+        git(world.origin, "branch", "-D", pr.branch)
+        return found
+
+    monkeypatch.setattr(issue.Repo, "issue_branches", then_github_deletes_it)
+    result = world.run("finish", "7")
+
+    assert result["ok"], result
+    assert result["removed"] == [
+        {
+            "branch": "7-work",
+            "worktree": str(world.worktree("7-work")),
+            "local": "deleted",
+            "remote": "already gone",
+        }
+    ]
+    assert not git(world.main, "for-each-ref", "refs/remotes/origin/7-work")
+    found = issue.find_claim(world.gh, 7)  # the rest of finish ran
+    assert found is not None
+    assert found[1].finished is not None
+
+
 def test_finish_not_planned_rewrites_the_completed_close_of_a_merge(
     world: World,
 ) -> None:
