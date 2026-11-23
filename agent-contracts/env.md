@@ -29,7 +29,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 ## E4. Each issue is worked in its own worktree, started and finished by `scripts/issue.py`
 
 - `uv run scripts/issue.py start <n> <slug>` creates the linked branch `<n>-<slug>`, its worktree at `../blueprint-worktrees/blueprint-<n>-<slug>`, points git at the hooks in `.githooks/` (C4), and moves the issue to In Progress. It refuses while the issue has an open PR or a branch without a PR, and first removes the branches and worktrees of its PRs that were closed or merged.
-- After the PR merges or is closed, `uv run scripts/issue.py finish <n> [--not-planned]`, run from the main checkout, removes the worktrees and branches, closes the issue with the right reason and fast-forwards `main`. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
+- After the PR merges or is closed, `uv run scripts/issue.py finish <n> [--not-planned]`, run from the main checkout, first fast-forwards `main` when it is checked out there, and reruns itself once if that changed the script; then it removes the worktrees and branches (a remote branch GitHub already deleted counts as removed) and closes the issue with the right reason. Merging a linked branch closes the issue as completed regardless; `--not-planned` rewrites that, and other close reasons set by hand are kept.
 - `start` leaves a claim on the issue: one comment with the time it started and the session's id (`CLAUDE_CODE_SESSION_ID`). It refuses an issue another session holds and names the holder. `finish` marks the claim finished.
 - `uv run scripts/issue.py status <n>` reports the claim and, as they are now, the issue's branches, worktrees and PRs. The claim holds only what does not change; the rest is looked up.
 - `uv run scripts/issue.py next` names the next issue to start (I3); it writes nothing to GitHub.
@@ -48,3 +48,10 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - PR labels start with `pr:`; issue labels are the form labels (I2).
 - **Why:** the user sees at a glance which PRs wait on them, and a draft cannot be merged, so a PR does not merge before its review fixes land (#8 did).
 - **Enforced by:** GitHub refuses to merge a draft. `.github/workflows/pr-labels.yml` sets `pr:contract-change` and removes `pr:ai-reviewed` on new commits. Marking ready only after the review, and re-adding `pr:ai-reviewed` — nothing (judgement).
+
+## E6. A pushed branch takes `main` by merging, not rebasing
+
+- Until a branch's first commits are pushed, it may be rebased onto `main`; the branch `start` creates on GitHub has none of its own. Once they are pushed, `main` is brought in with `git fetch origin` and `git merge origin/main`, and the branch is never force-pushed.
+- A PR lands on `main` as a squash merge, so the merge commits on its branch never reach `main`.
+- **Why:** a rebase gives every commit a new id, so the commits that review comments, PR replies and commit messages point at drop out of the PR, and pushing it needs a force-push. A merge keeps them and resolves a conflict once.
+- **Enforced by:** landing by squash — the repo allows only squash merges (repo setting). Merging rather than rebasing a pushed branch, and never force-pushing it — nothing (judgement).

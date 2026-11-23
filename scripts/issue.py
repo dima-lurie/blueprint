@@ -384,11 +384,21 @@ class Repo:
                 self.git("branch", "-q", "-D", branch)
                 done["local"] = "deleted"
             if self.oid(f"refs/remotes/origin/{branch}") is not None:
-                self.git("push", "-q", "origin", "--delete", branch)
-                done["remote"] = "deleted"
+                done["remote"] = self.delete_remote(branch)
         finally:
             if len(done) > 1:
                 self.removed.append(done)
+
+    def delete_remote(self, branch: str) -> str:
+        try:
+            self.git("push", "-q", "origin", "--delete", branch)
+        except CommandFailedError:
+            # GitHub deletes a merged PR's branch on its own, and may do so after the fetch saw it.
+            if self.git("ls-remote", "--heads", "origin", f"refs/heads/{branch}").strip():
+                raise
+            self.git("update-ref", "-d", f"refs/remotes/origin/{branch}")
+            return "already gone"
+        return "deleted"
 
 
 def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
@@ -574,9 +584,28 @@ def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     return {"issue": n, "claim": asdict(new), "previous": asdict(holder) if holder else None}
 
 
+SCRIPT = Path(__file__).resolve()
+RERUN = "ISSUE_PY_RERUN"  # set in the rerun, so it happens once
+
+
 def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
-    # Every branch and the close reason are checked before anything is deleted.
     branches = repo.issue_branches(n)
+    # main is fast-forwarded first: when the merge changed this script, its new code does the finish.
+    warnings = []
+    if repo.git("branch", "--show-current").strip() == "main":
+        before = SCRIPT.read_bytes()
+        try:
+            repo.git("merge", "-q", "--ff-only", "origin/main")
+        except CommandFailedError as e:
+            warnings.append(f"could not fast-forward main in {repo.main_dir}: {e}")
+        if not SCRIPT.exists():
+            # The merge moved or removed this script: there is nothing to rerun, so this code finishes.
+            warnings.append(f"{SCRIPT} is gone after the fast-forward; finished with the code that was running")
+        elif SCRIPT.read_bytes() != before and not os.environ.get(RERUN):
+            rest = [] if reason == "completed" else ["--not-planned"]
+            argv = [sys.executable, str(SCRIPT), "finish", str(n), *rest]
+            os.execve(sys.executable, argv, {**os.environ, RERUN: "1"})
+    # Every branch and the close reason are checked before anything is deleted.
     merged = 0
     for b in branches:
         pr = repo.pr_of(gh, b)
@@ -619,11 +648,8 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     if (holder := held(found)) is not None and found is not None:
         gh.edit_comment(found[0], Claim(holder.session, holder.since, now()).render())
 
-    if repo.git("branch", "--show-current").strip() == "main":
-        try:
-            repo.git("merge", "-q", "--ff-only", "origin/main")
-        except CommandFailedError as e:
-            result["warnings"] = [f"could not fast-forward main in {repo.main_dir}: {e}"]
+    if warnings:
+        result["warnings"] = warnings
     return result
 
 

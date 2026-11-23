@@ -1,0 +1,115 @@
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
+from blueprint.record.model import SCHEMA_VERSION, SYSTEM, NewRecord, RecordFile
+from blueprint.shared import repo
+from blueprint.unit.model import Kind
+from blueprint.unit.store import unit_ids
+
+RECORDS_FOLDER = "blueprint"
+RECORD_FILE = "record.json"
+
+
+def record_folder(root: Path, short_name: str) -> Path:
+    return root / RECORDS_FOLDER / short_name
+
+
+def existing_records(root: Path) -> list[str]:
+    return sorted(path.parent.name for path in (root / RECORDS_FOLDER).glob(f"*/{RECORD_FILE}") if path.is_file())
+
+
+def check_counters(record: RecordFile, ids: list[str], where: Path) -> None:
+    for kind in Kind:
+        highest = max((int(unit[1:]) for unit in ids if unit[0] == kind), default=0)
+        if highest >= record.next_number[kind]:
+            raise RefusalError(
+                ErrorCode.CONFLICT,
+                f"{where} gives {record.next_number[kind]} as the next {kind.value} number, but unit "
+                f"{kind.value}{highest:03} exists, so a number would be handed out twice.",
+                f"Tell the user that {where} was changed outside Blueprint: "
+                f"next_number.{kind.value} has to be {highest + 1}.",
+            )
+
+
+def check_version(raw: object, where: Path) -> None:
+    version = raw.get("schema_version") if isinstance(raw, dict) else None
+    if isinstance(version, int) and version > SCHEMA_VERSION:
+        raise RefusalError(
+            ErrorCode.ENVIRONMENT,
+            f"{where} has schema version {version}; this Blueprint reads up to version {SCHEMA_VERSION}.",
+            "Tell the user to update the Blueprint plugin.",
+        )
+
+
+def load(root: Path, short_name: str) -> RecordFile:
+    folder = record_folder(root, short_name)
+    path = folder / RECORD_FILE
+    if not path.is_file():
+        known = ", ".join(existing_records(root)) or "none yet"
+        raise RefusalError(
+            ErrorCode.NOT_FOUND,
+            f"There is no record named {short_name!r} in {root / RECORDS_FOLDER}.",
+            f"Records here: {known}. `blueprint record create` makes one.",
+        )
+    check_version(repo.read_json(path), path)
+    try:
+        # Strict, from the text: true is not a counter and "3" is not a number, as the PR check will also hold.
+        record = RecordFile.model_validate_json(path.read_bytes(), strict=True)
+    except ValidationError as error:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"{path} is not a valid record file.",
+            f"Tell the user that {path} was changed outside Blueprint. To fix in it: {field_errors(error)}",
+        ) from None
+    if record.short_name != short_name:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"{path} names the record {record.short_name!r}, but its folder is {short_name!r}.",
+            f"Tell the user that short_name in {path} has to be {short_name!r}, the folder's name.",
+        )
+    check_counters(record, unit_ids(folder), path)
+    return record
+
+
+def check_parent(root: Path, new: NewRecord) -> None:
+    if new.parent is not None and SYSTEM not in load(root, new.parent).types:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"The record was not created. parent: {new.parent!r} is not a record with the type {SYSTEM}.",
+            f"Only a {SYSTEM} record has components. Name a {SYSTEM} record as the parent, or leave parent out.",
+        )
+
+
+def create(root: Path, new: NewRecord) -> RecordFile:
+    folder = record_folder(root, new.short_name)
+    record = RecordFile(
+        **new.model_dump(),
+        schema_version=SCHEMA_VERSION,
+        next_number=dict.fromkeys(Kind, 1),
+    )
+    with repo.locked(root):
+        if (folder / RECORD_FILE).is_file():
+            raise RefusalError(
+                ErrorCode.CONFLICT,
+                f"A record named {new.short_name!r} already exists in {folder}.",
+                f"`blueprint record show {new.short_name}` returns it. A new record needs another short_name.",
+            )
+        check_parent(root, new)
+        folder.mkdir(parents=True, exist_ok=True)
+        repo.write_json(folder / RECORD_FILE, record.model_dump(mode="json"))
+    return record
+
+
+def take_number(root: Path, short_name: str, kind: Kind) -> int:
+    folder = record_folder(root, short_name)
+    load(root, short_name)
+    # Two processes reading the same counter would both hand out its number, so one waits for the other.
+    with repo.locked(folder):
+        record = load(root, short_name)
+        number = record.next_number[kind]
+        counters = record.next_number | {kind: number + 1}
+        # Saved before the number is returned, so a number that was handed out is never handed out again.
+        repo.write_json(folder / RECORD_FILE, record.model_dump(mode="json") | {"next_number": counters})
+    return number

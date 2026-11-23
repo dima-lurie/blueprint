@@ -2,6 +2,8 @@ import json
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 
+from pydantic import ValidationError
+
 
 class ErrorCode(StrEnum):
     INVALID_INPUT = "invalid_input"
@@ -67,3 +69,12 @@ def to_json(reply: Reply) -> str:
                 "next": next_actions,
             }
     return json.dumps(body)
+
+
+def field_errors(error: ValidationError) -> str:
+    lines = []
+    for item in error.errors():
+        where = ".".join(str(part) for part in item["loc"]) or "input"
+        count = f" (it has {len(item['input'])})" if item["type"] in {"string_too_long", "string_too_short"} else ""
+        lines.append(f"{where}: {item['msg']}{count}")
+    return "; ".join(lines)
