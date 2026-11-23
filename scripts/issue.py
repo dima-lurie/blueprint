@@ -7,6 +7,7 @@
     uv run scripts/issue.py start <n> <slug>
     uv run scripts/issue.py status <n>
     uv run scripts/issue.py claim <n>
+    uv run scripts/issue.py next
     uv run scripts/issue.py finish <n> [--not-planned]
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
@@ -43,6 +44,7 @@ class ErrorCode(StrEnum):
     CLAIMED = "claimed"
     BAD_CLAIM = "bad_claim"
     NOT_STARTED = "not_started"
+    BAD_PHASE_TITLE = "bad_phase_title"
     COMMAND_FAILED = "command_failed"
     INTERRUPTED = "interrupted"
     INTERNAL = "internal"
@@ -80,6 +82,13 @@ class PR:
     number: int
     state: str  # OPEN, CLOSED or MERGED
     head: str
+
+
+@dataclass(frozen=True)
+class Issue:
+    number: int
+    state: str  # OPEN or CLOSED
+    title: str
 
 
 class GitHub:
@@ -170,6 +179,20 @@ class GitHub:
 
     def edit_comment(self, comment_id: int, body: str) -> None:
         self._gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{comment_id}", "-f", f"body={body}")
+
+    def open_phases(self) -> list[Issue]:
+        issues = self._json(
+            "issue", "list", "--label", "phase", "--state", "open", "--limit", "200", "--json", "number,state,title"
+        )
+        return [Issue(i["number"], i["state"], i["title"]) for i in issues]
+
+    def sub_issues(self, n: int) -> list[Issue]:
+        nodes = self._json("issue", "view", str(n), "--json", "subIssues")["subIssues"]["nodes"]
+        return [Issue(i["number"], i["state"], i["title"]) for i in nodes]
+
+    def blockers(self, n: int) -> list[Issue]:
+        nodes = self._json("issue", "view", str(n), "--json", "blockedBy")["blockedBy"]["nodes"]
+        return [Issue(i["number"], i["state"], i["title"]) for i in nodes]
 
 
 # The claim is one comment on the issue; its first line carries the facts as JSON, the rest is for people.
@@ -451,6 +474,68 @@ def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     }
 
 
+PHASE_TITLE = re.compile(r"Phase ([0-9]+): .+")
+
+
+def skip_reason(repo: Repo, gh: GitHub, i: Issue) -> tuple[dict[str, Any] | None, list[Issue]]:
+    """Why issue i is not the next one, or None when it is; and its open blockers."""
+    if blockers := [b for b in gh.blockers(i.number) if b.state == "OPEN"]:
+        reason = {"issue": i.number, "title": i.title, "reason": "blocked", "blockers": [b.number for b in blockers]}
+        return reason, blockers
+    st = status(repo, gh, i.number)
+    # Held by another session: its claim, or with no claim (started before claims existed), a branch.
+    if (st["claim"] is not None and not st["claim"]["yours"]) or (st["claim"] is None and st["branches"]):
+        return {
+            "issue": i.number,
+            "title": i.title,
+            "reason": "held",
+            "claim": st["claim"],
+            "branches": st["branches"],
+        }, []
+    return None, []
+
+
+def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
+    phases: dict[int, Issue] = {}  # by the <n> of their title
+    for p in gh.open_phases():
+        if (m := PHASE_TITLE.fullmatch(p.title)) is None:
+            raise RefusalError(
+                ErrorCode.BAD_PHASE_TITLE,
+                f"phase #{p.number} is titled {p.title!r}, not 'Phase <n>: <name>'",
+                hint=f"rename it with gh issue edit {p.number} --title, or remove its phase label, then rerun",
+            )
+        phases[int(m.group(1))] = p
+    if not phases:
+        return {"phase": None, "next": None, "skipped": []}
+    phase = phases[min(phases)]
+    subs = [s for s in gh.sub_issues(phase.number) if s.state == "OPEN"]
+    in_phase = {s.number for s in subs}
+    outside: dict[int, Issue] = {}  # open blockers from outside the phase, in the order first named
+    skipped = []
+    found = None
+    for i in subs:
+        reason, blockers = skip_reason(repo, gh, i)
+        if reason is None:
+            found = i
+            break
+        skipped.append(reason)
+        outside |= {b.number: b for b in blockers if b.number not in in_phase and b.number not in outside}
+    else:
+        # None is free, so the blockers come first; one level deep: their own blockers are named
+        # in the skip list but not followed.
+        for b in outside.values():
+            reason, _ = skip_reason(repo, gh, b)
+            if reason is None:
+                found = b
+                break
+            skipped.append(reason)
+    return {
+        "phase": {"number": phase.number, "title": phase.title},
+        "next": {"number": found.number, "title": found.title} if found is not None else None,
+        "skipped": skipped,
+    }
+
+
 def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
@@ -532,7 +617,7 @@ def parse_issue_number(arg: str) -> int:
     return int(arg)
 
 
-USAGE = "issue.py start <n> <slug> | status <n> | claim <n> | finish <n> [--not-planned]"
+USAGE = "issue.py start <n> <slug> | status <n> | claim <n> | next | finish <n> [--not-planned]"
 
 
 def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
@@ -549,6 +634,8 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
             return status(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
         case ["claim", n]:
             return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+        case ["next"]:
+            return next_issue(repo, gh or GitHub(repo.main_dir))
         case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
             reason = "not planned" if rest else "completed"
             return finish(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason)

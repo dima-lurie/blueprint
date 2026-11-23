@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import issue
-from issue import PR, CommandFailedError, GitHub, RefusalError, branch_pr, execute
+from issue import PR, CommandFailedError, GitHub, Issue, RefusalError, branch_pr, execute
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -33,6 +33,9 @@ class FakeGitHub(GitHub):
     status: dict[int, str] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
     comments_by_issue: dict[int, list[list]] = field(default_factory=dict)  # [id, body] pairs
+    titles: dict[int, str] = field(default_factory=dict)
+    subs: dict[int, list[int]] = field(default_factory=dict)  # each phase's sub-issues, in order
+    blocked_by: dict[int, list[int]] = field(default_factory=dict)
 
     def issue_state(self, n: int) -> tuple[str, str]:
         return self.issues[n]
@@ -72,6 +75,18 @@ class FakeGitHub(GitHub):
 
     def bodies(self, n: int) -> list[str]:
         return [b for _, b in self.comments(n)]
+
+    def issue(self, n: int) -> Issue:
+        return Issue(n, self.issues[n][0], self.titles.get(n, f"issue {n}"))
+
+    def open_phases(self) -> list[Issue]:
+        return [self.issue(p) for p in self.subs if self.issues[p][0] == "OPEN"]
+
+    def sub_issues(self, n: int) -> list[Issue]:
+        return [self.issue(s) for s in self.subs[n]]
+
+    def blockers(self, n: int) -> list[Issue]:
+        return [self.issue(b) for b in self.blocked_by.get(n, [])]
 
 
 @dataclass
@@ -581,6 +596,147 @@ def test_a_comment_that_only_mentions_the_mark_is_not_a_claim(world: World) -> N
     assert issue.find_claim(world.gh, 7) is None
 
 
+# next
+
+
+def plan(world: World, phase: int, title: str, subs: list[int]) -> None:
+    for n in (phase, *subs):
+        world.gh.issues.setdefault(n, ("OPEN", ""))
+    world.gh.titles[phase] = title
+    world.gh.subs[phase] = subs
+
+
+def held_by_s1(world: World, monkeypatch: pytest.MonkeyPatch, n: int = 7) -> None:
+    as_session(monkeypatch, "s-1")
+    assert world.run("start", str(n), "work")["ok"]
+    as_session(monkeypatch, "s-2")
+
+
+def test_next_is_the_first_open_sub_issue_of_the_lowest_open_phase(world: World) -> None:
+    plan(world, 20, "Phase 2: later", [21])
+    plan(world, 30, "Phase 1: first", [31, 7, 8])
+    plan(world, 10, "Phase 0: done", [11])
+    world.gh.issues[10] = world.gh.issues[31] = ("CLOSED", "COMPLETED")
+
+    result = world.run("next")
+
+    assert result == {
+        "ok": True,
+        "phase": {"number": 30, "title": "Phase 1: first"},
+        "next": {"number": 7, "title": "issue 7"},
+        "skipped": [],
+    }
+
+
+def test_next_skips_a_sub_issue_with_an_open_blocker(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    world.gh.blocked_by[7] = [12, 8, 13]
+    world.gh.issues[12] = ("CLOSED", "COMPLETED")
+    world.gh.issues[13] = ("OPEN", "")
+
+    result = world.run("next")
+
+    assert result["skipped"] == [{"issue": 7, "title": "issue 7", "reason": "blocked", "blockers": [8, 13]}]
+    assert result["next"]["number"] == 8
+
+
+def test_next_skips_an_issue_another_session_holds_and_writes_nothing(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    held_by_s1(world, monkeypatch)
+    before = (world.branches(), world.gh.bodies(7), dict(world.gh.status), list(world.gh.calls))
+
+    result = world.run("next")
+
+    [skip] = result["skipped"]
+    assert (skip["issue"], skip["reason"], skip["claim"]["session"]) == (7, "held", "s-1")
+    assert skip["branches"] == [{"branch": "7-work", "worktree": str(world.worktree("7-work")), "pr": None}]
+    assert result["next"]["number"] == 8
+    assert (world.branches(), world.gh.bodies(7), world.gh.status, world.gh.calls) == before
+
+
+def test_next_takes_a_branch_without_a_claim_as_held(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    git(world.main, "branch", "7-before-claims")
+
+    result = world.run("next")
+
+    [skip] = result["skipped"]
+    assert (skip["reason"], skip["claim"], skip["branches"][0]["branch"]) == ("held", None, "7-before-claims")
+    assert result["next"]["number"] == 8
+
+
+def test_next_returns_the_issue_this_session_holds(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    started(world)
+
+    assert world.run("next")["next"]["number"] == 7
+
+
+def test_next_is_null_when_nothing_in_the_lowest_open_phase_is_free(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    plan(world, 40, "Phase 2: later", [41])
+    world.gh.blocked_by[8] = [7]
+    held_by_s1(world, monkeypatch)
+
+    result = world.run("next")
+
+    assert result["phase"]["number"] == 30
+    assert result["next"] is None
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(7, "held"), (8, "blocked")]
+
+
+def test_when_every_sub_issue_is_blocked_their_blockers_from_outside_the_phase_come_first(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    world.gh.blocked_by |= {7: [12], 8: [7, 12, 13], 12: [14]}
+    for n in (12, 13, 14):
+        world.gh.issues[n] = ("OPEN", "")
+
+    result = world.run("next")
+
+    assert [(s["issue"], s.get("blockers")) for s in result["skipped"]] == [(7, [12]), (8, [7, 12, 13]), (12, [14])]
+    assert result["next"] == {"number": 13, "title": "issue 13"}
+
+
+def test_a_blockers_own_blockers_are_not_followed(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    world.gh.blocked_by |= {7: [12], 12: [14]}
+    world.gh.issues[12] = world.gh.issues[14] = ("OPEN", "")
+
+    result = world.run("next")
+
+    assert result["next"] is None
+    assert [s["issue"] for s in result["skipped"]] == [7, 12]
+
+
+def test_next_never_returns_an_issue_without_a_phase(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [31])
+    world.gh.issues[31] = ("CLOSED", "COMPLETED")
+
+    assert world.run("next") == {
+        "ok": True,
+        "phase": {"number": 30, "title": "Phase 1: first"},
+        "next": None,
+        "skipped": [],
+    }
+    del world.gh.subs[30]
+    assert world.run("next") == {"ok": True, "phase": None, "next": None, "skipped": []}
+
+
+def test_next_refuses_a_phase_titled_otherwise(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    plan(world, 40, "Phase two: later", [8])
+
+    result = world.run("next")
+
+    assert result["error"] == "bad_phase_title"
+    assert "#40" in result["message"]
+    assert "gh issue edit 40" in result["hint"]
+
+
 # finish
 
 
@@ -702,6 +858,8 @@ def test_finish_with_main_not_checked_out_leaves_it(world: World) -> None:
         (["status"], None),
         (["status", "7", "extra"], None),
         (["claim", "x"], "n"),
+        (["next", "extra"], None),
+        (["next", "7"], None),
     ],
 )
 def test_usage_errors(world: World, argv: list[str], field: str | None) -> None:
@@ -894,3 +1052,47 @@ def test_github_set_status_names_a_missing_option(
 
     with pytest.raises(RuntimeError, match="no Status option 'Blocked'"):
         GitHub(Path()).set_status(10, "Blocked")
+
+
+def test_github_reads_open_phases(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(
+        monkeypatch,
+        {
+            "issue list": """[{"number":62,"state":"OPEN","title":"Phase 2: Bootstrap"},
+                {"number":61,"state":"OPEN","title":"Phase 1: Record core"}]"""
+        },
+    )
+
+    assert GitHub(Path()).open_phases() == [
+        Issue(62, "OPEN", "Phase 2: Bootstrap"),
+        Issue(61, "OPEN", "Phase 1: Record core"),
+    ]
+    assert calls[0][3:7] == ["--label", "phase", "--state", "open"]
+
+
+def node(n: int, state: str, title: str) -> str:
+    return f'{{"id": "I_{n}", "number": {n}, "state": "{state}", "title": "{title}", "url": "u"}}'
+
+
+def test_github_reads_sub_issues_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(
+        monkeypatch,
+        {
+            "issue view": f"""{{"subIssues": {{"nodes": [
+                {node(45, "CLOSED", "Record core 1")}, {node(46, "OPEN", "Record core 2")}
+            ], "totalCount": 2}}}}"""
+        },
+    )
+
+    assert GitHub(Path()).sub_issues(61) == [Issue(45, "CLOSED", "Record core 1"), Issue(46, "OPEN", "Record core 2")]
+    assert calls[0] == ["gh", "issue", "view", "61", "--json", "subIssues"]
+
+
+def test_github_reads_blockers(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(
+        monkeypatch,
+        {"issue view": f"""{{"blockedBy": {{"nodes": [{node(46, "OPEN", "Record core 2")}], "totalCount": 1}}}}"""},
+    )
+
+    assert GitHub(Path()).blockers(47) == [Issue(46, "OPEN", "Record core 2")]
+    assert calls[0] == ["gh", "issue", "view", "47", "--json", "blockedBy"]
