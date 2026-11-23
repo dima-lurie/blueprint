@@ -38,7 +38,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 
 ## C5. A command's arguments have one spelling
 
-- Commands are `blueprint <noun> <verb>`, matched exactly: no abbreviations, no default subcommand, no two verbs that mean nearly the same. `status` is the one command without a noun.
+- Commands are `blueprint <noun> <verb>`, matched exactly: no abbreviations, no default subcommand, no two verbs that mean nearly the same.
 - At most one positional argument, the thing acted on. Everything else is a long flag: `--name value`, or a bare `--name` for a switch; a list repeats the flag. Anything else is refused as `invalid_input`: `--name=value`, a short or abbreviated flag, an unknown flag, a repeated single-value flag, an extra argument.
 - Content goes in as JSON on standard input; flags only select and address.
 - A value that becomes a file or folder name is matched before use against a pattern that admits no path separator, no leading dot and no control character, and is refused as `invalid_input` otherwise.
