@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from blueprint import repo as repo_module
 from blueprint.record import store
+from blueprint.shared import repo as repo_module
 from blueprint.unit.model import Kind
 from tests.plugin.cli.blueprint.support import AUTH, CLI, SYSTEM, add_unit, edit_record, record_file
 

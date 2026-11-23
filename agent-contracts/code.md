@@ -5,7 +5,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 ## C1. The plugin is the `plugin/` folder; everything else is repo tooling
 
 - `plugin/` is what a user installs: `.claude-plugin/plugin.json`, `bin/blueprint` (a launcher that runs the CLI with `uv`), `cli/` (the Python program: `run.py` and the `blueprint` package), and later `skills/`. The plugin's version has one home, `plugin.json`.
-- Inside the `blueprint` package, `cli/` is the command-line layer (dispatch, arguments, standard input, the reply, crash reports, the command index). Each noun is a package holding its model, store and commands, and `repo.py` holds what every command needs from the repository. A constant lives in the module that owns it; there is no shared config module.
+- Inside the `blueprint` package, `cli/` is the command-line layer (dispatch, arguments, standard input, the reply, crash reports, the command index). Each noun is a package holding its model, store and commands. `shared/` holds what several packages use: `repo.py`, what every command needs from the repository, and `described.py`, an enum whose members carry their descriptions. A constant lives in the module that owns it; there is no shared config module.
 - `scripts/`, `tests/`, `notes/` and `agent-contracts/` never ship, and nothing in `plugin/` imports from them.
 - The CLI's dependencies are listed in `plugin/cli/run.py` and pinned in `run.py.lock`. pydantic is the only one; another needs the user's approval. The dev tools pin the same versions, so the tests run against what ships.
 - **Why:** an installed copy carries the plugin and nothing else, and a dependency is fetched on the user's machine on first run, so each one is a cost every user pays.

@@ -2,13 +2,13 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from blueprint import repo
 from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.record import store
 from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, NewRecord
+from blueprint.shared import repo
 from blueprint.unit.model import UNIT_ID, UNIT_ID_SHAPE
 from blueprint.unit.store import unit_ids
 

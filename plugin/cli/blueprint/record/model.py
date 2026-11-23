@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from blueprint.described import DescribedEnum
+from blueprint.shared.described import DescribedEnum
 from blueprint.unit.model import Kind
 
 SCHEMA_VERSION = 1

@@ -1,5 +1,5 @@
-from blueprint.described import DescribedEnum
 from blueprint.record.model import NewRecord, Status
+from blueprint.shared.described import DescribedEnum
 
 
 class Colour(DescribedEnum):

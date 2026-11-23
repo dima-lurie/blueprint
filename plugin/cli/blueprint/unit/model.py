@@ -1,6 +1,6 @@
 import re
 
-from blueprint.described import DescribedEnum
+from blueprint.shared.described import DescribedEnum
 
 
 class Kind(DescribedEnum):

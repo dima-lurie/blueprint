@@ -2,9 +2,9 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from blueprint import repo
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.record.model import SCHEMA_VERSION, SYSTEM, NewRecord, RecordFile
+from blueprint.shared import repo
 from blueprint.unit.model import Kind
 from blueprint.unit.store import unit_ids
 
