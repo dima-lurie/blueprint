@@ -5,6 +5,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 ## C1. The plugin is the `plugin/` folder; everything else is repo tooling
 
 - `plugin/` is what a user installs: `.claude-plugin/plugin.json`, `bin/blueprint` (a launcher that runs the CLI with `uv`), `cli/` (the Python program: `run.py` and the `blueprint` package), and later `skills/`. The plugin's version has one home, `plugin.json`.
+- Inside the `blueprint` package, `cli/` is the command-line layer (dispatch, arguments, standard input, the reply, crash reports, the command index). Each noun is a package holding its model, store and commands, and `repo.py` holds what every command needs from the repository. A constant lives in the module that owns it; there is no shared config module.
 - `scripts/`, `tests/`, `notes/` and `agent-contracts/` never ship, and nothing in `plugin/` imports from them.
 - The CLI's dependencies are listed in `plugin/cli/run.py` and pinned in `run.py.lock`. pydantic is the only one; another needs the user's approval. The dev tools pin the same versions, so the tests run against what ships.
 - **Why:** an installed copy carries the plugin and nothing else, and a dependency is fetched on the user's machine on first run, so each one is a cost every user pays.
@@ -24,6 +25,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 
 - A test of the CLI calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. The launcher is tested by running `bin/blueprint` as a process.
 - Every error code a change introduces a producer for gets a test that produces it.
+- Tests mirror the code. The tests of `<path>/<module>.py` are in `tests/<path>/test_<module>.py`. A test folder holds only files that mirror the code, plus `conftest.py` for shared fixtures and `support.py` for shared helpers.
 - One test starts a real Claude Code session to prove the plugin's `bin` folder is on the path. It is skipped unless `BLUEPRINT_LIVE=1` is set, and is run by hand when the launcher or the plugin's layout changes.
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
