@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -606,6 +607,37 @@ def test_finish_after_merge_removes_everything_and_fast_forwards_main(world: Wor
     assert world.gh.calls == ["develop 7 7-work"]
 
 
+def test_finish_counts_a_remote_branch_github_deleted_after_the_fetch_as_gone(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pr = world.open_pr(started(world))
+    world.merge(pr)
+    git(world.origin, "branch", pr.branch, pr.head)  # GitHub has not deleted it yet
+    real_issue_branches = issue.Repo.issue_branches
+
+    def then_github_deletes_it(self: issue.Repo, n: int) -> list[str]:
+        found = real_issue_branches(self, n)
+        git(world.origin, "branch", "-D", pr.branch)
+        return found
+
+    monkeypatch.setattr(issue.Repo, "issue_branches", then_github_deletes_it)
+    result = world.run("finish", "7")
+
+    assert result["ok"], result
+    assert result["removed"] == [
+        {
+            "branch": "7-work",
+            "worktree": str(world.worktree("7-work")),
+            "local": "deleted",
+            "remote": "already gone",
+        }
+    ]
+    assert not git(world.main, "for-each-ref", "refs/remotes/origin/7-work")
+    found = issue.find_claim(world.gh, 7)  # the rest of finish ran
+    assert found is not None
+    assert found[1].finished is not None
+
+
 def test_finish_not_planned_rewrites_the_completed_close_of_a_merge(
     world: World,
 ) -> None:
@@ -675,6 +707,74 @@ def test_finish_checks_every_branch_before_deleting_any(world: World) -> None:
 
     assert world.run("finish", "7", "--not-planned")["error"] == "branch_without_pr"
     assert world.branches() == (["7-a", "7-b", "main"], ["7-a", "7-b", "main"])
+
+
+class Exec(BaseException):  # not an Exception, so execute lets it through
+    pass
+
+
+def merge_a_change_to_the_script(world: World, monkeypatch: pytest.MonkeyPatch) -> Path:
+    script = world.main / "scripts" / "issue.py"
+    script.parent.mkdir()
+    script.write_text("old\n")
+    git(world.main, "add", "scripts")
+    git(world.main, "commit", "-q", "-m", "the script")
+    git(world.main, "push", "-q", "origin", "main")
+    monkeypatch.setattr(issue, "SCRIPT", script)
+    wt = world.worktree(started(world))
+    (wt / "scripts" / "issue.py").write_text("new\n")
+    git(wt, "commit", "-q", "-am", "change the script")
+    world.merge(world.open_pr("7-work"))
+    return script
+
+
+def test_finish_reruns_the_new_script_when_the_merge_changed_it(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(issue.RERUN, raising=False)
+    script = merge_a_change_to_the_script(world, monkeypatch)
+
+    def execve(path: str, argv: list[str], env: dict[str, str]) -> None:
+        raise Exec(path, argv, env.get(issue.RERUN))
+
+    monkeypatch.setattr(issue.os, "execve", execve)
+    with pytest.raises(Exec) as e:
+        world.run("finish", "7", "--not-planned")
+
+    assert e.value.args == (sys.executable, [sys.executable, str(script), "finish", "7", "--not-planned"], "1")
+    assert script.read_text() == "new\n"
+    assert world.worktree("7-work").exists()  # the old code deleted nothing
+
+
+def test_finish_carries_on_when_the_merge_removed_the_script(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(issue.RERUN, raising=False)
+    script = world.main / "scripts" / "issue.py"
+    script.parent.mkdir()
+    script.write_text("old\n")
+    git(world.main, "add", "scripts")
+    git(world.main, "commit", "-q", "-m", "the script")
+    git(world.main, "push", "-q", "origin", "main")
+    monkeypatch.setattr(issue, "SCRIPT", script)
+    wt = world.worktree(started(world))
+    git(wt, "mv", "scripts/issue.py", "scripts/work.py")
+    git(wt, "commit", "-q", "-m", "move the script")
+    world.merge(world.open_pr("7-work"))
+
+    result = world.run("finish", "7")
+
+    assert result["ok"], result
+    assert "is gone after the fast-forward" in result["warnings"][0]
+    assert not world.worktree("7-work").exists()
+
+
+def test_finish_reruns_only_once(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(issue.RERUN, "1")
+    merge_a_change_to_the_script(world, monkeypatch)
+
+    def execve(path: str, argv: list[str], env: dict[str, str]) -> None:
+        raise Exec
+
+    monkeypatch.setattr(issue.os, "execve", execve)
+
+    assert world.run("finish", "7")["ok"]
 
 
 def test_finish_with_main_not_checked_out_leaves_it(world: World) -> None:
