@@ -497,7 +497,10 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
             repo.git("merge", "-q", "--ff-only", "origin/main")
         except CommandFailedError as e:
             warnings.append(f"could not fast-forward main in {repo.main_dir}: {e}")
-        if SCRIPT.read_bytes() != before and not os.environ.get(RERUN):
+        if not SCRIPT.exists():
+            # The merge moved or removed this script: there is nothing to rerun, so this code finishes.
+            warnings.append(f"{SCRIPT} is gone after the fast-forward; finished with the code that was running")
+        elif SCRIPT.read_bytes() != before and not os.environ.get(RERUN):
             rest = [] if reason == "completed" else ["--not-planned"]
             argv = [sys.executable, str(SCRIPT), "finish", str(n), *rest]
             os.execve(sys.executable, argv, {**os.environ, RERUN: "1"})
