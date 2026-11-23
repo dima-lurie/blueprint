@@ -1,5 +1,6 @@
 import pytest
 
+from blueprint.record.model import NewRecord, Status
 from tests.plugin.cli.blueprint.support import AUTH
 
 
@@ -57,3 +58,8 @@ def test_the_schema_holds_only_the_fields_the_caller_writes(cli):
     assert set(fields) == {"name", "short_name", "types", "status", "parent", "components"}
     assert all("description" in field for field in fields.values())
     assert reply["schema"]["properties"]["name"]["maxLength"] == 80
+
+
+def test_a_field_takes_its_description_from_the_enum():
+    status = NewRecord.model_json_schema()["properties"]["status"]
+    assert status["description"] == Status.described()

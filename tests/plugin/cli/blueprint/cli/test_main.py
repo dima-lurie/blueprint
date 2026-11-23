@@ -53,3 +53,8 @@ def test_an_interrupt_prints_no_traceback(capsys, monkeypatch):
     captured = capsys.readouterr()
     assert not captured.out
     assert not captured.err
+
+
+def test_every_reply_names_every_command_as_next(capsys):
+    _, reply = run(capsys, "status", "show")
+    assert reply["next"] == [{"command": c.spelling, "about": c.about} for c in COMMANDS.values()]
