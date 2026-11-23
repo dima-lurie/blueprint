@@ -1,5 +1,8 @@
 import json
+
 import pytest
+
+from blueprint.unit.model import UNIT_ID_SHAPE
 from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, add_unit, edit_record, record_file
 
 
@@ -76,3 +79,4 @@ def test_a_malformed_unit_id_is_refused(repo, cli, unit):
     code, reply = cli("record", "show", "auth", "--unit", unit)
     assert code == 1
     assert reply["error"] == "invalid_input"
+    assert reply["hint"] == f"A unit id is {UNIT_ID_SHAPE}."

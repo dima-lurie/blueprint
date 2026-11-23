@@ -12,7 +12,7 @@ def dispatch(argv: list[str]) -> Ok:
         given = " ".join(argv[:2])
         raise RefusalError(
             ErrorCode.UNKNOWN_COMMAND,
-            f"There is no command named {given!r}." if given else "No command was given.",
+            f"There is no command named {given!r}." if argv else "No command was given.",
             f"Run one of: {', '.join(command.spelling for command in COMMANDS.values())}.",
         )
     return Ok(command.run(argv[2:]), next_actions())
