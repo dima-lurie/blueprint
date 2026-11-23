@@ -18,7 +18,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
 - pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.
 - **Why:** the caller is an agent, which acts on a code and a hint and is thrown off by free text or a traceback (`notes/design-log.md`, decisions 17, 28 and 29).
-- **Enforced by:** `tests/plugin/cli/blueprint/cli/test_main.py`, `test_crash.py` beside it, and `tests/plugin/bin/test_blueprint.py` for the envelope, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
+- **Enforced by:** `test_main.py`, `test_reply.py` and `test_crash.py` in `tests/plugin/cli/blueprint/cli/`, and `tests/plugin/bin/test_blueprint.py`, for the envelope, the error codes, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
 
 ## C3. Behaviour is tested through the command
 
