@@ -1,0 +1,82 @@
+import json
+
+import pytest
+
+from blueprint.unit.model import UNIT_ID_SHAPE
+from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, add_unit, edit_record, record_file
+
+
+def test_a_created_record_is_returned_by_show(repo, cli):
+    code, created = cli("record", "create", stdin=AUTH)
+    assert code == 0, created
+    expected = AUTH | {
+        "status": "planned",
+        "parent": None,
+        "components": [],
+        "schema_version": 1,
+        "next_number": COUNTERS,
+    }
+    assert created["record"] == expected
+    assert json.loads(record_file(repo).read_text()) == expected
+
+    code, shown = cli("record", "show", "auth")
+    assert code == 0
+    assert shown["record"] == expected
+    assert shown["units"] == {}
+
+
+def test_a_reply_about_a_record_names_its_folder_in_full(repo, cli):
+    folder = str(repo / "blueprint" / "auth")
+    _, created = cli("record", "create", stdin=AUTH)
+    _, shown = cli("record", "show", "auth")
+    assert created["folder"] == shown["folder"] == folder
+
+    _, again = cli("record", "create", stdin=AUTH)
+    _, no_unit = cli("record", "show", "auth", "--unit", "D001")
+    edit_record(repo, status="done")
+    _, malformed = cli("record", "show", "auth")
+    for refusal in (again, no_unit, malformed):
+        assert folder in refusal["message"]
+
+
+@pytest.mark.parametrize("name", ["../auth", "Auth", "a/b", ".git", "auth\n", "a" * 41, "a" * 300])
+def test_a_name_that_could_leave_the_records_folder_is_refused(repo, cli, name):
+    code, reply = cli("record", "show", name)
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+
+
+def test_show_returns_all_units_or_only_the_ones_asked_for(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 11, "C": 3, "R": 1})
+    for unit in ("D010", "D002", "C002"):
+        add_unit(repo, unit)
+    (repo / "blueprint" / "auth" / "notes.json").write_text("{}")
+
+    _, whole = cli("record", "show", "auth")
+    assert list(whole["units"]) == ["C002", "D002", "D010"]
+    assert whole["units"]["D002"] == {"title": "unit D002"}
+
+    code, some = cli("record", "show", "auth", "--unit", "D010", "--unit", "C002")
+    assert code == 0
+    assert list(some["units"]) == ["D010", "C002"]
+
+
+def test_asking_for_a_unit_that_is_not_there_names_it_and_the_ones_that_are(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    code, reply = cli("record", "show", "auth", "--unit", "D001", "--unit", "D007")
+    assert code == 1
+    assert reply["error"] == "not_found"
+    assert "D007" in reply["message"]
+    assert "D001" in reply["hint"]
+
+
+@pytest.mark.parametrize("unit", ["D1", "X001", "../record", "D001.json", "d001", "D0001", "D\u0660\u0660\u0661"])
+def test_a_malformed_unit_id_is_refused(repo, cli, unit):
+    cli("record", "create", stdin=AUTH)
+    code, reply = cli("record", "show", "auth", "--unit", unit)
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert reply["hint"] == f"A unit id is {UNIT_ID_SHAPE}."
