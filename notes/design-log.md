@@ -98,7 +98,7 @@ Each phase is a GitHub issue whose sub-issues are its work, in order (`agent-con
 1. **The record core** ([Phase 1](https://github.com/dima-lurie/blueprint/issues/61)). The `blueprint` command on the path (decision 62), the reply shape and error codes (decisions 28 and 29), the record folder and `record.json` (decisions 32, 49 and 53), writing, reading and validating units (decisions 25 to 27), types and required topics (decisions 33 and 61). Only what the bootstrap needs; no skills.
    - [x] [45](https://github.com/dima-lurie/blueprint/issues/45) The blueprint command and its reply contract
    - [x] [46](https://github.com/dima-lurie/blueprint/issues/46) Create and load a record
-   - [ ] [47](https://github.com/dima-lurie/blueprint/issues/47) Write, read and show units
+   - [x] [47](https://github.com/dima-lurie/blueprint/issues/47) Write, read and show units
    - [ ] [48](https://github.com/dima-lurie/blueprint/issues/48) Types and their required topics
    - [ ] [49](https://github.com/dima-lurie/blueprint/issues/49) Validate a record
 2. **Bootstrap** ([Phase 2](https://github.com/dima-lurie/blueprint/issues/62)). This log becomes Blueprint's first record, written by running the CLI's commands directly: one system record, and planned records for the four skills and the CLI. The limits and the format are tuned on what that shows, and this log is retired.
