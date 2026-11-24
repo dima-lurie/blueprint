@@ -1,7 +1,7 @@
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from blueprint.shared.described import DescribedEnum
@@ -53,12 +53,14 @@ def within(limit: int) -> AfterValidator:
     return AfterValidator(check)
 
 
+# Spaces at the edges of a text are dropped before it is counted, checked or stored.
+TRIMMED = StringConstraints(strip_whitespace=True, min_length=1)
+
+
 # The schema states the limit; the check behind it allows the tolerance.
-Title = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": TITLE_LIMIT}), within(TITLE_LIMIT)]
-Statement = Annotated[
-    str, Field(min_length=1, json_schema_extra={"maxLength": STATEMENT_LIMIT}), within(STATEMENT_LIMIT)
-]
-Why = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": WHY_LIMIT}), within(WHY_LIMIT)]
+Title = Annotated[str, TRIMMED, Field(json_schema_extra={"maxLength": TITLE_LIMIT}), within(TITLE_LIMIT)]
+Statement = Annotated[str, TRIMMED, Field(json_schema_extra={"maxLength": STATEMENT_LIMIT}), within(STATEMENT_LIMIT)]
+Why = Annotated[str, TRIMMED, Field(json_schema_extra={"maxLength": WHY_LIMIT}), within(WHY_LIMIT)]
 
 
 class NewUnit(BaseModel):

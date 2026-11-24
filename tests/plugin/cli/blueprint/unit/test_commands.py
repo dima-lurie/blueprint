@@ -221,6 +221,7 @@ def test_a_faulty_unit_file_does_not_block_a_write_and_is_named_in_its_reply(rep
     assert code == 0, reply
     assert reply["unit"]["id"] == "D002.01"
     assert list(reply["faulty"]) == ["D001"]
+    assert "content" not in reply["faulty"]["D001"]
 
 
 def test_revise_repairs_each_of_several_faulty_units_and_keeps_its_id(repo, auth, cli):
@@ -317,3 +318,22 @@ def test_hand_added_units_count_for_of_and_titles(repo, auth, cli):
     assert (code, reply["error"]) == (1, "conflict")
     code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("new", of="D001"))
     assert code == 0, reply
+
+
+def test_the_edges_of_a_text_are_trimmed_before_it_is_counted_compared_and_stored(repo, auth, cli):
+    padded = {"title": "  Use passwords \n", "statement": "\tA statement.  ", "why": " " * 40 + "y" * 330 + " " * 40}
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=padded)
+    assert code == 0, reply
+    assert reply["unit"] == {"id": "D001.01", "title": "Use passwords", "statement": "A statement.", "why": "y" * 330}
+    assert json.loads(unit_file(repo, "D001").read_text()) == reply["unit"]
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("Use passwords "))
+    assert (code, reply["error"]) == (1, "conflict")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("   "))
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "title:" in reply["message"]
+
+
+def test_the_schema_says_nothing_about_trimming(cli):
+    _, reply = cli("unit", "schema")
+    assert "trim" not in json.dumps(reply).lower()
+    assert "strip" not in json.dumps(reply).lower()

@@ -124,3 +124,10 @@ def test_only_the_units_returned_are_checked(repo, cli):
     code, reply = cli("record", "show", "auth")
     assert code == 0, reply
     assert list(reply["faulty"]) == ["D002"]
+
+
+def test_the_edges_of_a_record_name_are_trimmed(repo, cli):
+    code, reply = cli("record", "create", stdin=AUTH | {"name": "  Sign-in \n"})
+    assert code == 0, reply
+    assert reply["record"]["name"] == "Sign-in"
+    assert json.loads(record_file(repo).read_text())["name"] == "Sign-in"
