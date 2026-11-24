@@ -1,0 +1,9 @@
+#!/bin/sh
+# The form a commit message must have (agent-contracts/env.md E7). git passes the message's file.
+case "$1" in /*) file=$1 ;; *) file=$PWD/$1 ;; esac
+. "$(dirname "$0")/isolate.sh"
+# Quiet when the message passes; the refusal says what to write.
+reply=$(uv run scripts/commits.py message "$file") || {
+  printf '%s\n' "$reply" >&2
+  exit 1
+}
