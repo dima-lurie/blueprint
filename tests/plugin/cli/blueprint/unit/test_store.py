@@ -94,3 +94,15 @@ def test_a_hand_written_file_with_explicit_null_of_is_read_as_no_of(repo, cli):
     code, reply = cli("record", "show", "auth")
     assert code == 0, reply
     assert "of" not in reply["units"]["D001"]
+
+
+@pytest.mark.parametrize("text", ['{"id": "D001.01", "title": "t", "statement": "s", "why": NaN}', "Infinity"])
+def test_a_faulty_file_with_a_number_that_is_not_json_comes_back_as_its_text(repo, cli, text):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    unit_file(repo, "D001").write_text(text)
+    code, reply = cli("record", "show", "auth")
+    assert code == 0, reply
+    assert reply["faulty"]["D001"]["content"] == text
+    # Read again as strict JSON, which the reply has to be.
+    json.loads(json.dumps(reply, allow_nan=False))

@@ -79,10 +79,15 @@ def check_numbers(numbers: list[str]) -> None:
         )
 
 
+def not_json(constant: str) -> object:
+    raise ValueError(constant)
+
+
 def as_far_as_read(data: bytes) -> object:
     # What a faulty file holds, so the agent can correct it: its JSON, or its text when it is not JSON.
     try:
-        return json.loads(data)
+        # NaN and Infinity are not JSON; passed on, they would make the reply itself invalid.
+        return json.loads(data, parse_constant=not_json)
     except (ValueError, RecursionError):
         return data.decode(errors="replace")
 
