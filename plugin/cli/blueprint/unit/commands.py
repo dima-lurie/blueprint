@@ -140,7 +140,7 @@ def revise(args: list[str]) -> dict[str, object]:
                 path = store.unit_file(folder, number)
                 raise RefusalError(
                     ErrorCode.INVALID_INPUT,
-                    f"The unit was not revised. The id in {path} cannot be read, so it cannot be kept.",
+                    f"The unit was not revised. {path} holds no id of {number} that can be read, so none can be kept.",
                     f"Tell the user that {path} has to be repaired by hand: "
                     f"its id is {number}, a dot and its revision, such as {number}.01.",
                 )
