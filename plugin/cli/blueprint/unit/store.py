@@ -43,18 +43,22 @@ class Units:
             return found
         return None
 
-    def faulty_fields(self, short_name: str) -> dict[str, object]:
+    def fix(self, short_name: str, number: str) -> str:
+        if self.id_of(number) is None:
+            return f"Tell the user that {number}.json has to be repaired by hand: its id cannot be read."
+        return (
+            f"`blueprint record show {short_name} --unit {number}` returns what its file holds. Send all its "
+            f"fields, corrected, to `blueprint unit revise {short_name} --unit {number}`."
+        )
+
+    def faulty_fields(self, short_name: str, with_content: bool = False) -> dict[str, object]:
+        # What a faulty file holds can be large, so it is returned only for a unit asked for by name.
         if not self.faulty:
             return {}
         return {
             "faulty": {
-                number: {
-                    "problems": unit.problems,
-                    "content": unit.content,
-                    "fix": f"Send all its fields, corrected, to `blueprint unit revise {short_name} --unit {number}`."
-                    if self.id_of(number)
-                    else f"Tell the user that {number}.json has to be repaired by hand: its id cannot be read.",
-                }
+                number: {"problems": unit.problems, "fix": self.fix(short_name, number)}
+                | ({"content": unit.content} if with_content else {})
                 for number, unit in self.faulty.items()
             }
         }

@@ -72,12 +72,16 @@ def test_a_faulty_unit_comes_with_what_its_file_holds_and_how_to_repair_it(repo,
     add_unit(repo, "D003", id="D003")
     _, reply = cli("record", "show", "auth")
     faulty = reply["faulty"]
-    assert faulty["D001"]["content"] == long
     assert "`blueprint unit revise auth --unit D001`" in faulty["D001"]["fix"]
-    assert faulty["D002"]["content"] == "<<<<<<< not json"
+    assert "`blueprint record show auth --unit D001`" in faulty["D001"]["fix"]
     for number in ("D002", "D003"):
         assert "by hand" in faulty[number]["fix"]
         assert "unit revise" not in faulty[number]["fix"]
+    # What a file holds comes only for a unit asked for by name.
+    assert all("content" not in unit for unit in faulty.values())
+    _, reply = cli("record", "show", "auth", "--unit", "D001", "--unit", "D002")
+    assert reply["faulty"]["D001"]["content"] == long
+    assert reply["faulty"]["D002"]["content"] == "<<<<<<< not json"
 
 
 def test_a_record_with_no_faulty_unit_says_nothing_about_faulty_ones(repo, cli):
@@ -101,7 +105,7 @@ def test_a_faulty_file_with_a_number_that_is_not_json_comes_back_as_its_text(rep
     cli("record", "create", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     unit_file(repo, "D001").write_text(text)
-    code, reply = cli("record", "show", "auth")
+    code, reply = cli("record", "show", "auth", "--unit", "D001")
     assert code == 0, reply
     assert reply["faulty"]["D001"]["content"] == text
     # Read again as strict JSON, which the reply has to be.
