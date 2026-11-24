@@ -3,7 +3,7 @@ import json
 import pytest
 
 from blueprint.unit.model import UNIT_NUMBER_SHAPE
-from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, add_unit, edit_record, record_file, unit_file
+from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, UNIT, add_unit, edit_record, record_file, unit_file
 
 
 def test_a_created_record_is_returned_by_show(repo, cli):
@@ -85,6 +85,32 @@ def test_a_malformed_unit_number_is_refused(repo, cli, unit):
     assert code == 1
     assert reply["error"] == "invalid_input"
     assert reply["hint"] == f"A unit number is {UNIT_NUMBER_SHAPE}."
+
+
+@pytest.mark.parametrize("flags", [[], ["--format", "json"]])
+def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags):
+    cli("record", "create", stdin=AUTH)
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("record", "show", "auth", *flags)
+    assert code == 0, reply
+    assert set(reply) == {"ok", "record", "folder", "units", "next"}
+    assert reply["units"] == {"D001": {"id": "D001.01"} | UNIT}
+
+
+def test_the_text_format_replaces_the_units_with_text(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    code, reply = cli("record", "show", "auth", "--format", "text")
+    assert code == 0, reply
+    assert set(reply) == {"ok", "record", "folder", "text", "next"}
+    assert reply["text"] == "auth: Sign-in (planned)"
+
+
+@pytest.mark.parametrize("shape", ["xml", "JSON", "markdown", ""])
+def test_an_unknown_format_is_refused_with_the_list(repo, cli, shape):
+    cli("record", "create", stdin=AUTH)
+    code, reply = cli("record", "show", "auth", "--format", shape)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "json, text" in reply["hint"]
 
 
 def test_only_the_units_returned_are_checked(repo, cli):

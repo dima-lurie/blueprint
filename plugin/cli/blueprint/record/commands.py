@@ -1,3 +1,4 @@
+from enum import StrEnum
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -8,13 +9,24 @@ from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.record import store
 from blueprint.record.model import NewRecord
+from blueprint.record.text import as_text
 from blueprint.shared import repo
 from blueprint.unit.store import check_numbers, read_units, unit_numbers
 
 SCHEMA = Usage("blueprint record schema")
 CREATE = Usage("blueprint record create, with the record as JSON on standard input")
+
+
+class Format(StrEnum):
+    JSON = "json"
+    TEXT = "text"
+
+
 SHOW = Usage(
-    "blueprint record show <short_name> [--unit <number>]...", positional="short_name", lists=frozenset({"unit"})
+    f"blueprint record show <short_name> [--unit <number>]... [--format {'|'.join(Format)}]",
+    positional="short_name",
+    lists=frozenset({"unit"}),
+    singles=frozenset({"format"}),
 )
 
 
@@ -54,24 +66,36 @@ def wanted_units(asked: list[str], present: list[str], folder: Path) -> list[str
     return list(dict.fromkeys(asked)) or present
 
 
+def chosen_format(given: str) -> Format:
+    if given not in set(Format):
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"{given!r} is not a format.",
+            f"Name one of: {', '.join(Format)}. Without --format, a record is returned as {Format.JSON}.",
+        )
+    return Format(given)
+
+
 def show(args: list[str]) -> dict[str, object]:
     parsed = parse(args, SHOW)
     short_name = parsed.positional
     store.check_short_name(short_name)
+    shape = chosen_format(parsed.singles.get("format", Format.JSON))
     root = repo.repo_root()
     folder = store.record_folder(root, short_name)
     with repo.file_errors_refused():
         loaded = store.load(root, short_name)
         units = read_units(folder, wanted_units(parsed.lists["unit"], unit_numbers(folder), folder))
-    return {
-        "record": loaded.model_dump(mode="json"),
-        "folder": str(folder),
-        "units": {number: unit.stored() for number, unit in units.items()},
-    }
+    shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
+    if shape is Format.TEXT:
+        return shown | {"text": as_text(loaded, units, flat=bool(parsed.lists["unit"]))}
+    return shown | {"units": {number: unit.stored() for number, unit in units.items()}}
 
 
 COMMANDS = [
     Command("record", "schema", "Return the schema of the JSON that `record create` takes.", schema),
     Command("record", "create", "Create a record from JSON on standard input.", create),
-    Command("record", "show", "Return a record: all its units, or the ones named with --unit.", show),
+    Command(
+        "record", "show", "Return a record: all its units, or the ones named with --unit, as JSON or as text.", show
+    ),
 ]
