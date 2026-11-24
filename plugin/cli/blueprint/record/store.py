@@ -62,6 +62,9 @@ def load(root: Path, short_name: str) -> RecordFile:
             f"There is no record named {short_name!r} in {root / RECORDS_FOLDER}.",
             f"Records here: {known}. `blueprint record create` makes one.",
         )
+    # Listed before the record file is read: a unit's counter is saved before its file is written,
+    # so a unit created meanwhile can never be seen with the counter from before it.
+    present = unit_numbers(folder)
     check_version(repo.read_json(path), path)
     try:
         # Strict, from the text: true is not a counter and "3" is not a number, as the PR check will also hold.
@@ -78,7 +81,7 @@ def load(root: Path, short_name: str) -> RecordFile:
             f"{path} names the record {record.short_name!r}, but its folder is {short_name!r}.",
             f"Tell the user that short_name in {path} has to be {short_name!r}, the folder's name.",
         )
-    check_counters(record, unit_numbers(folder), path)
+    check_counters(record, present, path)
     return record
 
 
