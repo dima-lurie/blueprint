@@ -120,3 +120,15 @@ def test_the_text_names_the_faulty_units_after_the_sound_ones(repo, cli):
     assert reply["text"].endswith("\n\nNot shown, their files do not fit the unit model: D002")
     assert "D001.01 unit D001" in reply["text"]
     assert list(reply["faulty"]) == ["D002"]
+
+
+def test_a_chain_of_units_deeper_than_calls_may_nest_is_shown(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    deep = 1200
+    edit_record(repo, next_number={"D": deep + 1, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    for number in range(2, deep + 1):
+        add_unit(repo, f"D{number:03}", of=f"D{number - 1:03}")
+    code, reply = cli("record", "show", "auth", "--format", "text")
+    assert code == 0, reply
+    assert reply["text"].splitlines()[-3] == f"{'  ' * (deep - 1)}D{deep}.01 unit D{deep}"

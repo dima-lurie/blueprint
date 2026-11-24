@@ -40,14 +40,12 @@ def tree(units: dict[str, UnitFile]) -> list[list[str]]:
         if number not in tops and parent is not None:
             children.setdefault(parent, []).append(number)
     blocks: list[list[str]] = []
-
-    def place(number: str, depth: int) -> None:
+    # A stack, not a call per level: a chain of units may be deeper than Python lets calls nest.
+    waiting = [(number, 0) for number in reversed(tops)]
+    while waiting:
+        number, depth = waiting.pop()
         blocks.append(unit_lines(units[number], depth, show_of=depth == 0))
-        for child in children.get(number, []):
-            place(child, depth + 1)
-
-    for number in tops:
-        place(number, 0)
+        waiting.extend((child, depth + 1) for child in reversed(children.get(number, [])))
     return blocks
 
 
