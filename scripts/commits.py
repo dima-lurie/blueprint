@@ -43,7 +43,9 @@ FORM = "<type>(<scope>)!: <subject>"
 EXAMPLE = "for example `fix(cli): refuse an empty name`"
 # The parts are matched loosely, so a wrong type or scope gets its own refusal.
 SUBJECT = re.compile(r"(?P<type>[^\s():!]+)(\((?P<scope>[^()]*)\))?(?P<breaking>!)?: (?P<subject>\S.*)")
-SCOPE = re.compile(r"[a-z0-9][a-z0-9._/-]*")
+SCOPE = re.compile(r"[a-z0-9._/-]+")
+# The openings git gives a merge commit's message; any other subject is judged, `Merge the parsers` too.
+MERGE = re.compile(r"Merge (branch|branches|tag|tags|commit|commits|remote-tracking branch|remote-tracking branches) ")
 
 
 class RefusalError(Exception):
@@ -64,15 +66,19 @@ class Subject:
 
 
 def first_line(message: str) -> str:
-    """The subject: the first line git keeps, so not a comment line of the editor's template."""
-    for line in message.splitlines():
-        if line.strip() and not line.startswith("#"):
-            return line.rstrip()
-    raise RefusalError(ErrorCode.NO_MESSAGE, "The commit message is empty.", f"Write a subject as {FORM}, {EXAMPLE}.")
+    """The subject: the first line with text. git keeps a `#` line unless the editor ran, so it is not skipped."""
+    lines = [line.rstrip() for line in message.splitlines() if line.strip()]
+    if all(line.startswith("#") for line in lines):  # nothing, or only what git may strip as comments
+        raise RefusalError(
+            ErrorCode.NO_MESSAGE,
+            "The commit message has no subject: it is empty, or every line starts with `#`.",
+            f"Write a subject as {FORM}, {EXAMPLE}.",
+        )
+    return lines[0]
 
 
 def parse(line: str) -> Subject:
-    if line.startswith("Merge "):  # git writes a merge commit's message itself
+    if MERGE.match(line):
         return Subject(merge=True)
     found = SUBJECT.fullmatch(line)
     if found is None:
@@ -100,7 +106,7 @@ def parse(line: str) -> Subject:
 def check_message(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise RefusalError(ErrorCode.NO_FILE, f"{path} is not a file.", "Pass the file that holds the commit message.")
-    return asdict(parse(first_line(path.read_text(encoding="utf-8"))))
+    return asdict(parse(first_line(path.read_text(encoding="utf-8", errors="replace"))))
 
 
 def dispatch(argv: list[str]) -> dict[str, Any]:
