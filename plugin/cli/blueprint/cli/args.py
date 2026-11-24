@@ -8,12 +8,14 @@ class Usage:
     text: str
     positional: str = ""
     lists: frozenset[str] = frozenset()
+    singles: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
 class Parsed:
     positional: str
     lists: dict[str, list[str]]
+    singles: dict[str, str]
 
 
 def refusal(usage: Usage, message: str) -> RefusalError:
@@ -23,20 +25,26 @@ def refusal(usage: Usage, message: str) -> RefusalError:
 def parse(args: list[str], usage: Usage) -> Parsed:
     positional: str | None = None
     lists: dict[str, list[str]] = {name: [] for name in usage.lists}
+    singles: dict[str, str] = {}
     rest = iter(args)
     for arg in rest:
         if arg.startswith("-"):
             name = arg.removeprefix("--")
-            if not arg.startswith("--") or name not in lists:
+            if not arg.startswith("--") or (name not in lists and name not in usage.singles):
                 raise refusal(usage, f"{arg!r} is not a flag of this command.")
             value = next(rest, None)
             if value is None or value.startswith("-"):
                 raise refusal(usage, f"{arg} needs a value after it.")
-            lists[name].append(value)
+            if name in lists:
+                lists[name].append(value)
+            elif name in singles:
+                raise refusal(usage, f"{arg} is given twice; it takes one value.")
+            else:
+                singles[name] = value
         elif positional is not None or not usage.positional:
             raise refusal(usage, f"Unexpected argument {arg!r}.")
         else:
             positional = arg
     if usage.positional and positional is None:
         raise refusal(usage, f"<{usage.positional}> is missing.")
-    return Parsed(positional or "", lists)
+    return Parsed(positional or "", lists, singles)
