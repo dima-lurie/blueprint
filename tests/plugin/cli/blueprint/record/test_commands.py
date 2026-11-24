@@ -120,6 +120,7 @@ def test_only_the_units_returned_are_checked(repo, cli):
     unit_file(repo, "D002").write_text("{}")
     code, reply = cli("record", "show", "auth", "--unit", "D001")
     assert code == 0, reply
+    assert "faulty" not in reply
     code, reply = cli("record", "show", "auth")
-    assert (code, reply["error"]) == (1, "invalid_input")
-    assert "D002.json" in reply["message"]
+    assert code == 0, reply
+    assert list(reply["faulty"]) == ["D002"]

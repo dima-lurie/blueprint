@@ -51,7 +51,9 @@ def tree(units: dict[str, UnitFile]) -> list[list[str]]:
     return blocks
 
 
-def as_text(record: RecordFile, units: dict[str, UnitFile], flat: bool) -> str:
+def as_text(record: RecordFile, units: dict[str, UnitFile], faulty: list[str], flat: bool) -> str:
     blocks = [unit_lines(unit, 0, show_of=True) for unit in units.values()] if flat else tree(units)
     heading = f"{record.short_name}: {record.name} ({record.status})"
+    if faulty:
+        blocks.append([f"Not shown, their files do not fit the unit model: {', '.join(faulty)}"])
     return "\n\n".join(["\n".join(block) for block in [[heading], *blocks]])

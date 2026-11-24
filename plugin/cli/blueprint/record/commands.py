@@ -87,9 +87,10 @@ def show(args: list[str]) -> dict[str, object]:
         loaded = store.load(root, short_name)
         units = read_units(folder, wanted_units(parsed.lists["unit"], unit_numbers(folder), folder))
     shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
+    shown |= units.faulty_fields(short_name)
     if shape is Format.TEXT:
-        return shown | {"text": as_text(loaded, units, flat=bool(parsed.lists["unit"]))}
-    return shown | {"units": {number: unit.stored() for number, unit in units.items()}}
+        return shown | {"text": as_text(loaded, units.sound, list(units.faulty), flat=bool(parsed.lists["unit"]))}
+    return shown | {"units": {number: unit.stored() for number, unit in units.sound.items()}}
 
 
 COMMANDS = [

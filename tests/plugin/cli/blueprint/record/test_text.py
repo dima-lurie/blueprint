@@ -108,3 +108,15 @@ def test_units_whose_of_form_a_loop_are_all_shown_at_the_top_with_their_of(auth,
         assert f"\n{unit}.01 unit {unit}\n  A statement.\n  Why: A reason.\n  Of: {of}" in shown
     assert "\n  C001.01 unit C001\n    A statement.\n    Why: A reason." in shown
     assert shown.index("D002.01") < shown.index("C001.01") < shown.index("D003.01")
+
+
+def test_the_text_names_the_faulty_units_after_the_sound_ones(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    add_unit(repo, "D002", title="x" * 100)
+    code, reply = cli("record", "show", "auth", "--format", "text")
+    assert code == 0, reply
+    assert reply["text"].endswith("\n\nNot shown, their files do not fit the unit model: D002")
+    assert "D001.01 unit D001" in reply["text"]
+    assert list(reply["faulty"]) == ["D002"]

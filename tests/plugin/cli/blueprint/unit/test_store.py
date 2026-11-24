@@ -36,20 +36,18 @@ def test_a_unit_file_holds_its_id_and_its_written_fields(repo, cli):
         (json.dumps({"id": "C001.01"} | UNIT), "id: C001.01 is not a revision of D001"),
     ],
 )
-def test_a_unit_file_that_does_not_fit_the_model_is_refused_when_read(repo, cli, text, named):
+def test_a_unit_file_that_does_not_fit_the_model_is_named_as_faulty_when_read(repo, cli, text, named):
     cli("record", "create", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     unit_file(repo, "D001").write_text(text)
     code, reply = cli("record", "show", "auth")
-    assert code == 1
-    assert reply["error"] == "invalid_input"
-    assert "D001.json: " in reply["message"]
-    assert named in reply["message"]
-    assert str(repo / "blueprint" / "auth") in reply["message"]
-    assert "changed outside Blueprint" in reply["hint"]
+    assert code == 0, reply
+    assert reply["units"] == {}
+    assert list(reply["faulty"]) == ["D001"]
+    assert named in reply["faulty"]["D001"]["problems"]
 
 
-def test_every_faulty_unit_file_is_named_in_one_refusal(repo, cli):
+def test_the_sound_units_are_returned_and_every_faulty_one_is_named_beside_them(repo, cli):
     cli("record", "create", stdin=AUTH)
     edit_record(repo, next_number={"D": 4, "C": 2, "R": 1})
     add_unit(repo, "D001")
@@ -57,11 +55,36 @@ def test_every_faulty_unit_file_is_named_in_one_refusal(repo, cli):
     unit_file(repo, "D003").write_text("not json")
     add_unit(repo, "C001", id="C001.01", of="D1")
     code, reply = cli("record", "show", "auth")
-    assert code == 1
-    message = reply["message"]
-    for expected in ("D002.json: title:", "it has 100", "why:", "D003.json:", "C001.json: of:"):
-        assert expected in message
-    assert "D001.json" not in message
+    assert code == 0, reply
+    assert list(reply["units"]) == ["D001"]
+    faulty = reply["faulty"]
+    assert set(faulty) == {"D002", "D003", "C001"}
+    for expected in ("title:", "it has 100", "why:"):
+        assert expected in faulty["D002"]["problems"]
+    assert "of:" in faulty["C001"]["problems"]
+
+
+def test_a_faulty_unit_comes_with_what_its_file_holds_and_how_to_repair_it(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 4, "C": 1, "R": 1})
+    long = add_unit(repo, "D001", title="x" * 100)
+    unit_file(repo, "D002").write_text("<<<<<<< not json")
+    add_unit(repo, "D003", id="D003")
+    _, reply = cli("record", "show", "auth")
+    faulty = reply["faulty"]
+    assert faulty["D001"]["content"] == long
+    assert "`blueprint unit revise auth --unit D001`" in faulty["D001"]["fix"]
+    assert faulty["D002"]["content"] == "<<<<<<< not json"
+    for number in ("D002", "D003"):
+        assert "by hand" in faulty[number]["fix"]
+        assert "unit revise" not in faulty[number]["fix"]
+
+
+def test_a_record_with_no_faulty_unit_says_nothing_about_faulty_ones(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    _, reply = cli("record", "show", "auth")
+    assert "faulty" not in reply
 
 
 def test_a_hand_written_file_with_explicit_null_of_is_read_as_no_of(repo, cli):

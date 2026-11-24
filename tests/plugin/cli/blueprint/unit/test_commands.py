@@ -214,13 +214,49 @@ def test_an_extra_argument_is_refused(auth, cli, argv):
     assert "Unexpected argument" in reply["message"]
 
 
-def test_a_faulty_unit_file_refuses_a_write_to_the_record(repo, auth, cli):
+def test_a_faulty_unit_file_does_not_block_a_write_and_is_named_in_its_reply(repo, auth, cli):
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     unit_file(repo, "D001").write_text("{")
     code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("other"))
+    assert code == 0, reply
+    assert reply["unit"]["id"] == "D002.01"
+    assert list(reply["faulty"]) == ["D001"]
+
+
+def test_revise_repairs_each_of_several_faulty_units_and_keeps_its_id(repo, auth, cli):
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001", id="D001.04", title="x" * 100)
+    add_unit(repo, "D002", why="")
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("short"))
+    assert code == 0, reply
+    assert reply["unit"]["id"] == "D001.04"
+    assert list(reply["faulty"]) == ["D002"]
+    code, reply = cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("also short"))
+    assert code == 0, reply
+    assert "faulty" not in reply
+    _, shown = cli("record", "show", "auth")
+    assert list(shown["units"]) == ["D001", "D002"]
+    assert "faulty" not in shown
+
+
+@pytest.mark.parametrize("text", ["{", "[]", json.dumps(UNIT), json.dumps({"id": "D002.01"} | UNIT)])
+def test_a_faulty_unit_whose_id_cannot_be_read_is_not_revised(repo, auth, cli, text):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    unit_file(repo, "D001").write_text(text)
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT)
     assert (code, reply["error"]) == (1, "invalid_input")
-    assert "D001.json" in reply["message"]
-    assert not unit_file(repo, "D002").exists()
+    assert str(unit_file(repo, "D001")) in reply["message"]
+    assert "by hand" in reply["hint"]
+    assert unit_file(repo, "D001").read_text() == text
+
+
+def test_the_title_and_presence_of_a_faulty_unit_still_count(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="taken", why="")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("taken"))
+    assert (code, reply["error"]) == (1, "conflict")
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("new", of="D001"))
+    assert code == 0, reply
 
 
 def test_a_save_that_fails_hands_out_nothing(repo, auth, cli, monkeypatch):
