@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.shared import repo
-from blueprint.unit.model import ID_PATTERN, UNIT_NUMBER, UNIT_NUMBER_SHAPE, UnitFile
+from blueprint.unit.model import ID_PATTERN, UNIT_NUMBER, UNIT_NUMBER_SHAPE, UnitFile, kind_order
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ def unit_file(folder: Path, number: str) -> Path:
 
 def unit_numbers(folder: Path) -> list[str]:
     numbers = [path.stem for path in folder.glob("*.json") if UNIT_NUMBER.fullmatch(path.stem) and path.is_file()]
-    return sorted(numbers, key=lambda unit: (unit[0], int(unit[1:])))
+    return sorted(numbers, key=kind_order)
 
 
 def check_numbers(numbers: list[str]) -> None:

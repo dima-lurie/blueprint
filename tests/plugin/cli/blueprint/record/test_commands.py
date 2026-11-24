@@ -54,7 +54,7 @@ def test_show_returns_all_units_or_only_the_ones_asked_for(repo, cli):
     (repo / "blueprint" / "auth" / "notes.json").write_text("{}")
 
     _, whole = cli("record", "show", "auth")
-    assert list(whole["units"]) == ["C002", "D002", "D010"]
+    assert list(whole["units"]) == ["D002", "D010", "C002"]
     assert whole["units"]["D002"] == {
         "id": "D002.01",
         "title": "unit D002",
