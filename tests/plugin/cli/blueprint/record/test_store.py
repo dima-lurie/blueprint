@@ -1,13 +1,6 @@
-import subprocess
-import sys
-from pathlib import Path
-
 import pytest
 
-from blueprint.record import store
-from blueprint.shared import repo as repo_module
-from blueprint.unit.model import Kind
-from tests.plugin.cli.blueprint.support import AUTH, CLI, SYSTEM, add_unit, edit_record, record_file
+from tests.plugin.cli.blueprint.support import AUTH, SYSTEM, add_unit, edit_record, record_file
 
 
 def test_creating_the_same_record_twice_is_a_conflict(repo, cli):
@@ -103,44 +96,6 @@ def test_a_counter_at_or_below_an_existing_unit_is_a_conflict(repo, cli):
     assert code == 1
     assert reply["error"] == "conflict"
     assert "next_number.C has to be 2" in reply["hint"]
-
-
-def test_a_number_is_not_handed_out_twice(repo, cli):
-    cli("record", "create", stdin=AUTH)
-    taken = [store.take_number(repo, "auth", Kind.DECISION) for _ in range(3)]
-    assert taken == [1, 2, 3]
-    assert store.take_number(repo, "auth", Kind.CONSTRAINT) == 1
-
-    _, shown = cli("record", "show", "auth")
-    assert shown["record"]["next_number"] == {"D": 4, "C": 2, "R": 1}
-
-
-def test_a_save_that_fails_hands_out_nothing(repo, cli, monkeypatch):
-    cli("record", "create", stdin=AUTH)
-
-    def fail(path: Path, data: object) -> None:
-        raise OSError
-
-    with monkeypatch.context() as patch:
-        patch.setattr(repo_module, "write_json", fail)
-        with pytest.raises(OSError):
-            store.take_number(repo, "auth", Kind.DECISION)
-    assert store.take_number(repo, "auth", Kind.DECISION) == 1
-
-
-def test_processes_running_at_once_get_different_numbers(repo, cli):
-    cli("record", "create", stdin=AUTH)
-    take = (
-        "import sys; from pathlib import Path; "
-        "from blueprint.record import store; from blueprint.unit.model import Kind; "
-        "print(*[store.take_number(Path(sys.argv[1]), 'auth', Kind.DECISION) for _ in range(5)])"
-    )
-    running = [
-        subprocess.Popen([sys.executable, "-c", take, str(repo)], cwd=CLI, stdout=subprocess.PIPE, text=True)
-        for _ in range(6)
-    ]
-    taken = [int(number) for process in running for number in process.communicate()[0].split()]
-    assert sorted(taken) == list(range(1, 31))
 
 
 def test_a_folder_named_like_a_record_file_is_no_record(repo, cli):

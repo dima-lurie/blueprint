@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from blueprint.unit.model import UNIT_ID_SHAPE
-from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, add_unit, edit_record, record_file
+from blueprint.unit.model import UNIT_NUMBER_SHAPE
+from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, add_unit, edit_record, record_file, unit_file
 
 
 def test_a_created_record_is_returned_by_show(repo, cli):
@@ -55,7 +55,12 @@ def test_show_returns_all_units_or_only_the_ones_asked_for(repo, cli):
 
     _, whole = cli("record", "show", "auth")
     assert list(whole["units"]) == ["C002", "D002", "D010"]
-    assert whole["units"]["D002"] == {"title": "unit D002"}
+    assert whole["units"]["D002"] == {
+        "id": "D002.01",
+        "title": "unit D002",
+        "statement": "A statement.",
+        "why": "A reason.",
+    }
 
     code, some = cli("record", "show", "auth", "--unit", "D010", "--unit", "C002")
     assert code == 0
@@ -74,9 +79,21 @@ def test_asking_for_a_unit_that_is_not_there_names_it_and_the_ones_that_are(repo
 
 
 @pytest.mark.parametrize("unit", ["D1", "X001", "../record", "D001.json", "d001", "D0001", "D\u0660\u0660\u0661"])
-def test_a_malformed_unit_id_is_refused(repo, cli, unit):
+def test_a_malformed_unit_number_is_refused(repo, cli, unit):
     cli("record", "create", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--unit", unit)
     assert code == 1
     assert reply["error"] == "invalid_input"
-    assert reply["hint"] == f"A unit id is {UNIT_ID_SHAPE}."
+    assert reply["hint"] == f"A unit number is {UNIT_NUMBER_SHAPE}."
+
+
+def test_only_the_units_returned_are_checked(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    unit_file(repo, "D002").write_text("{}")
+    code, reply = cli("record", "show", "auth", "--unit", "D001")
+    assert code == 0, reply
+    code, reply = cli("record", "show", "auth")
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "D002.json" in reply["message"]

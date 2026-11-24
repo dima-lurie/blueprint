@@ -3,10 +3,10 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
-from blueprint.record.model import SCHEMA_VERSION, SYSTEM, NewRecord, RecordFile
+from blueprint.record.model import SCHEMA_VERSION, SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, NewRecord, RecordFile
 from blueprint.shared import repo
 from blueprint.unit.model import Kind
-from blueprint.unit.store import unit_ids
+from blueprint.unit.store import unit_numbers
 
 RECORDS_FOLDER = "blueprint"
 RECORD_FILE = "record.json"
@@ -14,6 +14,15 @@ RECORD_FILE = "record.json"
 
 def record_folder(root: Path, short_name: str) -> Path:
     return root / RECORDS_FOLDER / short_name
+
+
+def check_short_name(short_name: str) -> None:
+    if not SHORT_NAME.fullmatch(short_name):
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"{short_name!r} is not a record's short name.",
+            f"A short name is {SHORT_NAME_SHAPE}.",
+        )
 
 
 def existing_records(root: Path) -> list[str]:
@@ -69,7 +78,7 @@ def load(root: Path, short_name: str) -> RecordFile:
             f"{path} names the record {record.short_name!r}, but its folder is {short_name!r}.",
             f"Tell the user that short_name in {path} has to be {short_name!r}, the folder's name.",
         )
-    check_counters(record, unit_ids(folder), path)
+    check_counters(record, unit_numbers(folder), path)
     return record
 
 
@@ -102,14 +111,11 @@ def create(root: Path, new: NewRecord) -> RecordFile:
     return record
 
 
-def take_number(root: Path, short_name: str, kind: Kind) -> int:
-    folder = record_folder(root, short_name)
-    load(root, short_name)
-    # Two processes reading the same counter would both hand out its number, so one waits for the other.
-    with repo.locked(folder):
-        record = load(root, short_name)
-        number = record.next_number[kind]
-        counters = record.next_number | {kind: number + 1}
-        # Saved before the number is returned, so a number that was handed out is never handed out again.
-        repo.write_json(folder / RECORD_FILE, record.model_dump(mode="json") | {"next_number": counters})
+def take_number(folder: Path, record: RecordFile, kind: Kind) -> int:
+    # The caller holds the lock of the folder and loaded the record inside it, so no other process
+    # reads the same counter before it is saved; the lock is not taken here, since it does not nest.
+    number = record.next_number[kind]
+    counters = record.next_number | {kind: number + 1}
+    # Saved before the number is used, so a number that was handed out is never handed out again.
+    repo.write_json(folder / RECORD_FILE, record.model_dump(mode="json") | {"next_number": counters})
     return number
