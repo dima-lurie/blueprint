@@ -25,7 +25,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 
 - A test of the CLI calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. Code that no command reaches yet, or a helper with no command of its own, may be tested directly. The launcher is tested by running `bin/blueprint` as a process.
 - Every error code a change introduces a producer for gets a test that produces it.
-- Tests mirror the code. The tests of `<path>/<module>.py` are in `tests/<path>/test_<module>.py`. A test folder holds only files that mirror the code, plus `__init__.py`, `conftest.py` for shared fixtures and `support.py` for shared helpers.
+- Tests mirror the code. The tests of `<path>/<module>.py` are in `tests/<path>/test_<module>.py`. A test folder holds only files that mirror the code, plus `__init__.py`, `conftest.py` for shared fixtures and `support.py` for shared helpers. A hook in `.githooks/` is tested with the script it runs, in that script's test file.
 - One test starts a real Claude Code session to prove the plugin's `bin` folder is on the path. It is skipped unless `BLUEPRINT_LIVE=1` is set, and is run by hand when the launcher or the plugin's layout changes.
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
@@ -33,7 +33,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 ## C4. Done means ruff, ty and pytest pass, checked the same way locally and in CI
 
 - The configuration of ruff, ty and pytest lives in `pyproject.toml` and nowhere else in the repo. `.python-version` sets the Python the tests run on (the oldest the repo supports) and `required-version` in `pyproject.toml` the uv; both are read locally and by CI.
-- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/pre-push` runs pytest. Both run each tool on the repo's config alone: they clear git's `GIT_*` variables, `PYTEST_ADDOPTS` and `BLUEPRINT_LIVE`, and point `XDG_CONFIG_HOME` at an empty folder, which hides user-level ruff, ty and uv config. A push that only deletes branches skips the tests. `scripts/issue.py start` points git at that folder, and CI runs the same two files.
+- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/pre-push` runs pytest; `.githooks/commit-msg` checks the form of the commit message (E7). All three run each tool on the repo's config alone: they clear git's `GIT_*` variables, `PYTEST_ADDOPTS` and `BLUEPRINT_LIVE`, and point `XDG_CONFIG_HOME` at an empty folder, which hides user-level ruff, ty and uv config. A push that only deletes branches skips the tests. `scripts/issue.py start` points git at that folder, and CI runs the first two files.
 - A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
 - **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other, and findings left for CI arrive after the code was presented as finished.
 - **Enforced by:** the hooks locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, and not skipping a hook — nothing (judgement).
