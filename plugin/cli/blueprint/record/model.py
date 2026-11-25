@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from blueprint.shared.described import DescribedEnum
-from blueprint.unit.model import Kind
+from blueprint.unit.model import TRIMMED, Kind
 
 SCHEMA_VERSION = 1
 # One pattern for every place a short name is taken, and it bounds the length: the name becomes a folder.
@@ -24,7 +24,7 @@ class Status(DescribedEnum):
 class NewRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=80, description="The record's title, as a person would say it.")
+    name: Annotated[str, TRIMMED] = Field(max_length=80, description="The record's title, as a person would say it.")
     short_name: ShortName = Field(
         description=f"{SHORT_NAME_SHAPE.capitalize()}. Names the record's folder and prefixes "
         f"a reference to one of its units from outside the record, as in auth:{Kind.DECISION}003.",

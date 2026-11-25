@@ -1,0 +1,339 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from blueprint.shared import repo as repo_module
+from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind
+from tests.plugin.cli.blueprint.support import AUTH, CLI, UNIT, add_unit, edit_record, record_file, unit_file
+
+
+@pytest.fixture
+def auth(repo, cli) -> Path:
+    cli("record", "create", stdin=AUTH)
+    return repo / "blueprint" / "auth"
+
+
+def counters(repo: Path) -> dict[str, int]:
+    return json.loads(record_file(repo).read_text())["next_number"]
+
+
+def titled(title: str, **fields: object) -> dict[str, object]:
+    return UNIT | {"title": title} | fields
+
+
+def test_a_created_unit_is_returned_with_its_id_and_the_records_folder(auth, cli):
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert code == 0, reply
+    assert reply["unit"] == {"id": "D001.01"} | UNIT
+    assert reply["folder"] == str(auth)
+
+    _, shown = cli("record", "show", "auth")
+    assert shown["units"] == {"D001": reply["unit"]}
+
+
+def test_two_units_of_one_kind_get_different_numbers_and_each_kind_counts_alone(repo, auth, cli):
+    made = [("D", "one"), ("D", "two"), ("C", "three"), ("R", "four"), ("D", "five")]
+    ids = [cli("unit", "create", "auth", "--kind", kind, stdin=titled(title))[1]["unit"]["id"] for kind, title in made]
+    assert ids == ["D001.01", "D002.01", "C001.01", "R001.01", "D003.01"]
+    assert counters(repo) == {"D": 4, "C": 2, "R": 2}
+
+
+def test_the_number_of_a_deleted_unit_is_not_handed_out_again(auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("one"))
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("two"))
+    (auth / "D002.json").unlink()
+    _, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("two"))
+    assert reply["unit"]["id"] == "D003.01"
+
+
+@pytest.mark.parametrize(
+    "unit",
+    [titled("one"), titled("x" * 89), titled("new", of="D007"), titled("new", of="D1")],
+)
+def test_a_refused_create_writes_nothing_and_uses_up_no_number(repo, auth, cli, unit):
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("one"))
+    before = counters(repo)
+    code, _ = cli("unit", "create", "auth", "--kind", "D", stdin=unit)
+    assert code == 1
+    assert counters(repo) == before
+    assert sorted(path.name for path in auth.iterdir()) == ["D001.json", "record.json"]
+    _, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("two"))
+    assert reply["unit"]["id"] == "D002.01"
+
+
+def test_creating_the_same_unit_twice_is_a_conflict_that_names_it(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert code == 1
+    assert reply["error"] == "conflict"
+    assert "D001" in reply["message"]
+    assert str(auth) in reply["message"]
+    assert "unit revise auth --unit D001" in reply["hint"]
+    assert not unit_file(repo, "D002").exists()
+
+
+def test_another_unit_with_the_same_title_is_a_conflict_even_if_the_rest_differs(auth, cli):
+    cli("unit", "create", "auth", "--kind", "C", stdin=UNIT)
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=UNIT | {"why": "Another reason."})
+    assert (code, reply["error"]) == (1, "conflict")
+    assert "C001" in reply["message"]
+
+
+def test_units_of_different_kinds_may_share_a_title(auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "create", "auth", "--kind", "R", stdin=UNIT)
+    assert code == 0, reply
+
+
+@pytest.mark.parametrize("flags", [[], ["--kind", "X"], ["--kind", "d"], ["--kind", "decision"], ["--kind", ""]])
+def test_a_missing_or_unknown_kind_is_refused_with_the_three_letters_and_their_meaning(auth, cli, flags):
+    code, reply = cli("unit", "create", "auth", *flags, stdin=UNIT)
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert Kind.described() in reply["hint"]
+
+
+def test_of_names_a_unit_that_is_in_the_record(auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("one"))
+    code, reply = cli("unit", "create", "auth", "--kind", "R", stdin=titled("two", of="D002"))
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert f"of: {auth} has no unit D002" in reply["message"]
+    assert "D001" in reply["hint"]
+
+    code, reply = cli("unit", "create", "auth", "--kind", "R", stdin=titled("two", of="D001"))
+    assert code == 0, reply
+    assert reply["unit"]["of"] == "D001"
+
+
+def test_revise_overwrites_the_unit_and_keeps_its_id(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("one"))
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("two", of="D001"))
+    before = counters(repo)
+    changed = {"title": "two, reworded", "statement": "Another statement.", "why": "Another reason."}
+    code, reply = cli("unit", "revise", "auth", "--unit", "D002", stdin=changed)
+    assert code == 0, reply
+    assert reply["unit"] == {"id": "D002.01"} | changed
+    assert reply["folder"] == str(auth)
+    assert json.loads(unit_file(repo, "D002").read_text()) == {"id": "D002.01"} | changed
+    assert counters(repo) == before
+
+
+def test_revising_twice_changes_nothing(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    changed = UNIT | {"why": "Another reason."}
+    _, first = cli("unit", "revise", "auth", "--unit", "D001", stdin=changed)
+    written = unit_file(repo, "D001").read_text()
+    code, second = cli("unit", "revise", "auth", "--unit", "D001", stdin=changed)
+    assert code == 0, second
+    assert second == first
+    assert unit_file(repo, "D001").read_text() == written
+
+
+def test_revise_refuses_a_title_another_unit_of_its_kind_has(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("one"))
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("two"))
+    written = unit_file(repo, "D002").read_text()
+    code, reply = cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("one"))
+    assert (code, reply["error"]) == (1, "conflict")
+    assert "D001" in reply["message"]
+    assert unit_file(repo, "D002").read_text() == written
+
+
+def test_a_unit_cannot_belong_to_itself(auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"of": "D001"})
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert "of: D001 cannot belong to itself" in reply["message"]
+
+
+def test_revise_checks_of_like_create(auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"of": "C001"})
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "has no unit C001" in reply["message"]
+
+
+def test_revising_a_unit_that_is_not_there_names_the_ones_that_are(auth, cli):
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT)
+    assert (code, reply["error"]) == (1, "not_found")
+    assert "none yet" in reply["hint"]
+
+    cli("unit", "create", "auth", "--kind", "C", stdin=UNIT)
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT)
+    assert (code, reply["error"]) == (1, "not_found")
+    assert "D001" in reply["message"]
+    assert str(auth) in reply["message"]
+    assert "C001" in reply["hint"]
+
+
+@pytest.mark.parametrize("flags", [[], ["--unit", "D1"], ["--unit", "D001.01"], ["--unit", "../record"]])
+def test_a_missing_or_malformed_unit_number_is_refused(auth, cli, flags):
+    code, reply = cli("unit", "revise", "auth", *flags, stdin=UNIT)
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    if flags:
+        assert reply["hint"] == f"A unit number is {UNIT_NUMBER_SHAPE}."
+
+
+@pytest.mark.parametrize("verb", ["create", "revise"])
+@pytest.mark.parametrize("name", ["../auth", "Auth", "a/b", ".git", "a" * 41])
+def test_a_malformed_record_name_is_refused(repo, cli, verb, name):
+    flag = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
+    code, reply = cli("unit", verb, name, *flag, stdin=UNIT)
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+    assert "short name" in reply["hint"]
+
+
+@pytest.mark.parametrize("verb", ["create", "revise"])
+def test_a_unit_of_a_record_that_does_not_exist_is_not_found(repo, cli, verb):
+    flag = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
+    code, reply = cli("unit", verb, "billing", *flag, stdin=UNIT)
+    assert (code, reply["error"]) == (1, "not_found")
+    assert not (repo / "blueprint" / "billing").exists()
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["unit", "schema", "auth"],
+        ["unit", "create", "auth", "--kind", "D", "extra"],
+        ["unit", "revise", "auth", "--unit", "D001", "extra"],
+    ],
+)
+def test_an_extra_argument_is_refused(auth, cli, argv):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli(*argv, stdin=titled("other"))
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "Unexpected argument" in reply["message"]
+
+
+def test_a_faulty_unit_file_does_not_block_a_write_and_is_named_in_its_reply(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    unit_file(repo, "D001").write_text("{")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("other"))
+    assert code == 0, reply
+    assert reply["unit"]["id"] == "D002.01"
+    assert list(reply["faulty"]) == ["D001"]
+    assert "content" not in reply["faulty"]["D001"]
+
+
+def test_revise_repairs_each_of_several_faulty_units_and_keeps_its_id(repo, auth, cli):
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001", id="D001.04", title="x" * 100)
+    add_unit(repo, "D002", why="")
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("short"))
+    assert code == 0, reply
+    assert reply["unit"]["id"] == "D001.04"
+    assert list(reply["faulty"]) == ["D002"]
+    code, reply = cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("also short"))
+    assert code == 0, reply
+    assert "faulty" not in reply
+    _, shown = cli("record", "show", "auth")
+    assert list(shown["units"]) == ["D001", "D002"]
+    assert "faulty" not in shown
+
+
+@pytest.mark.parametrize("text", ["{", "[]", json.dumps(UNIT), json.dumps({"id": "D002.01"} | UNIT)])
+def test_a_faulty_unit_whose_id_cannot_be_read_is_not_revised(repo, auth, cli, text):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    unit_file(repo, "D001").write_text(text)
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert str(unit_file(repo, "D001")) in reply["message"]
+    assert "by hand" in reply["hint"]
+    assert unit_file(repo, "D001").read_text() == text
+
+
+def test_the_title_and_presence_of_a_faulty_unit_still_count(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="taken", why="")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("taken"))
+    assert (code, reply["error"]) == (1, "conflict")
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("new", of="D001"))
+    assert code == 0, reply
+
+
+def test_a_save_that_fails_hands_out_nothing(repo, auth, cli, monkeypatch):
+    def fail(path: Path, data: object) -> None:
+        raise OSError(13, "Permission denied", str(path))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repo_module, "write_json", fail)
+        code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert (code, reply["error"]) == (1, "environment")
+    _, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert reply["unit"]["id"] == "D001.01"
+
+
+def test_a_unit_whose_file_cannot_be_written_never_shares_its_number(repo, auth, cli, monkeypatch):
+    write = repo_module.write_json
+
+    def fail_for_units(path: Path, data: object) -> None:
+        if path.name != "record.json":
+            raise OSError(13, "Permission denied", str(path))
+        write(path, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repo_module, "write_json", fail_for_units)
+        code, _ = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert code == 1
+    _, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert reply["unit"]["id"] == "D002.01"
+
+
+CREATE_FIVE = """
+import io, json, sys
+from blueprint.cli.main import main
+for n in range(5):
+    sys.stdin = io.StringIO(json.dumps({"title": f"{sys.argv[1]}-{n}", "statement": "s", "why": "w"}))
+    main(["unit", "create", "auth", "--kind", "D"])
+"""
+
+
+def test_processes_creating_units_at_once_get_different_numbers(repo, auth):
+    env = os.environ | {"PYTHONPATH": str(CLI)}
+    running = [
+        subprocess.Popen(
+            [sys.executable, "-c", CREATE_FIVE, str(p)], cwd=repo, env=env, stdout=subprocess.PIPE, text=True
+        )
+        for p in range(6)
+    ]
+    replies = [json.loads(line) for process in running for line in process.communicate()[0].splitlines()]
+    assert all(reply["ok"] for reply in replies), replies
+    assert sorted(reply["unit"]["id"] for reply in replies) == [f"D{n:03}.01" for n in range(1, 31)]
+    assert counters(repo)["D"] == 31
+
+
+def test_hand_added_units_count_for_of_and_titles(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("unit D001"))
+    assert (code, reply["error"]) == (1, "conflict")
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("new", of="D001"))
+    assert code == 0, reply
+
+
+def test_the_edges_of_a_text_are_trimmed_before_it_is_counted_compared_and_stored(repo, auth, cli):
+    padded = {"title": "  Use passwords \n", "statement": "\tA statement.  ", "why": " " * 40 + "y" * 330 + " " * 40}
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=padded)
+    assert code == 0, reply
+    assert reply["unit"] == {"id": "D001.01", "title": "Use passwords", "statement": "A statement.", "why": "y" * 330}
+    assert json.loads(unit_file(repo, "D001").read_text()) == reply["unit"]
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("Use passwords "))
+    assert (code, reply["error"]) == (1, "conflict")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("   "))
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "title:" in reply["message"]
+
+
+def test_the_schema_says_nothing_about_trimming(cli):
+    _, reply = cli("unit", "schema")
+    assert "trim" not in json.dumps(reply).lower()
+    assert "strip" not in json.dumps(reply).lower()

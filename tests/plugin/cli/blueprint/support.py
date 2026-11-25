@@ -42,5 +42,14 @@ def edit_record(repo: Path, **changes: object) -> None:
     path.write_text(json.dumps(json.loads(path.read_text()) | changes))
 
 
-def add_unit(repo: Path, unit: str) -> None:
-    (repo / "blueprint" / "auth" / f"{unit}.json").write_text(json.dumps({"title": f"unit {unit}"}))
+UNIT = {"title": "Use passwords", "statement": "Users sign in with a password.", "why": "Nothing else is needed yet."}
+
+
+def unit_file(repo: Path, unit: str) -> Path:
+    return repo / "blueprint" / "auth" / f"{unit}.json"
+
+
+def add_unit(repo: Path, unit: str, **fields: object) -> dict[str, object]:
+    written = {"id": f"{unit}.01", "title": f"unit {unit}", "statement": "A statement.", "why": "A reason."} | fields
+    unit_file(repo, unit).write_text(json.dumps(written))
+    return written

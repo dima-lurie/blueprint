@@ -1,6 +1,6 @@
 import pytest
 
-from tests.plugin.cli.blueprint.support import AUTH
+from tests.plugin.cli.blueprint.support import AUTH, UNIT
 
 
 @pytest.mark.parametrize(
@@ -14,6 +14,11 @@ from tests.plugin.cli.blueprint.support import AUTH
         ["record", "show", "auth", "--unit=D001"],
         ["record", "show", "auth", "-u", "D001"],
         ["record", "show", "auth", "--uni", "D001"],
+        ["record", "show", "auth", "--format", "json", "--format", "text"],
+        ["record", "show", "auth", "--format", "text", "--format", "text"],
+        ["record", "show", "auth", "--format"],
+        ["record", "show", "auth", "--format", "--unit", "D001"],
+        ["record", "show", "auth", "--format=text"],
         ["record", "create", "auth"],
         ["record", "schema", "auth"],
     ],
@@ -24,3 +29,11 @@ def test_arguments_have_one_spelling(repo, cli, argv):
     assert code == 1
     assert reply["error"] == "invalid_input"
     assert "Run it as: blueprint record" in reply["hint"]
+
+
+def test_a_flag_that_takes_one_value_refuses_a_second(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    code, reply = cli("unit", "create", "auth", "--kind", "D", "--kind", "C", stdin=UNIT)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert reply["message"] == "--kind is given twice; it takes one value."
+    assert not (repo / "blueprint" / "auth" / "D001.json").exists()

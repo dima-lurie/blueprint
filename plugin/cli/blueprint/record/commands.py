@@ -1,3 +1,4 @@
+from enum import StrEnum
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -7,14 +8,26 @@ from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.record import store
-from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, NewRecord
+from blueprint.record.model import NewRecord
+from blueprint.record.text import as_text
 from blueprint.shared import repo
-from blueprint.unit.model import UNIT_ID, UNIT_ID_SHAPE
-from blueprint.unit.store import unit_ids
+from blueprint.unit.store import check_numbers, read_units, unit_numbers
 
 SCHEMA = Usage("blueprint record schema")
 CREATE = Usage("blueprint record create, with the record as JSON on standard input")
-SHOW = Usage("blueprint record show <short_name> [--unit <id>]...", positional="short_name", lists=frozenset({"unit"}))
+
+
+class Format(StrEnum):
+    JSON = "json"
+    TEXT = "text"
+
+
+SHOW = Usage(
+    f"blueprint record show <short_name> [--unit <number>]... [--format {'|'.join(Format)}]",
+    positional="short_name",
+    lists=frozenset({"unit"}),
+    singles=frozenset({"format"}),
+)
 
 
 def schema(args: list[str]) -> dict[str, object]:
@@ -42,13 +55,7 @@ def create(args: list[str]) -> dict[str, object]:
 
 
 def wanted_units(asked: list[str], present: list[str], folder: Path) -> list[str]:
-    malformed = [unit for unit in asked if not UNIT_ID.fullmatch(unit)]
-    if malformed:
-        raise RefusalError(
-            ErrorCode.INVALID_INPUT,
-            f"Not a unit id: {', '.join(malformed)}.",
-            f"A unit id is {UNIT_ID_SHAPE}.",
-        )
+    check_numbers(asked)
     missing = [unit for unit in asked if unit not in present]
     if missing:
         raise RefusalError(
@@ -56,32 +63,40 @@ def wanted_units(asked: list[str], present: list[str], folder: Path) -> list[str
             f"The record in {folder} has no unit {', '.join(missing)}.",
             f"Its units: {', '.join(present) or 'none yet'}.",
         )
-    return asked or present
+    return list(dict.fromkeys(asked)) or present
+
+
+def chosen_format(given: str) -> Format:
+    if given not in set(Format):
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"{given!r} is not a format.",
+            f"Name one of: {', '.join(Format)}. Without --format, a record is returned as {Format.JSON}.",
+        )
+    return Format(given)
 
 
 def show(args: list[str]) -> dict[str, object]:
     parsed = parse(args, SHOW)
     short_name = parsed.positional
-    if not SHORT_NAME.fullmatch(short_name):
-        raise RefusalError(
-            ErrorCode.INVALID_INPUT,
-            f"{short_name!r} is not a record's short name.",
-            f"A short name is {SHORT_NAME_SHAPE}.",
-        )
+    store.check_short_name(short_name)
+    shape = chosen_format(parsed.singles.get("format", Format.JSON))
     root = repo.repo_root()
     folder = store.record_folder(root, short_name)
     with repo.file_errors_refused():
         loaded = store.load(root, short_name)
-        units = wanted_units(parsed.lists["unit"], unit_ids(folder), folder)
-        return {
-            "record": loaded.model_dump(mode="json"),
-            "folder": str(folder),
-            "units": {unit: repo.read_json(folder / f"{unit}.json") for unit in units},
-        }
+        units = read_units(folder, wanted_units(parsed.lists["unit"], unit_numbers(folder), folder))
+    shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
+    shown |= units.faulty_fields(short_name, with_content=bool(parsed.lists["unit"]))
+    if shape is Format.TEXT:
+        return shown | {"text": as_text(loaded, units.sound, list(units.faulty), flat=bool(parsed.lists["unit"]))}
+    return shown | {"units": {number: unit.stored() for number, unit in units.sound.items()}}
 
 
 COMMANDS = [
     Command("record", "schema", "Return the schema of the JSON that `record create` takes.", schema),
     Command("record", "create", "Create a record from JSON on standard input.", create),
-    Command("record", "show", "Return a record: all its units, or the ones named with --unit.", show),
+    Command(
+        "record", "show", "Return a record: all its units, or the ones named with --unit, as JSON or as text.", show
+    ),
 ]

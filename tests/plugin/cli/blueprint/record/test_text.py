@@ -1,0 +1,134 @@
+import pytest
+
+from tests.plugin.cli.blueprint.support import AUTH, add_unit, edit_record
+
+
+def text(cli, *flags: str) -> str:
+    code, reply = cli("record", "show", "auth", "--format", "text", *flags)
+    assert code == 0, reply
+    return reply["text"]
+
+
+def made(cli, kind: str, title: str, of: str | None = None) -> None:
+    unit = {"title": title, "statement": f"{title}: the statement.", "why": f"{title}: the reason."}
+    code, reply = cli("unit", "create", "auth", "--kind", kind, stdin=unit | ({"of": of} if of else {}))
+    assert code == 0, reply
+
+
+@pytest.fixture
+def auth(repo, cli) -> None:
+    cli("record", "create", stdin=AUTH)
+
+
+def test_the_heading_is_the_short_name_the_name_and_the_status(auth, repo, cli):
+    edit_record(repo, status="built")
+    assert text(cli) == "auth: Sign-in (built)"
+
+
+def test_units_are_a_tree_ordered_by_kind_then_number(auth, cli):
+    made(cli, "R", "Magic links")
+    made(cli, "C", "Hash cost")
+    made(cli, "D", "Passwords")
+    made(cli, "D", "Sessions")
+    made(cli, "C", "Slow hashing", of="D001")
+    made(cli, "R", "Plain text", of="D001")
+    made(cli, "D", "Argon2", of="C002")
+    made(cli, "D", "Ten rounds", of="C002")
+    assert text(cli) == (
+        "auth: Sign-in (planned)\n"
+        "\n"
+        "D001.01 Passwords\n"
+        "  Passwords: the statement.\n"
+        "  Why: Passwords: the reason.\n"
+        "\n"
+        "  C002.01 Slow hashing\n"
+        "    Slow hashing: the statement.\n"
+        "    Why: Slow hashing: the reason.\n"
+        "\n"
+        "    D003.01 Argon2\n"
+        "      Argon2: the statement.\n"
+        "      Why: Argon2: the reason.\n"
+        "\n"
+        "    D004.01 Ten rounds\n"
+        "      Ten rounds: the statement.\n"
+        "      Why: Ten rounds: the reason.\n"
+        "\n"
+        "  R002.01 Plain text\n"
+        "    Plain text: the statement.\n"
+        "    Why: Plain text: the reason.\n"
+        "\n"
+        "D002.01 Sessions\n"
+        "  Sessions: the statement.\n"
+        "  Why: Sessions: the reason.\n"
+        "\n"
+        "C001.01 Hash cost\n"
+        "  Hash cost: the statement.\n"
+        "  Why: Hash cost: the reason.\n"
+        "\n"
+        "R001.01 Magic links\n"
+        "  Magic links: the statement.\n"
+        "  Why: Magic links: the reason."
+    )
+
+
+def test_units_named_with_unit_are_flat_in_the_order_asked_and_carry_their_of(auth, cli):
+    made(cli, "D", "Passwords")
+    made(cli, "C", "Slow hashing", of="D001")
+    assert text(cli, "--unit", "C001", "--unit", "D001") == (
+        "auth: Sign-in (planned)\n"
+        "\n"
+        "C001.01 Slow hashing\n"
+        "  Slow hashing: the statement.\n"
+        "  Why: Slow hashing: the reason.\n"
+        "  Of: D001\n"
+        "\n"
+        "D001.01 Passwords\n"
+        "  Passwords: the statement.\n"
+        "  Why: Passwords: the reason."
+    )
+
+
+def test_a_unit_whose_of_is_not_there_is_shown_at_the_top_with_its_of(auth, repo, cli):
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    add_unit(repo, "D002", of="D009")
+    shown = text(cli)
+    assert "\nD002.01 unit D002\n  A statement.\n  Why: A reason.\n  Of: D009" in shown
+    assert "\nD001.01 unit D001\n" in shown
+
+
+def test_units_whose_of_form_a_loop_are_all_shown_at_the_top_with_their_of(auth, repo, cli):
+    edit_record(repo, next_number={"D": 4, "C": 2, "R": 1})
+    add_unit(repo, "D001", of="D002")
+    add_unit(repo, "D002", of="D001")
+    add_unit(repo, "D003", of="D003")
+    add_unit(repo, "C001", of="D002")
+    shown = text(cli)
+    for unit, of in (("D001", "D002"), ("D002", "D001"), ("D003", "D003")):
+        assert f"\n{unit}.01 unit {unit}\n  A statement.\n  Why: A reason.\n  Of: {of}" in shown
+    assert "\n  C001.01 unit C001\n    A statement.\n    Why: A reason." in shown
+    assert shown.index("D002.01") < shown.index("C001.01") < shown.index("D003.01")
+
+
+def test_the_text_names_the_faulty_units_after_the_sound_ones(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    add_unit(repo, "D002", title="x" * 100)
+    code, reply = cli("record", "show", "auth", "--format", "text")
+    assert code == 0, reply
+    assert reply["text"].endswith("\n\nNot shown, their files do not fit the unit model: D002")
+    assert "D001.01 unit D001" in reply["text"]
+    assert list(reply["faulty"]) == ["D002"]
+
+
+def test_a_chain_of_units_deeper_than_calls_may_nest_is_shown(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    deep = 1200
+    edit_record(repo, next_number={"D": deep + 1, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    for number in range(2, deep + 1):
+        add_unit(repo, f"D{number:03}", of=f"D{number - 1:03}")
+    code, reply = cli("record", "show", "auth", "--format", "text")
+    assert code == 0, reply
+    assert reply["text"].splitlines()[-3] == f"{'  ' * (deep - 1)}D{deep}.01 unit D{deep}"

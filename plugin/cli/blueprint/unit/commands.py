@@ -1,0 +1,159 @@
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from blueprint.cli.args import Usage, parse
+from blueprint.cli.command import Command
+from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
+from blueprint.cli.stdin import read_input
+from blueprint.record import store as records
+from blueprint.shared import repo
+from blueprint.unit import store
+from blueprint.unit.model import FIRST_REVISION, Kind, NewUnit, UnitFile, unit_id
+from blueprint.unit.store import Units
+
+SCHEMA = Usage("blueprint unit schema")
+CREATE = Usage(
+    "blueprint unit create <short_name> --kind <letter>, with the unit as JSON on standard input",
+    positional="short_name",
+    singles=frozenset({"kind"}),
+)
+REVISE = Usage(
+    "blueprint unit revise <short_name> --unit <number>, with all the unit's fields as JSON on standard input",
+    positional="short_name",
+    singles=frozenset({"unit"}),
+)
+
+
+def schema(args: list[str]) -> dict[str, object]:
+    parse(args, SCHEMA)
+    return {"schema": NewUnit.model_json_schema(), "kinds": {kind.value: kind.about for kind in Kind}}
+
+
+def chosen_kind(given: str | None) -> Kind:
+    if given is not None and given in set(Kind):
+        return Kind(given)
+    what = "No kind was given." if given is None else f"{given!r} is not a kind of unit."
+    raise RefusalError(ErrorCode.INVALID_INPUT, what, f"Name it with --kind and its letter. {Kind.described()}")
+
+
+def chosen_unit(given: str | None) -> str:
+    if given is None:
+        raise RefusalError(ErrorCode.INVALID_INPUT, "No unit was given.", f"Run it as: {REVISE.text}")
+    store.check_numbers([given])
+    return given
+
+
+def written(number: str | None) -> NewUnit:
+    try:
+        return NewUnit.model_validate(read_input(SCHEMA.text))
+    except ValidationError as error:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"The unit was not {done(number)}. {field_errors(error)}",
+            f"Fix every field named and send it again. `{SCHEMA.text}` returns the schema.",
+        ) from None
+
+
+def done(number: str | None) -> str:
+    # number is the unit being revised, or None for a new unit, which has no number until every check passed.
+    return "created" if number is None else "revised"
+
+
+def check_of(folder: Path, present: list[str], new: NewUnit, number: str | None) -> None:
+    if new.of is None or (new.of in present and new.of != number):
+        return
+    problem = f"{number} cannot belong to itself" if new.of == number else f"{folder} has no unit {new.of}"
+    raise RefusalError(
+        ErrorCode.INVALID_INPUT,
+        f"The unit was not {done(number)}. of: {problem}.",
+        f"Its units: {', '.join(present) or 'none yet'}. Name another one in of, or leave of out.",
+    )
+
+
+def check_title(folder: Path, titles: dict[str, str], new: NewUnit, kind: Kind, number: str | None) -> None:
+    # A repeated create would otherwise add the same unit again under a second number.
+    same = [
+        other for other, title in titles.items() if other[0] == kind.value and title == new.title and other != number
+    ]
+    if same:
+        raise RefusalError(
+            ErrorCode.CONFLICT,
+            f"The unit was not {done(number)}. {same[0]} in {folder} already has the title {new.title!r}.",
+            f"If {same[0]} is the unit meant, `blueprint record show {folder.name} --unit {same[0]}` returns it "
+            f"and `blueprint unit revise {folder.name} --unit {same[0]}` changes it. "
+            "Otherwise give this unit another title.",
+        )
+
+
+def reply(folder: Path, unit: UnitFile, units: Units) -> dict[str, object]:
+    # The unit just written is sound, whatever its file held before.
+    others = Units(units.sound, {number: faulty for number, faulty in units.faulty.items() if number != unit.number})
+    return {"unit": unit.stored(), "folder": str(folder)} | others.faulty_fields(folder.name)
+
+
+def create(args: list[str]) -> dict[str, object]:
+    parsed = parse(args, CREATE)
+    short_name = parsed.positional
+    records.check_short_name(short_name)
+    kind = chosen_kind(parsed.singles.get("kind"))
+    new = written(None)
+    root = repo.repo_root()
+    folder = records.record_folder(root, short_name)
+    with repo.file_errors_refused():
+        records.load(root, short_name)
+        # One lock over the checks and the writes: two calls cannot both pass the title check or take one number.
+        with repo.locked(folder):
+            record = records.load(root, short_name)
+            units = store.read_units(folder, store.unit_numbers(folder))
+            check_of(folder, units.numbers, new, None)
+            check_title(folder, units.titles(), new, kind, None)
+            # Taken only once every check passed, so a refused unit uses up no number.
+            number = f"{kind.value}{records.take_number(folder, record, kind):03}"
+            unit = UnitFile(id=unit_id(number, FIRST_REVISION), **new.model_dump())
+            store.write_unit(folder, unit)
+    return reply(folder, unit, units)
+
+
+def revise(args: list[str]) -> dict[str, object]:
+    parsed = parse(args, REVISE)
+    short_name = parsed.positional
+    records.check_short_name(short_name)
+    number = chosen_unit(parsed.singles.get("unit"))
+    new = written(number)
+    root = repo.repo_root()
+    folder = records.record_folder(root, short_name)
+    with repo.file_errors_refused():
+        records.load(root, short_name)
+        with repo.locked(folder):
+            records.load(root, short_name)
+            units = store.read_units(folder, store.unit_numbers(folder))
+            if number not in units.numbers:
+                raise RefusalError(
+                    ErrorCode.NOT_FOUND,
+                    f"The record in {folder} has no unit {number}.",
+                    f"Its units: {', '.join(units.numbers) or 'none yet'}. "
+                    f"`blueprint unit create {short_name} --kind <letter>` adds a new one.",
+                )
+            kept = units.id_of(number)
+            if kept is None:
+                path = store.unit_file(folder, number)
+                raise RefusalError(
+                    ErrorCode.INVALID_INPUT,
+                    f"The unit was not revised. {path} holds no id of {number} that can be read, so none can be kept.",
+                    f"Tell the user that {path} has to be repaired by hand: "
+                    f"its id is {number}, a dot and its revision, such as {number}.01.",
+                )
+            check_of(folder, units.numbers, new, number)
+            check_title(folder, units.titles(), new, Kind(number[0]), number)
+            # The id stays as it is, revision included, until the revision rule of decision 22 is built.
+            unit = UnitFile(id=kept, **new.model_dump())
+            store.write_unit(folder, unit)
+    return reply(folder, unit, units)
+
+
+COMMANDS = [
+    Command("unit", "schema", "Return the schema of the JSON that `unit create` and `unit revise` take.", schema),
+    Command("unit", "create", "Add a unit to a record, from JSON on standard input; the number is filled in.", create),
+    Command("unit", "revise", "Overwrite a unit of a record with JSON on standard input; its id stays.", revise),
+]
