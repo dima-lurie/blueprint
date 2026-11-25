@@ -25,7 +25,7 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 
 - A test of the CLI calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. Code that no command reaches yet, or a helper with no command of its own, may be tested directly. The launcher is tested by running `bin/blueprint` as a process.
 - Every error code a change introduces a producer for gets a test that produces it.
-- Tests mirror the code. The tests of `<path>/<module>.py` are in `tests/<path>/test_<module>.py`. A test folder holds only files that mirror the code, plus `__init__.py`, `conftest.py` for shared fixtures and `support.py` for shared helpers.
+- Tests mirror the code. The tests of `<path>/<module>.py` are in `tests/<path>/test_<module>.py`. A test folder holds only files that mirror the code, plus `__init__.py`, `conftest.py` for shared fixtures and `support.py` for shared helpers. A hook in `.githooks/` is tested with the script it runs, in that script's test file.
 - One test starts a real Claude Code session to prove the plugin's `bin` folder is on the path. It is skipped unless `BLUEPRINT_LIVE=1` is set, and is run by hand when the launcher or the plugin's layout changes.
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
