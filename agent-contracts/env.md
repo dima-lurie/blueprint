@@ -56,3 +56,12 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - A PR lands on `main` as a squash merge, so the merge commits on its branch never reach `main`.
 - **Why:** a rebase gives every commit a new id, so the commits that review comments, PR replies and commit messages point at drop out of the PR, and pushing it needs a force-push. A merge keeps them and resolves a conflict once.
 - **Enforced by:** landing by squash — the repo allows only squash merges (repo setting). Merging rather than rebasing a pushed branch, and never force-pushing it — nothing (judgement).
+
+## E7. Every commit and every PR title is a Conventional Commit
+
+- The form is `<type>(<scope>)!: <subject>`. The type is one of `feat`, `fix`, `refactor`, `docs`, `test`, `ci`, `chore`. The scope is optional and lowercase. `!` marks a breaking change. A merge commit is exempt.
+- History only moves forward: a change is undone by a new commit in this form that says what it puts back, never by a `Revert "…"` commit.
+- `feat` and `fix` describe the plugin: what its user or caller gets. A change that ships to no one (repo scripts, workflows, contracts) is never `feat` or `fix`.
+- A PR is squash-merged under its title, so the title is the commit on `main`.
+- **Why:** the release reads the titles on `main` to choose the next version and to list what changed; a title in free text is read as "nothing changed".
+- **Enforced by:** `.githooks/commit-msg` locally, which runs `scripts/commits.py`, on a clone where `start` has run. The PR title, and choosing the right type — nothing (judgement).
