@@ -62,3 +62,11 @@ def add_unit(repo: Path, unit: str, **fields: object) -> dict[str, object]:
     written = {"id": f"{unit}.01", "title": f"unit {unit}", "statement": "A statement.", "why": "A reason."} | fields
     unit_file(repo, unit).write_text(json.dumps(written))
     return written
+
+
+def outline_file(repo: Path, short_name: str = "auth") -> Path:
+    return repo / "blueprint" / short_name / "outline.json"
+
+
+RETRIES = {"topic": "interface", "name": "retries", "description": "How a failed call is tried again."}
+NO_DATA = {"topic": "data", "reason": "It stores nothing."}

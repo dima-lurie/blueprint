@@ -1,0 +1,77 @@
+from dataclasses import dataclass
+
+from blueprint.outline.model import Outline, place_name
+from blueprint.topics.model import Topic, TypeName, required
+
+
+@dataclass(frozen=True)
+class Slot:
+    name: str
+    description: str
+    required: bool
+
+
+@dataclass(frozen=True)
+class Places:
+    # The outline a record's types give it, adjusted by the record's outline.json: each topic with its sections.
+    topics: dict[Topic, list[Slot]]
+    marks: dict[tuple[Topic, str | None], str]
+
+    def marked(self, topic: Topic, section: str | None) -> str | None:
+        # A mark on a topic covers its sections.
+        return self.marks.get((topic, None)) or (self.marks.get((topic, section)) if section is not None else None)
+
+    def problem(self, topic: Topic, section: str | None) -> str | None:
+        if topic not in self.topics:
+            return f"the record's types do not require the topic {topic.value}"
+        if section is not None and section not in {slot.name for slot in self.topics[topic]}:
+            return f"the topic {topic.value} has no section {section}"
+        if self.marked(topic, section) is not None:
+            return f"{place_name(topic, section)} is marked not applicable"
+        return None
+
+    def listed(self) -> str:
+        names = [
+            place_name(topic, section)
+            for topic, slots in self.topics.items()
+            for section in (None, *(slot.name for slot in slots))
+            if self.marked(topic, section) is None
+        ]
+        return ", ".join(names) or "none"
+
+
+def required_places(types: list[TypeName]) -> Places:
+    return Places(
+        {
+            topic: [Slot(section.name, section.description, required=True) for section in sections]
+            for topic, sections in required(types).items()
+        },
+        {},
+    )
+
+
+def problems(types: list[TypeName], outline: Outline) -> list[str]:
+    needed = required_places(types).topics
+    found = []
+    for index, declared in enumerate(outline.sections):
+        if declared.topic not in needed:
+            found.append(f"sections.{index}: the record's types do not require the topic {declared.topic.value}")
+        elif declared.name in {slot.name for slot in needed[declared.topic]}:
+            where = place_name(declared.topic, declared.name)
+            found.append(f"sections.{index}: {where} is required by the types already")
+    for index, mark in enumerate(outline.not_applicable):
+        where = place_name(mark.topic, mark.section)
+        if mark.topic not in needed or (
+            mark.section is not None and mark.section not in {slot.name for slot in needed[mark.topic]}
+        ):
+            found.append(f"not_applicable.{index}: {where} is not required, so there is nothing to mark")
+    return found
+
+
+def applied(types: list[TypeName], outline: Outline) -> Places:
+    # The caller has checked the outline against the types (problems() is empty).
+    places = required_places(types)
+    for declared in outline.sections:
+        places.topics[declared.topic].append(Slot(declared.name, declared.description, required=False))
+    marks = {(mark.topic, mark.section): mark.reason for mark in outline.not_applicable}
+    return Places(places.topics, marks)
