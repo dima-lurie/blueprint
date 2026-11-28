@@ -149,7 +149,8 @@ class GitHub:
 
     def _each(self, endpoint: str, jq: str) -> list[dict[str, Any]]:
         out = self._gh("api", "--paginate", f"repos/{{owner}}/{{repo}}/{endpoint}?per_page=100", "--jq", f".[] | {jq}")
-        return [json.loads(line) for line in out.splitlines()]
+        # One JSON value per line. Only "\n" ends one: gh prints U+0085 raw, and splitlines would cut there.
+        return [json.loads(line) for line in out.split("\n") if line]
 
     def title(self, n: int) -> str:
         return json.loads(self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{n}", "--jq", "{title}"))["title"]
