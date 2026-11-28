@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import commits
-from commits import HOOK, Commit, CommandFailedError, GitHub, Type, execute
+from commits import HOOK, MANIFEST, Commit, CommandFailedError, GitHub, Type, execute
 
 REPO = Path(__file__).parents[2]
 
@@ -255,6 +255,7 @@ class FakeGitHub(GitHub):
     repo: Path
     pr_title: str = "chore: tidy"
     looked_up: list[str] = field(default_factory=list)
+    read: list[str] = field(default_factory=list)
 
     def title(self, n: int) -> str:
         assert n == 1
@@ -278,6 +279,17 @@ class FakeGitHub(GitHub):
         self.looked_up.append(sha)
         return git(self.repo, "cat-file", "-e", f"{sha}:{HOOK}").returncode == 0
 
+    def ends(self, n: int) -> tuple[str, str]:
+        assert n == 1
+        return git(self.repo, "merge-base", "main", "work").stdout.strip(), git(
+            self.repo, "rev-parse", "work"
+        ).stdout.strip()
+
+    def blob(self, sha: str, path: str) -> tuple[bool, str | None]:
+        self.read.append(f"{sha}:{path}")
+        shown = git(self.repo, "show", f"{sha}:{path}")
+        return shown.returncode == 0, shown.stdout if shown.returncode == 0 else None
+
 
 class World:
     def __init__(self, root: Path) -> None:
@@ -285,6 +297,18 @@ class World:
         self.gh = FakeGitHub(root)
         for args in (["init", "-q", "-b", "main"], ["config", "user.name", "test"], ["config", "user.email", "t@x"]):
             assert git(root, *args).returncode == 0
+
+    def set_manifest(self, message: str, text: str) -> str:
+        path = self.repo / MANIFEST
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        assert git(self.repo, "add", MANIFEST).returncode == 0
+        assert git(self.repo, "commit", "-q", "-m", message).returncode == 0
+        return git(self.repo, "rev-parse", "HEAD").stdout.strip()
+
+    def set_version(self, message: str, version: str, description: str = "the plugin") -> str:
+        data = {"name": "blueprint", "version": version, "description": description}
+        return self.set_manifest(message, json.dumps(data, indent=2) + "\n")
 
     def commit(self, message: str, *files: str) -> str:
         for name in files or ("work.txt",):
@@ -336,6 +360,7 @@ def test_a_pr_whose_title_and_commits_are_conventional_passes(world):
         "pr": 1,
         "title": {"merge": False, "type": "chore", "scope": "commits.py", "breaking": False, "subject": "the pr mode"},
         "commits": {"judged": 2, "merges": [], "before_rule": []},
+        "version": None,
     }
     assert world.gh.looked_up == []  # a commit that passes needs no look at its tree
 
@@ -481,3 +506,125 @@ def test_a_failed_read_of_github_is_command_failed(world):
     assert reply["error"] == "command_failed"
     assert "HTTP 502" in reply["message"]
     assert reply["hint"]
+
+
+# Only a release PR changes the version (E8).
+
+
+@pytest.fixture
+def released_world(tmp_path: Path) -> World:
+    """main has the rule and the plugin at 0.1.0; `work` branches off it."""
+    w = World(tmp_path)
+    w.commit("chore: start", "README")
+    w.commit("chore: the rule", HOOK)
+    w.set_version("chore: the plugin", "0.1.0")
+    w.switch("work", new=True)
+    return w
+
+
+def test_a_release_pr_that_changes_the_version_to_the_one_its_title_names_passes(released_world):
+    released_world.set_version("chore(release): 0.2.0", "0.2.0")
+
+    reply = released_world.check("chore(release): 0.2.0")
+
+    assert reply["ok"] is True, reply
+    assert reply["version"] == {"from": "0.1.0", "to": "0.2.0"}
+
+
+@pytest.mark.parametrize(
+    "title", ["chore: bump the version", "feat: a command", "Bump to 0.2.0", "chore(release)!: 0.2.0"]
+)
+def test_a_version_change_outside_a_release_pr_fails(released_world, title):
+    released_world.set_version("chore: bump", "0.2.0")
+    released_world.commit("feat: one", "plugin/cli/x.py")
+
+    reply = released_world.check(title)
+
+    assert reply["ok"] is False
+    errors = [p["error"] for p in reply["problems"]]
+    assert errors[-1] == "version_change"
+    problem = reply["problems"][-1]
+    assert '"0.1.0" to "0.2.0"' in problem["message"]
+    assert "only a release PR" in problem["message"]
+    assert "uv run scripts/release.py" in problem["hint"]
+    assert "E8" in problem["hint"]
+
+
+def test_a_release_pr_that_changes_the_version_to_another_one_fails(released_world):
+    released_world.set_version("chore(release): 0.3.0", "0.2.0")
+
+    reply = released_world.check("chore(release): 0.3.0")
+
+    assert reply["error"] == "version_change"
+    assert "titled for release 0.3.0" in reply["message"]
+    assert '"0.2.0"' in reply["message"]
+
+
+def test_a_release_title_with_a_version_that_is_not_major_minor_patch_fails(released_world):
+    released_world.set_version("chore(release): 0.2", "0.2")
+
+    assert released_world.check("chore(release): 0.2")["error"] == "version_change"
+
+
+def test_a_manifest_change_that_keeps_the_version_passes(released_world):
+    released_world.set_version("docs(plugin): a new description", "0.1.0", description="a new description")
+
+    reply = released_world.check("docs(plugin): a new description")
+
+    assert reply["ok"] is True, reply
+    assert reply["version"] is None
+
+
+def test_a_pr_that_does_not_touch_the_manifest_reads_no_manifest(released_world):
+    released_world.commit("chore: one", "scripts/x.py")
+    released_world.commit("fix: one", "plugin/cli/x.py")
+
+    assert released_world.check("fix: a crash")["ok"] is True
+    assert released_world.gh.read == []
+
+
+def test_removing_the_manifest_changes_the_version(released_world):
+    assert git(released_world.repo, "rm", "-q", MANIFEST).returncode == 0
+    assert git(released_world.repo, "commit", "-q", "-m", "chore: drop it").returncode == 0
+
+    reply = released_world.check("chore: drop it")
+
+    assert reply["error"] == "version_change"
+    assert '"0.1.0" to none' in reply["message"]
+
+
+@pytest.mark.parametrize("text", ["{not json", '["a list"]', '{"version": 2}'])
+def test_a_manifest_whose_version_cannot_be_read_fails(released_world, text):
+    released_world.set_manifest("chore: break it", text)
+
+    reply = released_world.check("chore: break it")
+
+    assert reply["error"] == "version_unreadable"
+    assert MANIFEST in reply["message"]
+    assert "valid JSON" in reply["hint"]
+
+
+def test_a_manifest_that_is_not_text_cannot_be_read(released_world):
+    class Binary(FakeGitHub):
+        def blob(self, sha: str, path: str) -> tuple[bool, str | None]:
+            exists, text = super().blob(sha, path)
+            return exists, text if sha == self.ends(1)[0] else None
+
+    released_world.set_version("chore: one", "0.1.0", description="other")
+
+    reply = execute(["pr", "1"], Binary(released_world.repo, pr_title="chore: one"))
+
+    assert reply["error"] == "version_unreadable"
+
+
+def test_a_branch_behind_a_release_on_main_is_judged_from_its_merge_base(released_world):
+    released_world.commit("chore: one", "scripts/x.py")
+    released_world.set_version("docs(plugin): a new description", "0.1.0", description="a new description")
+    released_world.switch("main")
+    released_world.set_version("chore(release): 0.2.0", "0.2.0")
+    released_world.switch("work")
+
+    reply = released_world.check("docs(plugin): a new description")
+
+    assert reply["ok"] is True, reply
+    assert reply["version"] is None
