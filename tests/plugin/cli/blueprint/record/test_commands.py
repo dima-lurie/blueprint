@@ -131,3 +131,49 @@ def test_the_edges_of_a_record_name_are_trimmed(repo, cli):
     assert code == 0, reply
     assert reply["record"]["name"] == "Sign-in"
     assert json.loads(record_file(repo).read_text())["name"] == "Sign-in"
+
+
+def test_the_schema_lists_every_type_with_its_description_alone(cli):
+    code, reply = cli("record", "schema")
+    assert code == 0, reply
+    assert list(reply["types"]) == ["system", "skill", "agent", "code"]
+    assert all(set(detail) == {"description"} and detail["description"] for detail in reply["types"].values())
+
+
+def test_type_adds_the_topics_and_sections_of_the_types_named_only(cli):
+    code, reply = cli("record", "schema", "--type", "agent", "--type", "code", "--type", "agent")
+    assert code == 0, reply
+    detailed = {name for name, detail in reply["types"].items() if "topics" in detail}
+    assert detailed == {"agent", "code"}
+    interface = reply["types"]["agent"]["topics"]["interface"]
+    assert interface["description"]
+    assert interface["sections"]["handoff"].startswith("What it leaves when it ends")
+
+
+@pytest.mark.parametrize("name", ["widget", "System", "", "types"])
+def test_an_unknown_type_is_refused_with_the_types(cli, name):
+    code, reply = cli("record", "schema", "--type", "agent", "--type", name)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert repr(name) in reply["message"]
+    for known in ("system:", "skill:", "agent:", "code:"):
+        assert known in reply["hint"]
+
+
+def test_a_record_of_a_type_the_cli_does_not_know_is_not_created(repo, cli):
+    code, reply = cli("record", "create", stdin=AUTH | {"types": ["code", "widget"]})
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "types.1:" in reply["message"]
+    for known in ("'system'", "'skill'", "'agent'", "'code'"):
+        assert known in reply["message"]
+    assert not record_file(repo).exists()
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["record", "schema", "extra"], ["record", "create", "extra"], ["record", "show", "auth", "extra"]],
+)
+def test_an_extra_argument_is_refused(repo, cli, argv):
+    cli("record", "create", stdin=AUTH)
+    code, reply = cli(*argv, stdin=AUTH)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "Unexpected argument" in reply["message"]
