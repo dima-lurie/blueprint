@@ -9,7 +9,8 @@
 
 `message` judges a commit message (the hook .githooks/commit-msg). `pr` judges a pull request
 through the GitHub API (the check .github/workflows/commit-format.yml): its title, its commits,
-and that a `feat` or `fix` PR changes plugin/.
+that a `feat` or `fix` PR changes plugin/, and that only a release PR, titled
+`chore(release): <version>`, changes the plugin's version, and only to that version (E8).
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"}. A PR
 refused for several reasons gives the first in that envelope and all of them under `problems`.
@@ -43,6 +44,8 @@ class ErrorCode(StrEnum):
     UNKNOWN_TYPE = "unknown_type"
     BAD_SCOPE = "bad_scope"
     NO_PLUGIN_CHANGE = "no_plugin_change"
+    VERSION_CHANGE = "version_change"
+    VERSION_UNREADABLE = "version_unreadable"
     COMMAND_FAILED = "command_failed"
     INTERNAL = "internal"
 
@@ -58,6 +61,9 @@ MERGE = re.compile(r"Merge (branch|branches|tag|tags|commit|commits|remote-track
 # A commit is judged only if its own tree has the hook: commits made before the rule cannot be reworded (E6).
 HOOK = ".githooks/commit-msg"
 PLUGIN = "plugin/"
+MANIFEST = "plugin/.claude-plugin/plugin.json"
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+RELEASE_SCOPE = "release"
 USAGE = "Run `uv run scripts/commits.py message <file>` or `uv run scripts/commits.py pr <number>`."
 
 
@@ -164,16 +170,35 @@ class GitHub:
         found = self._each(f"pulls/{n}/files", "{filename, previous_filename}")
         return [name for f in found for name in (f["filename"], f.get("previous_filename")) if name]
 
-    def has_hook(self, sha: str) -> bool:
+    def _object(self, expression: str, fields: str) -> dict[str, Any] | None:
         query = (
             "query($owner: String!, $name: String!, $expression: String!) "
-            "{ repository(owner: $owner, name: $name) { object(expression: $expression) { oid } } }"
+            f"{{ repository(owner: $owner, name: $name) {{ object(expression: $expression) {{ {fields} }} }} }}"
         )
         out = self._gh(
             "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
-            "-f", f"query={query}", "-f", f"expression={sha}:{HOOK}",
+            "-f", f"query={query}", "-f", f"expression={expression}",
         )  # fmt: skip
-        return json.loads(out)["data"]["repository"]["object"] is not None
+        return json.loads(out)["data"]["repository"]["object"]
+
+    def has_hook(self, sha: str) -> bool:
+        return self._object(f"{sha}:{HOOK}", "oid") is not None
+
+    # The two ends of the PR's diff as GitHub shows it: the merge base with its base branch, and its head.
+    def ends(self, n: int) -> tuple[str, str]:
+        pr = json.loads(
+            self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{n}", "--jq", "{base: .base.sha, head: .head.sha}")
+        )
+        compare = f"repos/{{owner}}/{{repo}}/compare/{pr['base']}...{pr['head']}?per_page=1"
+        base = json.loads(self._gh("api", compare, "--jq", "{sha: .merge_base_commit.sha}"))["sha"]
+        return base, pr["head"]
+
+    # The file's text at a commit: (False, None) when there is no such file, (True, None) when it is not text.
+    def blob(self, sha: str, path: str) -> tuple[bool, str | None]:
+        found = self._object(f"{sha}:{path}", "... on Blob { text isTruncated }")
+        if found is None:
+            return False, None
+        return True, None if found.get("isTruncated") else found.get("text")
 
 
 def edit_title(n: int) -> str:
@@ -235,14 +260,71 @@ def judge_commits(gh: GitHub, n: int, problems: list[RefusalError]) -> Commits:
     return seen
 
 
-def judge_files(gh: GitHub, n: int, subject: Subject) -> None:
-    if subject.type not in {Type.FEAT, Type.FIX} or any(name.startswith(PLUGIN) for name in gh.files(n)):
+def judge_files(n: int, subject: Subject, files: list[str]) -> None:
+    if subject.type not in {Type.FEAT, Type.FIX} or any(name.startswith(PLUGIN) for name in files):
         return
     raise RefusalError(
         ErrorCode.NO_PLUGIN_CHANGE,
         f"The PR is titled `{subject.type}` but changes nothing under {PLUGIN}.",
         "`feat` and `fix` are for a change to the plugin; use the type of what it changes "
         f"(chore, ci, docs, test or refactor). {edit_title(n)}",
+    )
+
+
+def release_title(version: str) -> str:
+    return f"{Type.CHORE}({RELEASE_SCOPE}): {version}"
+
+
+# The version a release PR's title names, or None when the title is not a release's.
+def released(subject: Subject | None) -> str | None:
+    if subject is None or (subject.type, subject.scope, subject.breaking) != (Type.CHORE, RELEASE_SCOPE, False):
+        return None
+    return subject.subject if VERSION.fullmatch(subject.subject or "") else None
+
+
+def shown(version: str | None) -> str:
+    return "none" if version is None else json.dumps(version)[:40]
+
+
+def version_at(gh: GitHub, sha: str) -> str | None:
+    exists, text = gh.blob(sha, MANIFEST)
+    if not exists:
+        return None
+    try:
+        data = json.loads(text or "")
+    except json.JSONDecodeError:
+        data = None
+    version = data.get("version", "") if isinstance(data, dict) else None
+    if not isinstance(version, str):
+        raise RefusalError(
+            ErrorCode.VERSION_UNREADABLE,
+            f"{MANIFEST} at {sha[:7]} is not a JSON object whose `version` is a string, so whether the PR "
+            "changes the version cannot be told.",
+            f"Make {MANIFEST} valid JSON again, with `version` as it is on main.",
+        )
+    return version or None
+
+
+# Read only when the PR touches the manifest; its content is parsed here and never reaches a shell.
+def judge_version(gh: GitHub, n: int, subject: Subject | None, files: list[str]) -> dict[str, str | None] | None:
+    if MANIFEST not in files:
+        return None
+    base, head = gh.ends(n)
+    old, new = version_at(gh, base), version_at(gh, head)
+    if old == new:
+        return None
+    named = released(subject)
+    if new is not None and named == new:
+        return {"from": old, "to": new}
+    if named is None:
+        message = f"The PR changes `version` in {MANIFEST} from {shown(old)} to {shown(new)}; only a release PR does."
+    else:
+        message = f"The PR is titled for release {named} but changes `version` to {shown(new)}."
+    raise RefusalError(
+        ErrorCode.VERSION_CHANGE,
+        message,
+        f"Put `version` back to {shown(old)} in a new commit. The version changes only in the release PR that "
+        "`uv run scripts/release.py` opens when the user asks for a release, titled `chore(release): <version>` (E8).",
     )
 
 
@@ -254,15 +336,21 @@ def check_pr(gh: GitHub, n: int) -> dict[str, Any]:
     except RefusalError as e:
         problems.append(e)
     commits = judge_commits(gh, n, problems)
+    files = gh.files(n)
     if subject is not None:
         try:
-            judge_files(gh, n, subject)
+            judge_files(n, subject, files)
         except RefusalError as e:
             problems.append(e)
+    version = None
+    try:
+        version = judge_version(gh, n, subject, files)
+    except RefusalError as e:
+        problems.append(e)
     if problems or subject is None:
         first = problems[0]
         raise RefusalError(first.code, first.message, first.hint, problems)
-    return {"pr": n, "title": asdict(subject), "commits": asdict(commits)}
+    return {"pr": n, "title": asdict(subject), "commits": asdict(commits), "version": version}
 
 
 def dispatch(argv: list[str], gh: GitHub | None) -> dict[str, Any]:

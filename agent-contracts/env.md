@@ -65,3 +65,10 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - A PR is squash-merged under its title, so the title is the commit on `main`.
 - **Why:** the release reads the titles on `main` to choose the next version and to list what changed; a title in free text is read as "nothing changed".
 - **Enforced by:** `.githooks/commit-msg` locally, which runs `scripts/commits.py`, on a clone where `start` has run. The PR title, and choosing the right type — nothing (judgement).
+
+## E8. The plugin's version changes only in a release PR, made by `scripts/release.py`
+
+- `uv run scripts/release.py` computes the next version from the titles on `main` since the last release (`fix` patch, `feat` minor, `!` minor before `1.0.0` and major after), files the release's issue and opens its PR. The agent runs it only when the user asks for a release.
+- Merging that PR tags the commit `blueprint--v<version>`, moves the branch `release` to it and creates the GitHub release. Users install from `release`, never from `main`.
+- **Why:** Claude Code offers an update only when the version changes, so one bump per release gives users one update, with a number that says how much changed.
+- **Enforced by:** the check `commit-format` refuses a version change outside a `chore(release):` PR; `release.yml` does the tagging. Running the script only on request — nothing (judgement).
