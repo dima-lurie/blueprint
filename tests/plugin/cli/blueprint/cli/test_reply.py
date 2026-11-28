@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from blueprint.cli.command import Command
@@ -45,3 +47,18 @@ def test_a_command_cannot_overwrite_the_envelope(capsys, monkeypatch, tmp_path, 
 
     assert code == 1
     assert reply["error"] == "internal"
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, [{"deep": math.nan}]])
+def test_a_reply_that_would_not_be_strict_json_is_an_internal_error(capsys, monkeypatch, tmp_path, value):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    register(monkeypatch, Command("test", "nan", "answers NaN", lambda args: {"value": value}))
+
+    code, reply = run(capsys, "test", "nan")
+
+    assert code == 1
+    assert set(reply) == FAILURE_KEYS
+    assert reply["error"] == "internal"
+    [saved] = (tmp_path / "blueprint" / "crashes").iterdir()
+    assert str(saved) in reply["hint"]
+    assert "not JSON compliant" in saved.read_text()

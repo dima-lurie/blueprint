@@ -8,7 +8,16 @@ import pytest
 
 from blueprint.shared import repo as repo_module
 from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind
-from tests.plugin.cli.blueprint.support import AUTH, CLI, UNIT, add_unit, edit_record, record_file, unit_file
+from tests.plugin.cli.blueprint.support import (
+    AUTH,
+    CLI,
+    UNIT,
+    add_unit,
+    edit_record,
+    parse_reply,
+    record_file,
+    unit_file,
+)
 
 
 @pytest.fixture
@@ -305,7 +314,8 @@ def test_processes_creating_units_at_once_get_different_numbers(repo, auth):
         )
         for p in range(6)
     ]
-    replies = [json.loads(line) for process in running for line in process.communicate()[0].splitlines()]
+    out = [process.communicate()[0] for process in running]
+    replies = [parse_reply(line) for text in out for line in text.splitlines(keepends=True)]
     assert all(reply["ok"] for reply in replies), replies
     assert sorted(reply["unit"]["id"] for reply in replies) == [f"D{n:03}.01" for n in range(1, 31)]
     assert counters(repo)["D"] == 31

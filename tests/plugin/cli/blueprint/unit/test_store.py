@@ -108,5 +108,13 @@ def test_a_faulty_file_with_a_number_that_is_not_json_comes_back_as_its_text(rep
     code, reply = cli("record", "show", "auth", "--unit", "D001")
     assert code == 0, reply
     assert reply["faulty"]["D001"]["content"] == text
-    # Read again as strict JSON, which the reply has to be.
-    json.loads(json.dumps(reply, allow_nan=False))
+
+
+@pytest.mark.parametrize("text", ['{"id": "D001.01", "title": "t", "statement": "s", "why": 1e999}', "-1e999"])
+def test_a_faulty_file_with_a_number_too_large_to_hold_comes_back_as_its_text(repo, cli, text):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    unit_file(repo, "D001").write_text(text)
+    code, reply = cli("record", "show", "auth", "--unit", "D001")
+    assert code == 0, reply
+    assert reply["faulty"]["D001"]["content"] == text
