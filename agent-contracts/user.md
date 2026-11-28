@@ -31,7 +31,7 @@ Each rule: claim, why, and how it is enforced. Global communication rules (plain
 - The user can reopen any entry, built or not. It is then critical and is discussed as U5 says, starting from what the user thinks; the solution on the list is one option among the others. What was built on it is changed to follow the outcome.
 - During implementation, a critical decision stops the work and goes to the user. A delegated one is added to the list, and the agent names it when it reports the work.
 - **Why:** when every small choice is brought to the user, the decisions that shape the system get no more attention than the ones with a standard answer. A needless question costs a minute; a wrongly delegated data shape costs a migration, so doubt goes to the user. The list keeps a delegated decision from being a silent one.
-- **Overrides global:** ask all questions upfront — a delegated decision is made and listed, not asked.
+- **Overrides global:** ask all questions upfront — a delegated decision is made and listed, not asked. Present options by default — a delegated decision is made without them. Design fork while implementing — a critical one goes to the user, not to a subagent.
 - **Enforced by:** nothing (judgement). The list is where the user checks the sorting.
 
 ## U5. For a critical decision the user is asked before options are proposed
