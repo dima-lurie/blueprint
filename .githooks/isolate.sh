@@ -1,4 +1,4 @@
-# Sourced by the hooks. Every tool runs on the repo's own config only, exactly as in CI.
+# Sourced by the hooks and by .githooks/pytest. Every tool runs on the repo's own config only, exactly as in CI.
 set -e
 cd "$(git rev-parse --show-toplevel)"
 # git hands a hook GIT_DIR and friends; a tool or test that runs git must not inherit them.
