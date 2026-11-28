@@ -1,8 +1,6 @@
-import json
-
 from blueprint.cli.command import Command
 from blueprint.cli.main import main
-from tests.plugin.cli.blueprint.support import FAILURE_KEYS, register, run
+from tests.plugin.cli.blueprint.support import FAILURE_KEYS, parse_reply, register, run
 
 
 def crashing(args: list[str]) -> dict[str, object]:
@@ -15,7 +13,7 @@ def test_a_crash_is_an_internal_error_with_the_details_in_a_file(capsys, monkeyp
 
     code = main(["test", "crash", "arg"])
     captured = capsys.readouterr()
-    reply = json.loads(captured.out)
+    reply = parse_reply(captured.out)
 
     assert code == 1
     assert set(reply) == FAILURE_KEYS

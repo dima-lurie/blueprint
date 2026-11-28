@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from blueprint.cli.main import main
+from tests.plugin.cli.blueprint.support import run
 
 
 @pytest.fixture
@@ -19,9 +19,6 @@ def cli(capsys, monkeypatch):
     def call(*argv: str, stdin: object = None) -> tuple[int, dict]:
         text = stdin if isinstance(stdin, str) else json.dumps(stdin)
         monkeypatch.setattr("sys.stdin", io.StringIO(text))
-        code = main(list(argv))
-        out = capsys.readouterr().out
-        assert out.count("\n") == 1, "a reply is exactly one line"
-        return code, json.loads(out)
+        return run(capsys, *argv)
 
     return call

@@ -10,11 +10,20 @@ from blueprint.cli.main import main
 FAILURE_KEYS = {"ok", "error", "message", "hint", "next"}
 
 
+def not_json(constant: str) -> object:
+    msg = f"a reply is strict JSON, and {constant} is not JSON"
+    raise AssertionError(msg)
+
+
+def parse_reply(out: str) -> dict:
+    assert out.count("\n") == 1, "a reply is exactly one line"
+    # Python's json reads NaN and Infinity, which jq and JSON.parse refuse.
+    return json.loads(out, parse_constant=not_json)
+
+
 def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict]:
     code = main(list(argv))
-    out = capsys.readouterr().out
-    assert out.count("\n") == 1, "a reply is exactly one line"
-    return code, json.loads(out)
+    return code, parse_reply(capsys.readouterr().out)
 
 
 def register(monkeypatch: pytest.MonkeyPatch, command: Command) -> None:
