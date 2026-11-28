@@ -26,6 +26,8 @@ class FakePR:
     state: str
     head: str
     closes: int
+    title: str = ""
+    body: str = ""
 
 
 @dataclass

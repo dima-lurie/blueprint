@@ -2,9 +2,17 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Release the plugin when its version changes on main.
+"""Make a release of the plugin (agent-contracts/env.md E8).
 
+    uv run scripts/release.py [--level patch|minor|major]
     uv run scripts/release.py publish <commit> --before <sha>
+
+With no mode, it opens the release PR, run on the user's machine when the user asks for a release: it
+computes the next version from the PR titles on main since the last tag `blueprint--v*` (`fix` patch,
+`feat` minor, `!` minor before 1.0.0 and major after; the largest wins), or takes `--level`; files the
+chore issue "Release <version>" on the Blueprint project, starts it as `issue.py start` does, commits the
+version line of the plugin's manifest alone, pushes, and opens the draft PR `chore(release): <version>`
+as the user, so its checks run. Running it again after a failure finishes what the first run started.
 
 `publish` is run by .github/workflows/release.yml on a push to main: when `version` in the plugin's
 manifest differs between <sha> and <commit>, it tags <commit> `blueprint--v<version>`, fast-forwards the
@@ -16,27 +24,37 @@ Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 import commits
-from commits import Type
+import issue
+from commits import MANIFEST, VERSION, Type
 
-MANIFEST = "plugin/.claude-plugin/plugin.json"
 TAG_PREFIX = "blueprint--v"
 BRANCH = "release"
-VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+MAIN = "refs/remotes/origin/main"
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_COMMIT = re.compile(r"0+")  # the `before` of a push that created the branch
 FIRST = (Type.FEAT, Type.FIX)
 GROUPS = [*FIRST, *(t for t in Type if t not in FIRST)]
 OTHER = "other"
-USAGE = "Run `uv run scripts/release.py publish <commit> --before <sha>`, each a full commit id."
+USAGE = (
+    "Run `uv run scripts/release.py` to open the release PR, with `--level patch|minor|major` to choose the "
+    "step; or `uv run scripts/release.py publish <commit> --before <sha>`, each a full commit id."
+)
 RERUN = "Rerunning the workflow is harmless once that is fixed."
+AGAIN = "Running `uv run scripts/release.py` again finishes what this run started."
+PROJECT_TITLE = "Blueprint"
+RELEASE_ISSUE = re.compile(r"Release (" + VERSION.pattern + ")")
+# A keyword GitHub reads as "close this issue" when the PR merges, followed by an issue reference.
+CLOSING = re.compile(r"\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(:?\s+)([\w.-]+/[\w.-]+)?#([0-9]+)", re.IGNORECASE)
 
 
 class ErrorCode(StrEnum):
@@ -45,8 +63,24 @@ class ErrorCode(StrEnum):
     VERSION_DOWN = "version_down"
     TAG_ELSEWHERE = "tag_elsewhere"
     NOT_FAST_FORWARD = "not_fast_forward"
+    IN_WORKFLOW = "in_workflow"
+    UNRELEASED_VERSION = "unreleased_version"
+    NOTHING_TO_RELEASE = "nothing_to_release"
+    LEVEL_NEEDED = "level_needed"
+    TAG_EXISTS = "tag_exists"
+    RELEASE_PR_OPEN = "release_pr_open"
+    RELEASE_ISSUE_OPEN = "release_issue_open"
     COMMAND_FAILED = "command_failed"
     INTERNAL = "internal"
+
+
+class Level(StrEnum):
+    PATCH = "patch"
+    MINOR = "minor"
+    MAJOR = "major"
+
+
+LEVELS = list(Level)
 
 
 class Action(StrEnum):
@@ -112,7 +146,7 @@ def resolve(repo: Repo, sha: str) -> str:
 
 
 # The release before this one: the highest version tagged in the commit's history, other than its own tag.
-def previous_tag(repo: Repo, commit: str, tag: str) -> str | None:
+def previous_tag(repo: Repo, commit: str, tag: str | None = None) -> str | None:
     names = repo.git("tag", "--list", f"{TAG_PREFIX}*", "--merged", commit).split()
     versions = {name: v for name in names if name != tag and (v := parse_version(name.removeprefix(TAG_PREFIX)))}
     return max(versions, key=versions.__getitem__, default=None)
@@ -228,8 +262,297 @@ def publish(repo: Repo, commit_arg: str, before: str) -> dict[str, Any]:
     }
 
 
-def dispatch(argv: list[str], cwd: Path) -> dict[str, Any]:
+# The release PR: everything is read and checked first, and only then are the issue, branch and PR made.
+
+
+class GitHub(issue.GitHub):
+    def _gh_input(self, text: str, *args: str) -> str:
+        argv = ["gh", *args]
+        proc = subprocess.run(argv, cwd=self.repo_dir, input=text, capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            raise CommandFailedError(argv, proc.stderr or proc.stdout)
+        return proc.stdout
+
+    def open_issues(self) -> list[issue.Issue]:
+        found = self._json("issue", "list", "--state", "open", "--limit", "1000", "--json", "number,state,title")
+        return [issue.Issue(i["number"], i["state"], i["title"]) for i in found]
+
+    def open_prs(self) -> list[tuple[int, str]]:
+        found = self._json("pr", "list", "--state", "open", "--limit", "200", "--json", "number,title")
+        return [(p["number"], p["title"]) for p in found]
+
+    # gh prints the new issue's or PR's URL, which ends in its number.
+    def create_issue(self, title: str, body: str) -> int:
+        url = self._gh_input(
+            body,
+            "issue",
+            "create",
+            "--title",
+            title,
+            "--label",
+            "chore",
+            "--project",
+            PROJECT_TITLE,
+            "--body-file",
+            "-",
+        )
+        return int(url.strip().rsplit("/", 1)[-1])
+
+    def create_pr(self, branch: str, title: str, body: str) -> int:
+        url = self._gh_input(
+            body, "pr", "create", "--draft", "--base", "main", "--head", branch, "--title", title, "--body-file", "-"
+        )
+        return int(url.strip().rsplit("/", 1)[-1])
+
+
+@dataclass(frozen=True)
+class Plan:
+    current: str
+    version: str
+    previous: str | None
+    computed: Level | None
+    level: Level
+    titles: list[str]
+
+
+def step(titles: list[str], current: tuple[int, int, int]) -> Level | None:
+    found = []
+    for title in titles:
+        try:
+            subject = commits.parse(title)
+        except commits.RefusalError:
+            continue  # free text, from before E7
+        if subject.breaking:
+            found.append(Level.MAJOR if current[0] >= 1 else Level.MINOR)
+        elif subject.type is Type.FEAT:
+            found.append(Level.MINOR)
+        elif subject.type is Type.FIX:
+            found.append(Level.PATCH)
+    return max(found, key=LEVELS.index, default=None)
+
+
+def bump(current: tuple[int, int, int], level: Level) -> str:
+    major, minor, patch = current
+    return {
+        Level.PATCH: f"{major}.{minor}.{patch + 1}",
+        Level.MINOR: f"{major}.{minor + 1}.0",
+        Level.MAJOR: f"{major + 1}.0.0",
+    }[level]
+
+
+def plugin_changed(repo: Repo, previous: str | None, main: str) -> bool:
+    if previous is None:
+        return bool(repo.git("ls-tree", "--name-only", main, "--", "plugin").strip())
+    return bool(repo.git("diff", "--name-only", previous, main, "--", "plugin/").strip())
+
+
+def current_version(repo: Repo, main: str) -> tuple[str, tuple[int, int, int]]:
+    version = repo.manifest_version(main)
+    number = parse_version(version)
+    # The release commit changes this one line, so it must be there exactly once.
+    if version is None or number is None or len(version_lines(repo.git("show", f"{main}:{MANIFEST}"), version)) != 1:
+        raise RefusalError(
+            ErrorCode.BAD_VERSION,
+            f"`version` in {MANIFEST} on main is {json.dumps(version)}, not one `<major>.<minor>.<patch>`.",
+            "Fix it on main in a PR titled `chore(release): <version>`, then run this again.",
+        )
+    return version, number
+
+
+def version_lines(text: str, version: str) -> list[str]:
+    return re.findall(rf'"version"\s*:\s*"{re.escape(version)}"', text)
+
+
+def make_plan(repo: Repo, main: str, chosen: Level | None) -> Plan:
+    current, number = current_version(repo, main)
+    previous = previous_tag(repo, main)
+    if previous is not None and previous != f"{TAG_PREFIX}{current}":
+        raise RefusalError(
+            ErrorCode.UNRELEASED_VERSION,
+            f"main is at version {current}, but the last release on it is {previous}: the release of {current} "
+            "was merged and not published.",
+            "Rerun the failed run of the Release workflow for that merge "
+            "(`gh run list --workflow release.yml`, then `gh run rerun <id>`), then run this again.",
+        )
+    if not plugin_changed(repo, previous, main):
+        raise RefusalError(
+            ErrorCode.NOTHING_TO_RELEASE,
+            f"Nothing under plugin/ changed since {previous}, so there is nothing to release.",
+            "Release after a change to the plugin has landed on main.",
+        )
+    titles = titles_since(repo, previous, main)
+    computed = step(titles, number) if previous is not None else None
+    level = chosen or computed
+    if level is None:
+        raise level_needed(previous)
+    version = bump(number, level)
+    if repo.oid(f"refs/tags/{TAG_PREFIX}{version}") is not None:
+        raise RefusalError(
+            ErrorCode.TAG_EXISTS,
+            f"The tag {TAG_PREFIX}{version} exists already, though main's last release is {previous}.",
+            "A released version is never reused. Find where the tag came from, or choose another `--level`.",
+        )
+    return Plan(current, version, previous, computed, level, titles)
+
+
+def level_needed(previous: str | None) -> RefusalError:
+    choose = "Ask the user which level, then run `uv run scripts/release.py --level <patch|minor|major>`"
+    if previous is None:
+        return RefusalError(
+            ErrorCode.LEVEL_NEEDED,
+            f"There is no release yet (no tag {TAG_PREFIX}*), and the titles from before E7 are free text, so "
+            "the step cannot be read from them.",
+            f"{choose}: for the first release the level is always chosen.",
+        )
+    return RefusalError(
+        ErrorCode.LEVEL_NEEDED,
+        f"No title since {previous} is `feat`, `fix` or breaking (`!`), so the titles give no step.",
+        f"{choose}; a release of refactors alone is usually a patch.",
+    )
+
+
+def release_of(title: str) -> str | None:
+    try:
+        return commits.released(commits.parse(title))
+    except commits.RefusalError:
+        return None
+
+
+# The open issue an earlier run filed for this version, if any; every other open release is refused.
+def check_github(gh: GitHub, version: str) -> issue.Issue | None:
+    if prs := [n for n, title in gh.open_prs() if release_of(title) is not None]:
+        raise RefusalError(
+            ErrorCode.RELEASE_PR_OPEN,
+            f"A release PR is open already: {', '.join(f'#{n}' for n in prs)}.",
+            "Finish it first: merge it on the user's word, or close it and its issue. Then run this again.",
+        )
+    releases = [i for i in gh.open_issues() if RELEASE_ISSUE.fullmatch(i.title)]
+    if others := [i for i in releases if i.title != f"Release {version}"]:
+        raise RefusalError(
+            ErrorCode.RELEASE_ISSUE_OPEN,
+            f"Issue {', '.join(f'#{i.number} ({i.title})' for i in others)} is open with no release PR: an earlier "
+            f"run filed it and stopped, and this run would release {version}.",
+            "If that release is still wanted, run this again with the `--level` that gives its version; if not, "
+            "remove its branch and worktree if it has them, close it as not planned "
+            "(`gh issue close <n> --reason 'not planned'`), and run this again.",
+        )
+    return min(releases, key=lambda i: i.number, default=None)
+
+
+def unlinked(text: str) -> str:
+    # In code, `fixes #12` is not a closing reference, so merging the PR closes only its own issue.
+    return CLOSING.sub(lambda m: f"{m[1]}{m[2]}`{m[3] or ''}#{m[4]}`", text)
+
+
+def describe(plan: Plan) -> str:
+    if plan.computed is not None and plan.level == plan.computed:
+        how = f"a {plan.level} step, as the titles since {plan.previous} give it"
+    else:
+        given = f"the titles give {plan.computed}" if plan.computed else "the titles give no step"
+        how = f"a {plan.level} step, chosen with `--level` ({given})"
+    return f"Release {plan.version} of the plugin, from {plan.current}: {how}."
+
+
+def issue_body(plan: Plan) -> str:
+    return (
+        f"### What and why\n\n{describe(plan)} Made by `uv run scripts/release.py` when the user asked for a "
+        f"release (E8); its PR changes the version line in `{MANIFEST}` alone.\n"
+    )
+
+
+def pr_body(n: int, plan: Plan) -> str:
+    return (
+        f"Closes #{n}.\n\n{describe(plan)}\n\n"
+        f"Merging it tags the commit `{TAG_PREFIX}{plan.version}`, moves the branch `{BRANCH}` to it and creates "
+        "the GitHub release, whose notes are the titles on main since the last release (E8).\n\n"
+        f"{unlinked(release_notes(plan.titles, plan.previous))}\n"
+    )
+
+
+def start_issue(starter: issue.Repo, gh: GitHub, n: int, slug: str) -> Path:
+    branch = f"{n}-{slug}"
+    worktree = starter.worktree_of(branch)
+    if worktree is None:
+        issue.start(starter, gh, n, slug)
+        return starter.worktree_path(branch)
+    # An earlier run started it and stopped: it is taken up only by the session that holds its claim, and
+    # the steps of start after the worktree are done again, as they may not have been.
+    holder = issue.held(issue.find_claim(gh, n))
+    if holder is not None and holder.session != issue.this_session():
+        raise issue.RefusalError(
+            issue.ErrorCode.CLAIMED,
+            f"issue #{n} is held by session {holder.session} since {holder.since}",
+            hint=f"ask it with claude --resume {holder.session}; or, if the user agrees, "
+            f"uv run scripts/issue.py claim {n}, then run this again",
+        )
+    if holder is None:
+        issue.claim(starter, gh, n)
+    starter.git("config", "core.hooksPath", ".githooks")
+    gh.set_status(n, "In Progress")
+    return worktree
+
+
+def commit_version(worktree: Path, plan: Plan) -> None:
+    title = commits.release_title(plan.version)
+    work = Repo(worktree)
+    if work.git("log", "-1", "--format=%s").strip() == title and work.manifest_version("HEAD") == plan.version:
+        return  # an earlier run made it
+    if work.git("status", "--porcelain").strip():
+        raise issue.RefusalError(
+            issue.ErrorCode.DIRTY_WORKTREE,
+            f"{worktree} has changes an earlier run did not commit",
+            hint=f"look at them, discard them with git -C {worktree} checkout -- ., then run this again",
+        )
+    manifest = worktree / MANIFEST
+    text = manifest.read_text()
+    [line] = version_lines(text, plan.current)  # checked on main, which the branch starts from
+    manifest.write_text(text.replace(line, f'"version": "{plan.version}"', 1))
+    work.git("add", MANIFEST)
+    work.git("commit", "-q", "-m", title)
+
+
+def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any]:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        raise RefusalError(
+            ErrorCode.IN_WORKFLOW,
+            "This runs in a GitHub workflow; a PR opened with a workflow's token starts no checks.",
+            "Run `uv run scripts/release.py` on the user's machine, logged in to gh as the user.",
+        )
+    starter = issue.Repo.at(cwd)
+    repo = Repo(starter.main_dir)
+    gh = gh or GitHub(starter.main_dir)
+    repo.git("fetch", "--quiet", "--tags", "origin")  # main and the tags as they are on GitHub now
+    main = repo.git("rev-parse", "--verify", f"{MAIN}^{{commit}}").strip()
+    plan = make_plan(repo, main, chosen)
+    filed = check_github(gh, plan.version)
+    # Everything is checked; now the writes, each skipped when an earlier run did it.
+    n = filed.number if filed is not None else gh.create_issue(f"Release {plan.version}", issue_body(plan))
+    slug = f"release-{plan.version.replace('.', '-')}"
+    worktree = start_issue(starter, gh, n, slug)
+    commit_version(worktree, plan)
+    branch = f"{n}-{slug}"
+    Repo(worktree).git("push", "-q", "-u", "origin", branch)
+    pr = gh.create_pr(branch, commits.release_title(plan.version), pr_body(n, plan))
+    return {
+        "version": plan.version,
+        "from": plan.current,
+        "level": plan.level,
+        "computed": plan.computed,
+        "previous_tag": plan.previous,
+        "issue": n,
+        "branch": branch,
+        "worktree": str(worktree),
+        "pr": pr,
+        "resumed": filed is not None,
+    }
+
+
+def dispatch(argv: list[str], cwd: Path, gh: GitHub | None) -> dict[str, Any]:
     match argv:
+        case []:
+            return prepare(cwd, gh, None)
+        case ["--level", level] if level in LEVELS:
+            return prepare(cwd, gh, Level(level))
         case ["publish", commit, "--before", before] if SHA.fullmatch(commit) and (
             SHA.fullmatch(before) or NO_COMMIT.fullmatch(before)
         ):
@@ -238,13 +561,16 @@ def dispatch(argv: list[str], cwd: Path) -> dict[str, Any]:
             raise RefusalError(ErrorCode.USAGE, "Unknown arguments.", USAGE)
 
 
-def execute(argv: list[str], cwd: Path) -> dict[str, Any]:
+def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, Any]:
+    then = RERUN if argv[:1] == ["publish"] else AGAIN
     try:
-        return {"ok": True, **dispatch(argv, cwd)}
+        return {"ok": True, **dispatch(argv, cwd, gh)}
     except RefusalError as e:
         return {"ok": False, "error": e.code, "message": e.message, "hint": e.hint}
-    except CommandFailedError as e:
-        return {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e), "hint": f"Read git's error. {RERUN}"}
+    except issue.RefusalError as e:  # from starting the release's issue, as issue.py start refuses it
+        return {"ok": False, "error": e.code, "message": e.message, "hint": e.hint or f"Read the message. {then}"}
+    except (CommandFailedError, issue.CommandFailedError) as e:
+        return {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e), "hint": f"Read the error. {then}"}
     except Exception as e:  # the caller gets an envelope, never a traceback
         return {
             "ok": False,

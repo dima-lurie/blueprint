@@ -1,16 +1,22 @@
 import json
+import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 
 import release
-from release import MANIFEST, execute, release_notes
+import issue
+from issue import Issue
+from release import MANIFEST, CommandFailedError, execute, release_notes
+from tests.scripts.support import FakeGitHub, FakePR
 
 REPO = Path(__file__).parents[2]
 ZERO = "0" * 40
+
+pytestmark = pytest.mark.usefixtures("isolated_git")
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -24,7 +30,9 @@ class World:
     dev: Path  # where PRs are squash-merged into main
     runs: int = 0
 
-    def land(self, title: str, version: str | None = None, description: str = "the plugin") -> str:
+    def land(
+        self, title: str, version: str | None = None, description: str = "the plugin", path: str = "work.txt"
+    ) -> str:
         if version is not None or description != "the plugin":
             manifest = self.dev / MANIFEST
             data = json.loads(manifest.read_text()) if manifest.exists() else {}
@@ -34,7 +42,8 @@ class World:
             manifest.parent.mkdir(parents=True, exist_ok=True)
             manifest.write_text(json.dumps(data, indent=2) + "\n")
         else:
-            (self.dev / "work.txt").write_text(title)
+            (self.dev / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.dev / path).write_text(title)
         git(self.dev, "add", "-A")
         git(self.dev, "commit", "-q", "-m", title)
         git(self.dev, "push", "-q", "origin", "main")
@@ -282,7 +291,6 @@ def test_a_commit_the_repository_does_not_have_is_refused(world):
 @pytest.mark.parametrize(
     "argv",
     [
-        [],
         ["publish"],
         ["publish", "a" * 40],
         ["publish", "a" * 40, "--before"],
@@ -298,6 +306,7 @@ def test_other_arguments_are_refused(tmp_path, argv):
     reply = execute(argv, tmp_path)
     assert reply["error"] == "usage"
     assert "release.py publish <commit> --before <sha>" in reply["hint"]
+    assert "--level patch|minor|major" in reply["hint"]
 
 
 def test_a_crash_is_reported_as_internal(world, monkeypatch):
@@ -320,3 +329,427 @@ def test_the_script_runs_as_a_file_as_the_workflow_runs_it(world):
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert json.loads(proc.stdout)["tag"] == "blueprint--v0.2.0"
+
+
+# The release PR: `uv run scripts/release.py [--level patch|minor|major]`
+
+
+@dataclass
+class FakeHub(FakeGitHub, release.GitHub):
+    """GitHub as release.py sees it: issue.py's fake, plus filing issues and opening PRs."""
+
+    issue_bodies: dict[int, str] = field(default_factory=dict)
+    fail_pr: int = 0  # how many PRs to refuse before one is opened
+
+    def open_issues(self) -> list[Issue]:
+        return [self.issue(n) for n, (state, _) in self.issues.items() if state == "OPEN"]
+
+    def open_prs(self) -> list[tuple[int, str]]:
+        return [(p.number, p.title) for p in self.prs if p.state == "OPEN"]
+
+    def create_issue(self, title: str, body: str) -> int:
+        n = max([*self.issues, 100]) + 1
+        self.calls.append(f"create issue {n}")
+        self.issues[n] = ("OPEN", "")
+        self.titles[n] = title
+        self.issue_bodies[n] = body
+        return n
+
+    def create_pr(self, branch: str, title: str, body: str) -> int:
+        if self.fail_pr:
+            self.fail_pr -= 1
+            raise CommandFailedError(["gh", "pr", "create"], "HTTP 502")
+        n = max([p.number for p in self.prs] + [*self.issues, 100]) + 1
+        self.calls.append(f"create pr {n}")
+        closes = re.match(r"Closes #([0-9]+)\.", body)
+        head = git(self.origin, "rev-parse", branch)
+        self.prs.append(FakePR(n, branch, "OPEN", head, int(closes[1]) if closes else 0, title, body))
+        return n
+
+
+@pytest.fixture
+def hub(world: World, monkeypatch: pytest.MonkeyPatch) -> FakeHub:
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)  # set when CI runs these tests
+    world.land("chore: the CLI", path="plugin/cli/run.py")
+    return FakeHub(origin=world.origin)
+
+
+def user_checkout(world: World) -> Path:
+    main = world.tmp / "blueprint"
+    if not main.exists():
+        git(world.tmp, "clone", "-q", str(world.origin), str(main))
+    return main
+
+
+def prepare(world: World, hub: FakeHub, *argv: str) -> dict:
+    return execute(list(argv), user_checkout(world), hub)
+
+
+def released(world: World, version: str, n: int = 50) -> str:
+    sha = world.land(f"chore(release): {version} (#{n})", version=version)
+    git(world.origin, "tag", f"blueprint--v{version}", sha)
+    return sha
+
+
+def change_plugin(world: World, title: str) -> str:
+    return world.land(title, path=f"plugin/cli/{len(world.tags())}-{abs(hash(title))}.py")
+
+
+def test_the_first_release_needs_a_level_and_the_hint_says_so(world, hub):
+    world.land("feat(unit): create units (#92)")
+
+    reply = prepare(world, hub)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "level_needed"
+    assert "no release yet" in reply["message"]
+    assert "--level" in reply["hint"]
+    assert "first release" in reply["hint"]
+    assert hub.calls == []
+
+
+def test_the_first_release_with_a_level_files_the_issue_starts_it_and_opens_the_draft_pr(world, hub):
+    world.land("feat(unit): create units (#92)")
+    world.land("Contract rule C5 (#72)")
+
+    reply = prepare(world, hub, "--level", "minor")
+
+    assert reply["ok"] is True, reply
+    n = reply["issue"]
+    branch = f"{n}-release-0-2-0"
+    worktree = world.tmp / "blueprint-worktrees" / f"blueprint-{branch}"
+    assert reply == {
+        "ok": True,
+        "version": "0.2.0",
+        "from": "0.1.0",
+        "level": "minor",
+        "computed": None,
+        "previous_tag": None,
+        "issue": n,
+        "branch": branch,
+        "worktree": str(worktree),
+        "pr": reply["pr"],
+        "resumed": False,
+    }
+    # The chore issue, started as issue.py start does.
+    assert hub.titles[n] == "Release 0.2.0"
+    assert hub.issue_bodies[n].startswith("### What and why\n\nRelease 0.2.0 of the plugin, from 0.1.0: a minor step")
+    assert hub.calls == [f"create issue {n}", f"develop {n} {branch}", f"create pr {reply['pr']}"]
+    assert hub.status == {n: "In Progress"}
+    assert '"session": "s-1"' in hub.bodies(n)[0]
+    assert git(worktree, "branch", "--show-current") == branch
+    # One commit on the branch, pushed, that changes the version line alone.
+    assert git(world.origin, "log", "--format=%s", f"main..{branch}").splitlines() == ["chore(release): 0.2.0"]
+    diff = git(world.origin, "diff", "--unified=0", "main", branch)
+    assert [line for line in diff.splitlines() if line[:1] in "+-" and line[:3] not in {"+++", "---"}] == [
+        '-  "version": "0.1.0"',
+        '+  "version": "0.2.0"',
+    ]
+    # The draft PR, linked to the issue, listing the changes.
+    [pr] = hub.prs
+    assert (pr.number, pr.branch, pr.title, pr.closes) == (reply["pr"], branch, "chore(release): 0.2.0", n)
+    assert pr.body.startswith(f"Closes #{n}.\n\nRelease 0.2.0 of the plugin, from 0.1.0: a minor step, chosen with")
+    assert "blueprint--v0.2.0" in pr.body
+    assert "## feat\n\n- unit: create units (#92)" in pr.body
+    assert "## other\n\n- Contract rule C5 (#72)" in pr.body
+
+
+@pytest.mark.parametrize(
+    ("titles", "version", "computed"),
+    [
+        (["fix: refuse an empty name (#5)"], "0.2.1", "patch"),
+        (["feat: a command (#5)"], "0.3.0", "minor"),
+        (["fix: a (#5)", "feat: b (#6)", "fix: c (#7)"], "0.3.0", "minor"),
+        (["feat(cli)!: drop a field (#5)"], "0.3.0", "minor"),
+        (["fix: a (#5)", "refactor!: move the store (#6)"], "0.3.0", "minor"),
+        (["fix: a (#5)", "docs: b (#6)", "Free text (#7)", "Merge branch 'main' into 5-a"], "0.2.1", "patch"),
+    ],
+)
+def test_the_step_before_1_0_0(world, hub, titles, version, computed):
+    released(world, "0.2.0")
+    for title in titles:
+        change_plugin(world, title)
+
+    reply = prepare(world, hub)
+
+    assert reply["ok"] is True, reply
+    assert (reply["version"], reply["computed"], reply["level"]) == (version, computed, computed)
+    assert reply["previous_tag"] == "blueprint--v0.2.0"
+    assert f"a {computed} step, as the titles since blueprint--v0.2.0 give it" in hub.prs[0].body
+
+
+@pytest.mark.parametrize(
+    ("titles", "version", "computed"),
+    [
+        (["fix: a (#5)"], "1.0.1", "patch"),
+        (["fix: a (#5)", "feat: b (#6)"], "1.1.0", "minor"),
+        (["feat!: drop a field (#5)", "fix: a (#6)"], "2.0.0", "major"),
+        (["fix(cli)!: a reply that changes shape (#5)"], "2.0.0", "major"),
+    ],
+)
+def test_the_step_from_1_0_0(world, hub, titles, version, computed):
+    released(world, "1.0.0")
+    for title in titles:
+        change_plugin(world, title)
+
+    reply = prepare(world, hub)
+
+    assert (reply["version"], reply["computed"]) == (version, computed), reply
+
+
+@pytest.mark.parametrize(("level", "version"), [("patch", "0.2.1"), ("minor", "0.3.0"), ("major", "1.0.0")])
+def test_the_level_overrides_the_step_the_titles_give(world, hub, level, version):
+    released(world, "0.2.0")
+    change_plugin(world, "feat: a command (#5)")
+
+    reply = prepare(world, hub, "--level", level)
+
+    assert reply["ok"] is True, reply
+    assert (reply["version"], reply["computed"], reply["level"]) == (version, "minor", level)
+    how = (
+        "as the titles since blueprint--v0.2.0 give it"
+        if level == "minor"
+        else "chosen with `--level` (the titles give minor)"
+    )
+    assert f"a {level} step, {how}" in hub.prs[0].body
+
+
+def test_a_release_of_refactors_alone_needs_a_level(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "refactor(store): one file per unit (#5)")
+
+    reply = prepare(world, hub)
+    assert reply["error"] == "level_needed"
+    assert "since blueprint--v0.2.0" in reply["message"]
+    assert "--level" in reply["hint"]
+    assert hub.calls == []
+
+    reply = prepare(world, hub, "--level", "patch")
+    assert (reply["version"], reply["computed"]) == ("0.2.1", None), reply
+
+
+def test_nothing_changed_under_plugin_is_refused_whatever_the_level(world, hub):
+    released(world, "0.2.0")
+    world.land("feat: a script (#5)", path="scripts/x.py")
+    world.land("docs: a page (#6)", path="notes/x.md")
+
+    for argv in ([], ["--level", "patch"]):
+        reply = prepare(world, hub, *argv)
+        assert reply["error"] == "nothing_to_release", reply
+        assert "blueprint--v0.2.0" in reply["message"]
+        assert reply["hint"]
+    assert hub.calls == []
+
+
+def test_an_open_release_pr_is_refused(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    hub.prs.append(FakePR(60, "60-release-0-2-1", "OPEN", "0" * 40, 60, "chore(release): 0.2.1"))
+    hub.prs.append(FakePR(61, "61-other", "OPEN", "0" * 40, 61, "chore(releases): 0.2.1"))
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "release_pr_open"
+    assert "#60" in reply["message"]
+    assert "#61" not in reply["message"]
+    assert reply["hint"]
+    assert hub.calls == []
+
+
+def test_a_second_run_is_refused_while_the_first_ones_pr_is_open(world, hub):
+    change_plugin(world, "feat: a (#5)")
+    first = prepare(world, hub, "--level", "minor")
+    assert first["ok"] is True, first
+    calls = list(hub.calls)
+
+    again = prepare(world, hub, "--level", "minor")
+
+    assert again["error"] == "release_pr_open"
+    assert f"#{first['pr']}" in again["message"]
+    assert hub.calls == calls
+
+
+def test_a_run_that_stopped_before_its_pr_is_finished_by_the_next_run(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    hub.fail_pr = 1
+
+    failed = prepare(world, hub)
+    assert failed["error"] == "command_failed"
+    assert "HTTP 502" in failed["message"]
+    assert "again finishes" in failed["hint"]
+
+    reply = prepare(world, hub)
+
+    assert reply["ok"] is True, reply
+    assert reply["resumed"] is True
+    n = reply["issue"]
+    assert [t for t in hub.titles.values() if t.startswith("Release")] == ["Release 0.2.1"]
+    assert hub.calls == [f"create issue {n}", f"develop {n} {n}-release-0-2-1", f"create pr {reply['pr']}"]
+    assert git(world.origin, "log", "--format=%s", f"main..{n}-release-0-2-1").splitlines() == ["chore(release): 0.2.1"]
+    assert len(hub.bodies(n)) == 1  # one claim
+
+
+def test_a_run_that_stopped_inside_start_is_finished_by_the_next_run(world, hub, monkeypatch):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    set_status = FakeHub.set_status
+
+    def down(self: FakeHub, n: int, status: str) -> None:
+        raise issue.CommandFailedError(["gh", "project", "item-edit"], "HTTP 502")
+
+    monkeypatch.setattr(FakeHub, "set_status", down)
+    failed = prepare(world, hub)
+    assert failed["error"] == "command_failed"
+    assert "again finishes" in failed["hint"]
+    monkeypatch.setattr(FakeHub, "set_status", set_status)
+
+    reply = prepare(world, hub)
+
+    assert reply["ok"] is True, reply
+    assert hub.status == {reply["issue"]: "In Progress"}
+    assert git(world.origin, "log", "--format=%s", f"main..{reply['branch']}").splitlines() == ["chore(release): 0.2.1"]
+
+
+def test_a_stopped_run_held_by_another_session_is_refused(world, hub, monkeypatch):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    hub.fail_pr = 1
+    assert prepare(world, hub)["error"] == "command_failed"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-2")
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "claimed"
+    assert "s-1" in reply["message"]
+    assert "issue.py claim" in reply["hint"]
+    assert hub.prs == []
+
+
+def test_a_stopped_run_whose_worktree_has_changes_is_refused(world, hub, monkeypatch):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+
+    def down(self: FakeHub, n: int, status: str) -> None:
+        raise issue.CommandFailedError(["gh", "project", "item-edit"], "HTTP 502")
+
+    monkeypatch.setattr(FakeHub, "set_status", down)
+    failed = prepare(world, hub)
+    assert failed["error"] == "command_failed"
+    monkeypatch.undo()
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
+    [n] = [n for n, t in hub.titles.items() if t == "Release 0.2.1"]
+    worktree = world.tmp / "blueprint-worktrees" / f"blueprint-{n}-release-0-2-1"
+    (worktree / "stray.txt").write_text("left behind\n")
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "dirty_worktree"
+    assert str(worktree) in reply["message"]
+    assert reply["hint"]
+    assert hub.prs == []
+
+
+def test_an_open_release_issue_for_another_version_is_refused(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    hub.issues[70] = ("OPEN", "")
+    hub.titles[70] = "Release 0.3.0"
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "release_issue_open"
+    assert "#70 (Release 0.3.0)" in reply["message"]
+    assert "--level" in reply["hint"]
+    assert "not planned" in reply["hint"]
+    assert hub.calls == []
+
+
+def test_a_version_merged_but_not_published_is_refused(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    world.land("chore(release): 0.2.1 (#6)", version="0.2.1")  # the Release workflow did not tag it
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "unreleased_version"
+    assert "0.2.1" in reply["message"]
+    assert "blueprint--v0.2.0" in reply["message"]
+    assert "release.yml" in reply["hint"]
+    assert hub.calls == []
+
+
+def test_a_tag_off_main_for_the_next_version_is_refused(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    side = world.checkout()
+    git(side, "switch", "-q", "-c", "side")
+    git(side, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "not on main")
+    git(side, "push", "-q", "origin", "side")
+    git(world.origin, "tag", "blueprint--v0.2.1", "side")
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "tag_exists"
+    assert "blueprint--v0.2.1" in reply["message"]
+    assert "--level" in reply["hint"]
+    assert hub.calls == []
+
+
+@pytest.mark.parametrize("version", ["0.2", "v0.2.0"])
+def test_a_version_on_main_that_is_not_major_minor_patch_is_refused(world, hub, version):
+    world.land("chore: a broken version (#5)", version=version)
+
+    reply = prepare(world, hub, "--level", "patch")
+
+    assert reply["error"] == "bad_version"
+    assert "chore(release)" in reply["hint"]
+    assert hub.calls == []
+
+
+def test_a_run_in_a_github_workflow_is_refused(world, hub, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+
+    reply = prepare(world, hub, "--level", "patch")
+
+    assert reply["error"] == "in_workflow"
+    assert "user's machine" in reply["hint"]
+    assert hub.calls == []
+
+
+def test_a_closing_keyword_in_a_title_does_not_close_that_issue(world, hub):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: closes #12 when the store is empty (#5)")
+    change_plugin(world, "fix(cli): Resolves: dima-lurie/other#3 too (#6)")
+
+    reply = prepare(world, hub)
+
+    body = hub.prs[0].body
+    assert reply["ok"] is True, reply
+    assert "closes `#12` when" in body
+    assert "Resolves: `dima-lurie/other#3` too" in body
+    assert re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+[\w./-]*#\d+", body) == [
+        f"Closes #{reply['issue']}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--level"],
+        ["--level", "huge"],
+        ["--level", "Minor"],
+        ["--level=minor"],
+        ["--level", "minor", "--level", "patch"],
+        ["--level", "minor", "extra"],
+        ["extra"],
+        ["-l", "minor"],
+        ["--lev", "minor"],
+    ],
+)
+def test_other_arguments_of_the_release_pr_are_refused(world, hub, argv):
+    reply = prepare(world, hub, *argv)
+    assert reply["error"] == "usage"
+    assert "--level patch|minor|major" in reply["hint"]
+    assert hub.calls == []
