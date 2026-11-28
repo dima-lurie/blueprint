@@ -5,10 +5,13 @@ from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.outline import store
-from blueprint.outline.model import Outline
-from blueprint.outline.places import problems, required_places
+from blueprint.outline.model import Outline, place_name
+from blueprint.outline.places import applied, problems, required_places
 from blueprint.record import store as records
 from blueprint.shared import repo
+from blueprint.topics.model import Topic, TypeName
+from blueprint.unit.model import kind_order
+from blueprint.unit.store import Faulty, read_units, unit_numbers
 
 SCHEMA = Usage("blueprint outline schema")
 REVISE = Usage(
@@ -33,6 +36,41 @@ def written() -> Outline:
         ) from None
 
 
+def held_marks(new: Outline, placed: dict[str, tuple[str, str | None]]) -> list[str]:
+    found = []
+    for index, mark in enumerate(new.not_applicable):
+        # A mark on a topic covers its sections, so a unit anywhere under the topic holds it.
+        there = [
+            number
+            for number, (topic, section) in placed.items()
+            if topic == mark.topic and mark.section in {None, section}
+        ]
+        if there:
+            found.append(f"not_applicable.{index}: {place_name(mark.topic, mark.section)} has units {', '.join(there)}")
+    return found
+
+
+def held_sections(
+    types: list[TypeName], new: Outline, old: Outline | Faulty, placed: dict[str, tuple[str, str | None]]
+) -> list[str]:
+    after = applied(types, new).topics
+    # When the outline it replaces cannot be read, any section a unit names may have been declared there.
+    before = None if isinstance(old, Faulty) else {(declared.topic.value, declared.name) for declared in old.sections}
+    removed: dict[tuple[str, str], list[str]] = {}
+    for number, (topic, section) in placed.items():
+        if section is None or topic not in set(Topic) or Topic(topic) not in after:
+            continue
+        if section in {slot.name for slot in after[Topic(topic)]} or (
+            before is not None and (topic, section) not in before
+        ):
+            continue
+        removed.setdefault((topic, section), []).append(number)
+    return [
+        f"sections: {topic} / {section} is left out, but units {', '.join(numbers)} sit in it"
+        for (topic, section), numbers in removed.items()
+    ]
+
+
 def revise(args: list[str]) -> dict[str, object]:
     short_name = parse(args, REVISE).positional
     records.check_short_name(short_name)
@@ -52,6 +90,18 @@ def revise(args: list[str]) -> dict[str, object]:
                     f"The record's types ({', '.join(record.types)}) require: "
                     f"{required_places(record.types).listed()}. A section is declared under one of these topics; "
                     "a mark is put on one of these topics or sections.",
+                )
+            units = read_units(folder, unit_numbers(folder))
+            placed = dict(sorted(units.places().items(), key=lambda item: kind_order(item[0])))
+            held = held_marks(outline, placed) + held_sections(
+                record.types, outline, store.read_outline(folder, record.types), placed
+            )
+            if held:
+                raise RefusalError(
+                    ErrorCode.CONFLICT,
+                    f"The outline was not revised. {'; '.join(held)}.",
+                    f"A place that holds units can be neither marked nor removed. Move each unit first with "
+                    f"`blueprint unit revise {short_name} --unit <number>`, or keep the place as it is.",
                 )
             store.write_outline(folder, outline)
     return {"outline": outline.stored(), "folder": str(folder)}

@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from blueprint.cli.reply import field_errors
 from blueprint.outline.model import Outline
-from blueprint.outline.places import problems
+from blueprint.outline.places import Places, applied, problems, required_places
 from blueprint.shared import repo
 from blueprint.topics.model import TypeName
 from blueprint.unit.store import Faulty, as_far_as_read
@@ -38,6 +38,11 @@ def read_outline(folder: Path, types: list[TypeName]) -> Outline | Faulty:
     if found:
         return Faulty("; ".join(found), outline.stored())
     return outline
+
+
+def places_of(outline: Outline | Faulty, types: list[TypeName]) -> Places:
+    # A faulty outline does not block the record: its places are then those its types give it.
+    return required_places(types) if isinstance(outline, Faulty) else applied(types, outline)
 
 
 def write_outline(folder: Path, outline: Outline) -> None:

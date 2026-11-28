@@ -35,6 +35,18 @@ class Units:
                 found[number] = title
         return found
 
+    def places(self) -> dict[str, tuple[str, str | None]]:
+        # Where each unit says it sits, a faulty one too when its file still names a topic.
+        found: dict[str, tuple[str, str | None]] = {
+            number: (unit.topic.value, unit.section) for number, unit in self.sound.items() if unit.topic is not None
+        }
+        for number, unit in self.faulty.items():
+            content = unit.content if isinstance(unit.content, dict) else {}
+            topic, section = content.get("topic"), content.get("section")
+            if isinstance(topic, str):
+                found[number] = (topic, section if isinstance(section, str) else None)
+        return found
+
     def id_of(self, number: str) -> str | None:
         if number in self.sound:
             return self.sound[number].id
