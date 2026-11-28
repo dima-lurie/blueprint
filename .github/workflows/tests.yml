@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3  # no moving major tag
-      # The same files the local hooks run, so local and CI checks cannot drift (agent-contracts/code.md C4).
+      # The same files a developer runs, pre-commit as a hook and pytest by hand, so local and CI checks cannot drift
+      # (agent-contracts/code.md C4).
       - run: .githooks/pre-commit  # ruff format, ruff check, ty
-      - run: .githooks/pre-push  # pytest
+      - run: .githooks/pytest

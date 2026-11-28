@@ -1,0 +1,7 @@
+#!/bin/sh
+# The tests, as the check `tests` runs them in CI (agent-contracts/code.md C4); run it by hand the same way.
+# Not a hook: git never runs a file of this name.
+. "$(dirname "$0")/isolate.sh"
+echo "== pytest"
+# No terminal input: a test's subprocess that reads standard input gets none, as in CI.
+uv run --locked pytest </dev/null
