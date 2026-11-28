@@ -384,7 +384,12 @@ def test_a_title_that_reads_like_a_merge_is_not_exempt(world):
 
 @pytest.mark.parametrize(
     ("message", "error"),
-    [("Add the checker", "not_conventional"), ("perf: faster", "unknown_type"), ("", "no_message")],
+    [
+        ("Add the checker", "not_conventional"),
+        ("perf: faster", "unknown_type"),
+        ("", "no_message"),
+        ("Merge branch of anything, with one parent", "not_conventional"),
+    ],
 )
 def test_a_commit_made_under_the_rule_is_judged(world, message, error):
     world.commit("chore: one")

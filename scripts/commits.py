@@ -200,6 +200,16 @@ class Commits:
     before_rule: list[str] = field(default_factory=list)
 
 
+def judge_one_parent(message: str) -> None:
+    subject = first_line(message)
+    if parse(subject).merge:  # one parent, so not a merge, whatever its message says
+        raise RefusalError(
+            ErrorCode.NOT_CONVENTIONAL,
+            f"`{subject}` is not a Conventional Commit; a commit with one parent is not a merge.",
+            f"Write it as {FORM}, {EXAMPLE}. The type is one of: {TYPES}.",
+        )
+
+
 def judge_commits(gh: GitHub, n: int, problems: list[RefusalError]) -> Commits:
     seen = Commits()
     for commit in gh.commits(n):
@@ -207,7 +217,7 @@ def judge_commits(gh: GitHub, n: int, problems: list[RefusalError]) -> Commits:
             seen.merges.append(commit.sha)
             continue
         try:
-            parse(first_line(commit.message))
+            judge_one_parent(commit.message)
         except RefusalError as e:
             if not gh.has_hook(commit.sha):  # only a failing commit is looked up
                 seen.before_rule.append(commit.sha)
