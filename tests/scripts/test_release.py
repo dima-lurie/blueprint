@@ -720,11 +720,11 @@ def test_a_stopped_run_whose_worktree_has_changes_is_refused(world, hub, monkeyp
     def down(self: FakeHub, n: int, status: str) -> None:
         raise issue.CommandFailedError(["gh", "project", "item-edit"], "HTTP 502")
 
-    monkeypatch.setattr(FakeHub, "set_status", down)
-    failed = prepare(world, hub)
+    # A context of its own: undoing the test's monkeypatch would also undo what the hub fixture set.
+    with monkeypatch.context() as broken:
+        broken.setattr(FakeHub, "set_status", down)
+        failed = prepare(world, hub)
     assert failed["error"] == "command_failed"
-    monkeypatch.undo()
-    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
     [n] = [n for n, t in hub.titles.items() if t == "Release 0.2.1"]
     worktree = world.tmp / "blueprint-worktrees" / f"blueprint-{n}-release-0-2-1"
     (worktree / "stray.txt").write_text("left behind\n")
