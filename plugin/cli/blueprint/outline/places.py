@@ -30,13 +30,13 @@ class Places:
             return f"{place_name(topic, section)} is marked not applicable"
         return None
 
-    def listed(self) -> str:
-        names = [
-            place_name(topic, section)
-            for topic, slots in self.topics.items()
-            for section in (None, *(slot.name for slot in slots))
-            if self.marked(topic, section) is None
+    def order(self) -> list[tuple[Topic, str | None]]:
+        return [
+            (topic, section) for topic, slots in self.topics.items() for section in (None, *(s.name for s in slots))
         ]
+
+    def listed(self) -> str:
+        names = [place_name(*place) for place in self.order() if self.marked(*place) is None]
         return ", ".join(names) or "none"
 
 

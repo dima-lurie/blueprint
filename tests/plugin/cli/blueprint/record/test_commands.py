@@ -93,7 +93,7 @@ def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     code, reply = cli("record", "show", "auth", *flags)
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "units", "next"}
+    assert set(reply) == {"ok", "record", "folder", "units", "outline", "missing", "next"}
     assert reply["units"] == {"D001": {"id": "D001.01"} | UNIT}
 
 
@@ -102,7 +102,7 @@ def test_the_text_format_replaces_the_units_with_text(repo, cli):
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
     assert set(reply) == {"ok", "record", "folder", "text", "next"}
-    assert reply["text"] == "auth: Sign-in (planned)"
+    assert reply["text"] == "auth: Sign-in (planned)\n\nMissing: purpose, scope, interface, interface / failure, data"
 
 
 @pytest.mark.parametrize("shape", ["xml", "JSON", "markdown", ""])

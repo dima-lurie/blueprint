@@ -7,12 +7,14 @@ from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
+from blueprint.outline import store as outlines
 from blueprint.record import store
+from blueprint.record.coverage import cover
 from blueprint.record.model import NewRecord
-from blueprint.record.text import as_text
+from blueprint.record.text import flat_text, outline_text
 from blueprint.shared import repo
 from blueprint.topics.model import TYPES, TypeName
-from blueprint.unit.store import check_numbers, read_units, unit_numbers
+from blueprint.unit.store import Faulty, Units, check_numbers, read_units, unit_numbers
 
 SCHEMA_COMMAND = "blueprint record schema"
 SCHEMA = Usage(f"{SCHEMA_COMMAND} [--type <name>]...", lists=frozenset({"type"}))
@@ -101,16 +103,35 @@ def show(args: list[str]) -> dict[str, object]:
     short_name = parsed.positional
     store.check_short_name(short_name)
     shape = chosen_format(parsed.singles.get("format", Format.JSON))
+    flat = bool(parsed.lists["unit"])
     root = repo.repo_root()
     folder = store.record_folder(root, short_name)
     with repo.file_errors_refused():
         loaded = store.load(root, short_name)
-        units = read_units(folder, wanted_units(parsed.lists["unit"], unit_numbers(folder), folder))
+        present = unit_numbers(folder)
+        asked = wanted_units(parsed.lists["unit"], present, folder)
+        # Coverage counts every unit of the record, also when --unit narrows the units returned.
+        every = read_units(folder, present)
+        outline = outlines.read_outline(folder, loaded.types)
+    units = Units(
+        {number: every.sound[number] for number in asked if number in every.sound},
+        {number: every.faulty[number] for number in asked if number in every.faulty},
+    )
+    coverage = cover(outlines.places_of(outline, loaded.types), every.sound)
     shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
-    shown |= units.faulty_fields(short_name, with_content=bool(parsed.lists["unit"]))
+    shown |= units.faulty_fields(short_name, with_content=flat)
+    shown |= coverage.misplaced_fields(short_name) | outlines.faulty_fields(outline, short_name)
     if shape is Format.TEXT:
-        return shown | {"text": as_text(loaded, units.sound, list(units.faulty), flat=bool(parsed.lists["unit"]))}
-    return shown | {"units": {number: unit.stored() for number, unit in units.sound.items()}}
+        faulty = list(units.faulty)
+        text = (
+            flat_text(loaded, units.sound, faulty)
+            if flat
+            else outline_text(loaded, coverage, faulty, outline_faulty=isinstance(outline, Faulty))
+        )
+        return shown | {"text": text}
+    return (
+        shown | {"units": {number: unit.stored() for number, unit in units.sound.items()}} | coverage.outline_fields()
+    )
 
 
 COMMANDS = [

@@ -36,13 +36,20 @@ def read_outline(folder: Path, types: list[TypeName]) -> Outline | Faulty:
     # A file changed by hand is held to the checks of outline revise as well.
     found = problems(types, outline)
     if found:
-        return Faulty("; ".join(found), outline.stored())
+        return Faulty("; ".join(found), as_far_as_read(data))
     return outline
 
 
 def places_of(outline: Outline | Faulty, types: list[TypeName]) -> Places:
     # A faulty outline does not block the record: its places are then those its types give it.
     return required_places(types) if isinstance(outline, Faulty) else applied(types, outline)
+
+
+def faulty_fields(outline: Outline | Faulty, short_name: str) -> dict[str, object]:
+    # The file is small, and the agent needs what it holds to repair it.
+    if not isinstance(outline, Faulty):
+        return {}
+    return {"faulty_outline": {"problems": outline.problems, "fix": fix(short_name), "content": outline.content}}
 
 
 def write_outline(folder: Path, outline: Outline) -> None:
