@@ -151,7 +151,7 @@ def check_version(version: str | None, old: str | None, commit: str) -> str:
         raise RefusalError(
             ErrorCode.BAD_VERSION,
             f"`version` in {MANIFEST} at {commit[:12]} is {json.dumps(version)}, not <major>.<minor>.<patch>.",
-            f"Set it to a version such as 0.2.0 in a new PR. {RERUN}",
+            "Set it to a version such as 0.2.0 in a new PR; its merge runs the release again.",
         )
     old_number = parse_version(old)
     if old_number is not None and number < old_number:
