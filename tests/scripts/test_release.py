@@ -612,6 +612,92 @@ def test_a_run_that_stopped_inside_start_is_finished_by_the_next_run(world, hub,
     assert git(world.origin, "log", "--format=%s", f"main..{reply['branch']}").splitlines() == ["chore(release): 0.2.1"]
 
 
+# owner.name fails on its first call, before or after doing its work.
+def stop_once(monkeypatch: pytest.MonkeyPatch, owner: type, name: str, *, before: bool = True) -> None:
+    real = getattr(owner, name)
+    calls = []
+
+    def once(self: object, *args: object) -> object:
+        calls.append(args)
+        if len(calls) > 1:
+            return real(self, *args)
+        if not before:
+            real(self, *args)
+        raise issue.CommandFailedError([name], "HTTP 502")
+
+    monkeypatch.setattr(owner, name, once)
+
+
+def stop_at_worktree_add(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = issue.Repo.git
+    stopped = []
+
+    def git_(self: issue.Repo, *args: str) -> str:
+        if args[:2] == ("worktree", "add") and not stopped:
+            stopped.append(args)
+            raise issue.CommandFailedError(["git", *args], "fatal: could not create the worktree")
+        return real(self, *args)
+
+    monkeypatch.setattr(issue.Repo, "git", git_)
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        "before develop",  # the issue is filed, no branch yet
+        "after develop",  # the branch is on GitHub, not fetched
+        "at worktree add",  # the branch is fetched, no worktree
+        "before the claim",  # the worktree is there, no claim yet
+    ],
+)
+def test_a_run_stopped_while_starting_its_issue_is_finished_by_the_next_run(world, hub, monkeypatch, point):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    with monkeypatch.context() as m:
+        if point == "before develop":
+            stop_once(m, FakeHub, "develop")
+        elif point == "after develop":
+            stop_once(m, FakeHub, "develop", before=False)
+        elif point == "at worktree add":
+            stop_at_worktree_add(m)
+        else:
+            stop_once(m, FakeHub, "add_comment")
+        failed = prepare(world, hub)
+    assert failed["error"] == "command_failed", failed
+
+    reply = prepare(world, hub)
+
+    assert reply["ok"] is True, reply
+    n = reply["issue"]
+    assert [t for t in hub.titles.values() if t.startswith("Release")] == ["Release 0.2.1"]
+    assert (
+        git(world.origin, "for-each-ref", "--format=%(refname:lstrip=2)", f"refs/heads/{n}-*") == f"{n}-release-0-2-1"
+    )
+    assert git(world.origin, "log", "--format=%s", f"main..{n}-release-0-2-1").splitlines() == ["chore(release): 0.2.1"]
+    assert [(p.number, p.closes) for p in hub.prs] == [(reply["pr"], n)]
+    assert len(hub.bodies(n)) == 1  # one claim
+    assert '"session": "s-1"' in hub.bodies(n)[0]
+    assert hub.status == {n: "In Progress"}
+    worktree = Path(reply["worktree"])
+    assert git(worktree, "branch", "--show-current") == f"{n}-release-0-2-1"
+
+
+def test_a_stopped_run_whose_worktree_path_is_taken_is_refused(world, hub, monkeypatch):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    with monkeypatch.context() as m:
+        stop_at_worktree_add(m)
+        assert prepare(world, hub)["error"] == "command_failed"
+    [n] = [n for n, t in hub.titles.items() if t == "Release 0.2.1"]
+    (world.tmp / "blueprint-worktrees" / f"blueprint-{n}-release-0-2-1").mkdir(parents=True)
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "path_exists"
+    assert reply["hint"]
+    assert hub.prs == []
+
+
 def test_a_stopped_run_held_by_another_session_is_refused(world, hub, monkeypatch):
     released(world, "0.2.0")
     change_plugin(world, "fix: a (#5)")

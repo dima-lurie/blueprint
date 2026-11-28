@@ -469,12 +469,30 @@ def pr_body(n: int, plan: Plan) -> str:
     )
 
 
+# An earlier run made the release's branch and stopped before its worktree: start would refuse the branch,
+# which has no PR yet, so its worktree is added here.
+def add_worktree(starter: issue.Repo, branch: str) -> Path:
+    path = starter.worktree_path(branch)
+    if path.exists():
+        raise issue.RefusalError(
+            issue.ErrorCode.PATH_EXISTS,
+            f"{path} already exists, and is not the worktree of {branch}",
+            hint="look at what is in it and remove it, then run this again",
+        )
+    # issue_branches has just fetched it; a branch only on origin is checked out tracking it.
+    starter.worktrees_dir.mkdir(exist_ok=True)
+    starter.git("worktree", "add", "-q", str(path), branch)
+    return path
+
+
 def start_issue(starter: issue.Repo, gh: GitHub, n: int, slug: str) -> Path:
     branch = f"{n}-{slug}"
     worktree = starter.worktree_of(branch)
     if worktree is None:
-        issue.start(starter, gh, n, slug)
-        return starter.worktree_path(branch)
+        if branch not in starter.issue_branches(n):
+            issue.start(starter, gh, n, slug)
+            return starter.worktree_path(branch)
+        worktree = add_worktree(starter, branch)
     # An earlier run started it and stopped: it is taken up only by the session that holds its claim, and
     # the steps of start after the worktree are done again, as they may not have been.
     holder = issue.held(issue.find_claim(gh, n))
