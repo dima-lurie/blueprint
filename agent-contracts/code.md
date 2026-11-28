@@ -30,12 +30,12 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
 
-## C4. Done means ruff, ty and pytest pass, checked the same way locally and in CI
+## C4. Done means ruff, ty and pytest pass in CI; ruff and ty also run on each commit
 
 - The configuration of ruff, ty and pytest lives in `pyproject.toml` and nowhere else in the repo. `.python-version` sets the Python the tests run on (the oldest the repo supports) and `required-version` in `pyproject.toml` the uv; both are read locally and by CI.
-- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/pre-push` runs pytest; `.githooks/commit-msg` checks the form of the commit message (E7). All three run each tool on the repo's config alone: they clear git's `GIT_*` variables, `PYTEST_ADDOPTS` and `BLUEPRINT_LIVE`, and point `XDG_CONFIG_HOME` at an empty folder, which hides user-level ruff, ty and uv config. A push that only deletes branches skips the tests. `scripts/issue.py start` points git at that folder, and CI runs the first two files.
+- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/commit-msg` checks the form of the commit message (E7); a push runs no check. `.githooks/pytest` runs pytest; it is not a hook: CI runs it, and so does a developer who runs the tests by hand. All three run each tool on the repo's config alone: they clear git's `GIT_*` variables, `PYTEST_ADDOPTS` and `BLUEPRINT_LIVE`, and point `XDG_CONFIG_HOME` at an empty folder, which hides user-level ruff, ty and uv config. `scripts/issue.py start` points git at that folder, and CI runs `pre-commit` and `pytest`.
 - A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
-- **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other, and findings left for CI arrive after the code was presented as finished.
+- **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other. The short checks run on each commit, so their findings arrive before the code is presented as finished; the tests take over a minute, so they run in CI only, and a failing test can arrive after it (the user's decision, retrospective of 2026-11-25, #97).
 - **Enforced by:** the hooks locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main`. Fixing and not silencing, and not skipping a hook — nothing (judgement).
 
 ## C5. A command's arguments have one spelling
