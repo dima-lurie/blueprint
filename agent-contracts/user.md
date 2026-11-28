@@ -20,3 +20,26 @@ Each rule: claim, why, and how it is enforced. Global communication rules (plain
 - **Why:** asking again for an act the user just requested is noise; the scope keeps it bounded.
 - **Overrides global:** ask before push (within the request's scope).
 - **Enforced by:** nothing (judgement).
+
+## U4. A design decision is critical or delegated, sorted by what it costs to change later
+
+- A decision is critical when other things will be built on it, so changing it later costs a migration or a reworked interface: a data format, how data is stored, a framework, the shape of an interface. It is also critical when it decides whether the product works, its performance included. A critical decision is discussed with the user (U5).
+- A decision is delegated when it is cheap to change later, nothing depends on its exact form, and a known best approach exists. The agent makes it.
+- A decision the agent cannot sort is critical.
+- When the critical decisions are settled and before anything is built, the agent shows the user the delegated ones as a list. Each entry gives the problem, the solution and why, in a line or two, and an impact of high, medium or low: how close it comes to critical, high being the closest. The list is ordered high first and, when it is long, grouped by domain (security, API, storage). When there is nothing delegated, the agent says so.
+- A delegated decision is written where the discussed decisions of that work are written, marked as delegated: the record, which until records exist is `notes/design-log.md`. The impact level is not kept.
+- The user can reopen any entry, built or not. It is then critical and is discussed as U5 says, starting from what the user thinks; the solution on the list is one option among the others. What was built on it is changed to follow the outcome.
+- During implementation, a critical decision stops the work and goes to the user. A delegated one is added to the list, and the agent names it when it reports the work.
+- **Why:** when every small choice is brought to the user, the decisions that shape the system get no more attention than the ones with a standard answer. A needless question costs a minute; a wrongly delegated data shape costs a migration, so doubt goes to the user. The list keeps a delegated decision from being a silent one.
+- **Overrides global:** ask all questions upfront — a delegated decision is made and listed, not asked. Present options by default — a delegated decision is made without them. Design fork while implementing — a critical one goes to the user, not to a subagent.
+- **Enforced by:** nothing (judgement). The list is where the user checks the sorting.
+
+## U5. For a critical decision the user is asked before options are proposed
+
+- The agent first explains the topic: what has to be decided and what depends on it. Then it asks the user what they think should be done, with no options and no recommendation yet.
+- "I don't know" is a good answer: the agent explains further and the discussion goes on from there.
+- The agent proposes two or three options only after the user has answered, or when the user asks for them. The user continues with one or goes deeper into it.
+- Once the user has given their view, the agent says where it disagrees and why.
+- **Why:** when the agent opens with its own options and a recommendation, the user chooses among the agent's ideas, forms none of their own and does not learn the subject. In #48 the agent proposed three places to store a not-applicable mark before the user had been asked.
+- **Overrides global:** present options by default — for a critical decision they come after the user's view.
+- **Enforced by:** nothing (judgement).
