@@ -68,7 +68,8 @@ def to_json(reply: Reply) -> str:
                 "hint": reply.hint,
                 "next": next_actions,
             }
-    return json.dumps(body)
+    # Python writes NaN and Infinity, which are not JSON; refused here, they never reach a reply.
+    return json.dumps(body, allow_nan=False)
 
 
 def field_errors(error: ValidationError) -> str:

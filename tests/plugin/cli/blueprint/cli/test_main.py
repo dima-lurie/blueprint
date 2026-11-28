@@ -55,6 +55,18 @@ def test_an_interrupt_prints_no_traceback(capsys, monkeypatch):
     assert not captured.err
 
 
+def test_fields_that_cannot_be_written_as_json_are_an_internal_error(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    register(monkeypatch, Command("test", "object", "answers an object", lambda args: {"value": object()}))
+
+    code, reply = run(capsys, "test", "object")
+
+    assert code == 1
+    assert reply["error"] == "internal"
+    [saved] = (tmp_path / "blueprint" / "crashes").iterdir()
+    assert "TypeError" in saved.read_text()
+
+
 def test_every_reply_names_every_command_as_next(capsys):
     _, reply = run(capsys, "status", "show")
     assert reply["next"] == [{"command": c.spelling, "about": c.about} for c in COMMANDS.values()]

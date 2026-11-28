@@ -32,11 +32,15 @@ def internal_error(exc: Exception, argv: list[str]) -> Failure:
 def main(argv: list[str]) -> int:
     try:
         reply: Reply = dispatch(argv)
+        # Inside the guard: fields that cannot be written as a JSON reply are a crash like any other.
+        text = to_json(reply)
     except KeyboardInterrupt:
         return 130  # no reply and no traceback; the launcher reports the missing reply
     except RefusalError as refusal:
         reply = Failure(refusal.code, refusal.message, refusal.hint, next_actions())
+        text = to_json(reply)
     except Exception as exc:  # the one guard that keeps any crash inside the reply envelope
         reply = internal_error(exc, argv)
-    sys.stdout.write(to_json(reply) + "\n")
+        text = to_json(reply)
+    sys.stdout.write(text + "\n")
     return 0 if isinstance(reply, Ok) else 1
