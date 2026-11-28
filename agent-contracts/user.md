@@ -28,7 +28,7 @@ Each rule: claim, why, and how it is enforced. Global communication rules (plain
 - A decision the agent cannot sort is critical.
 - When the critical decisions are settled and before anything is built, the agent shows the user the delegated ones as a list. Each entry gives the problem, the solution and why, in a line or two, and an impact of high, medium or low: how close it comes to critical, high being the closest. The list is ordered high first and, when it is long, grouped by domain (security, API, storage).
 - A delegated decision is written where the discussed decisions of that work are written, marked as delegated: the record, which until records exist is `notes/design-log.md`. Work with no record keeps them in the PR. The impact level is not kept.
-- The user can reopen any entry; it is then critical.
+- The user can reopen any entry, built or not. It is then critical and is discussed as U5 says, starting from what the user thinks; the solution on the list is one option among the others. What was built on it is changed to follow the outcome.
 - During implementation, a critical decision stops the work and goes to the user. A delegated one is added to the list, and the agent names it when it reports the work.
 - **Why:** when every small choice is brought to the user, the decisions that shape the system get no more attention than the ones with a standard answer. A needless question costs a minute; a wrongly delegated data shape costs a migration, so doubt goes to the user. The list keeps a delegated decision from being a silent one.
 - **Overrides global:** ask all questions upfront — a delegated decision is made and listed, not asked.
