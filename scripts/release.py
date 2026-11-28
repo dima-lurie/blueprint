@@ -52,6 +52,7 @@ USAGE = (
 RERUN = "Rerunning the workflow is harmless once that is fixed."
 AGAIN = "Running `uv run scripts/release.py` again finishes what this run started."
 PROJECT_TITLE = "Blueprint"
+PR_SUFFIX = re.compile(r" \(#[0-9]+\)$")
 RELEASE_ISSUE = re.compile(r"Release (" + VERSION.pattern + ")")
 # A keyword GitHub reads as "close this issue" when the PR merges, followed by an issue reference.
 CLOSING = re.compile(r"\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(:?\s+)([\w.-]+/[\w.-]+)?#([0-9]+)", re.IGNORECASE)
@@ -363,14 +364,28 @@ def version_lines(text: str, version: str) -> list[str]:
     return re.findall(rf'"version"\s*:\s*"{re.escape(version)}"', text)
 
 
+# The subject of the commit on main's first-parent line that set the version it has now.
+def version_setter(repo: Repo, main: str, current: str) -> str | None:
+    for line in repo.git("log", "--first-parent", "--format=%H %s", main, "--", MANIFEST).splitlines():
+        sha, _, subject = line.partition(" ")
+        before = repo.manifest_version(f"{sha}^") if repo.oid(f"{sha}^") is not None else None
+        if before != current:
+            return subject
+    return None
+
+
 def make_plan(repo: Repo, main: str, chosen: Level | None) -> Plan:
     current, number = current_version(repo, main)
     previous = previous_tag(repo, main)
-    if previous is not None and previous != f"{TAG_PREFIX}{current}":
+    tag = f"{TAG_PREFIX}{current}"
+    # Only a release PR changes the version (E8), so a version set by a release commit and not tagged on main
+    # was merged and not published. A version no release commit set, as the first one, was never released.
+    setter = version_setter(repo, main, current)
+    if previous != tag and setter is not None and release_of(setter) == current:
         raise RefusalError(
             ErrorCode.UNRELEASED_VERSION,
-            f"main is at version {current}, but the last release on it is {previous}: the release of {current} "
-            "was merged and not published.",
+            f"main is at version {current}, set by the release commit `{setter}`, but has no tag {tag}: the "
+            f"release of {current} was merged and not published.",
             "Rerun the failed run of the Release workflow for that merge "
             "(`gh run list --workflow release.yml`, then `gh run rerun <id>`), then run this again.",
         )
@@ -413,7 +428,8 @@ def level_needed(previous: str | None) -> RefusalError:
 
 def release_of(title: str) -> str | None:
     try:
-        return commits.released(commits.parse(title))
+        # A squash merge adds ` (#<n>)` to the PR's title.
+        return commits.released(commits.parse(PR_SUFFIX.sub("", title)))
     except commits.RefusalError:
         return None
 

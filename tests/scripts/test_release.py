@@ -760,10 +760,34 @@ def test_a_version_merged_but_not_published_is_refused(world, hub):
     reply = prepare(world, hub)
 
     assert reply["error"] == "unreleased_version"
-    assert "0.2.1" in reply["message"]
+    assert "chore(release): 0.2.1 (#6)" in reply["message"]
+    assert "blueprint--v0.2.1" in reply["message"]
+    assert "release.yml" in reply["hint"]
+    assert hub.calls == []
+
+
+def test_a_first_release_merged_but_not_published_is_refused(world, hub):
+    change_plugin(world, "feat: a (#5)")
+    world.land("chore(release): 0.2.0 (#6)", version="0.2.0")  # the Release workflow failed: no tag at all
+    change_plugin(world, "fix: b (#7)")
+
+    reply = prepare(world, hub, "--level", "minor")
+
+    assert reply["error"] == "unreleased_version"
+    assert "chore(release): 0.2.0 (#6)" in reply["message"]
     assert "blueprint--v0.2.0" in reply["message"]
     assert "release.yml" in reply["hint"]
     assert hub.calls == []
+
+
+def test_a_version_set_by_an_ordinary_commit_with_no_tag_is_never_released(world, hub):
+    # A later commit that touches the manifest but keeps the version did not set it.
+    world.land("docs(plugin): a new description", description="a new description")
+    change_plugin(world, "feat: a (#5)")
+
+    reply = prepare(world, hub, "--level", "minor")
+
+    assert (reply["ok"], reply["version"]) == (True, "0.2.0"), reply
 
 
 def test_a_tag_off_main_for_the_next_version_is_refused(world, hub):
