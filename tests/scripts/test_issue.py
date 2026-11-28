@@ -1,93 +1,14 @@
 import os
 import shutil
-import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 import issue
 from issue import PR, CommandFailedError, GitHub, Issue, RefusalError, branch_pr, execute
-
-
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
-@dataclass
-class FakePR:
-    number: int
-    branch: str
-    state: str
-    head: str
-    closes: int
-
-
-@dataclass
-class FakeGitHub(GitHub):
-    """GitHub as issue.py sees it, backed by a local bare repo standing in for origin."""
-
-    origin: Path
-    issues: dict[int, tuple[str, str]] = field(default_factory=dict)
-    prs: list[FakePR] = field(default_factory=list)
-    status: dict[int, str] = field(default_factory=dict)
-    calls: list[str] = field(default_factory=list)
-    comments_by_issue: dict[int, list[list]] = field(default_factory=dict)  # [id, body] pairs
-    titles: dict[int, str] = field(default_factory=dict)
-    subs: dict[int, list[int]] = field(default_factory=dict)  # each phase's sub-issues, in order
-    blocked_by: dict[int, list[int]] = field(default_factory=dict)
-
-    def issue_state(self, n: int) -> tuple[str, str]:
-        return self.issues[n]
-
-    def open_prs_linked(self, n: int) -> list[int]:
-        return [p.number for p in self.prs if p.state == "OPEN" and p.closes == n]
-
-    def prs_of_branch(self, branch: str) -> list[PR]:
-        return [PR(p.number, p.state, p.head) for p in self.prs if p.branch == branch]
-
-    def develop(self, n: int, branch: str) -> None:
-        self.calls.append(f"develop {n} {branch}")
-        git(self.origin, "branch", branch, "main")
-
-    def close(self, n: int, reason: str) -> None:
-        self.calls.append(f"close {n} {reason}")
-        if self.issues[n][0] == "OPEN":  # gh leaves a closed issue as it is
-            self.issues[n] = ("CLOSED", reason.upper().replace(" ", "_"))
-
-    def reopen(self, n: int) -> None:
-        self.calls.append(f"reopen {n}")
-        self.issues[n] = ("OPEN", "REOPENED")
-
-    def set_status(self, n: int, status: str) -> None:
-        self.status[n] = status
-
-    def comments(self, n: int) -> list[tuple[int, str]]:
-        return [(i, b) for i, b in self.comments_by_issue.get(n, [])]
-
-    def add_comment(self, n: int, body: str) -> None:
-        all_ids = [i for cs in self.comments_by_issue.values() for i, _ in cs]
-        self.comments_by_issue.setdefault(n, []).append([max(all_ids, default=0) + 1, body])
-
-    def edit_comment(self, comment_id: int, body: str) -> None:
-        c = next(c for cs in self.comments_by_issue.values() for c in cs if c[0] == comment_id)
-        c[1] = body
-
-    def bodies(self, n: int) -> list[str]:
-        return [b for _, b in self.comments(n)]
-
-    def issue(self, n: int) -> Issue:
-        return Issue(n, self.issues[n][0], self.titles.get(n, f"issue {n}"))
-
-    def open_phases(self) -> list[Issue]:
-        return [self.issue(p) for p in self.subs if self.issues[p][0] == "OPEN"]
-
-    def sub_issues(self, n: int) -> list[Issue]:
-        return [self.issue(s) for s in self.subs[n]]
-
-    def blockers(self, n: int) -> list[Issue]:
-        return [self.issue(b) for b in self.blocked_by.get(n, [])]
+from tests.scripts.support import FakeGitHub, FakePR, clear_git_variables, git
 
 
 @dataclass
@@ -141,24 +62,6 @@ class World:
 
 # Every test in this file is kept off the real git config.
 pytestmark = pytest.mark.usefixtures("isolated_git")
-
-
-def clear_git_variables(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Run from a git hook, pytest inherits GIT_DIR and friends, and the test repos' git commands
-    # would then act on the real repo.
-    for name in [n for n in os.environ if n.startswith("GIT_")]:
-        monkeypatch.delenv(name)
-
-
-@pytest.fixture
-def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    clear_git_variables(monkeypatch)
-    (tmp_path / "gitconfig").write_text("")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    for role in ("AUTHOR", "COMMITTER"):
-        monkeypatch.setenv(f"GIT_{role}_NAME", "test")
-        monkeypatch.setenv(f"GIT_{role}_EMAIL", "test@example.com")
 
 
 def test_git_variables_from_the_caller_are_cleared(monkeypatch: pytest.MonkeyPatch) -> None:
