@@ -64,7 +64,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - `feat` and `fix` describe the plugin: what its user or caller gets. A change that ships to no one (repo scripts, workflows, contracts) is never `feat` or `fix`.
 - A PR is squash-merged under its title, so the title is the commit on `main`.
 - **Why:** the release reads the titles on `main` to choose the next version and to list what changed; a title in free text is read as "nothing changed".
-- **Enforced by:** `.githooks/commit-msg` locally, which runs `scripts/commits.py`, on a clone where `start` has run. The PR title, and choosing the right type — nothing (judgement).
+- **Enforced by:** `.githooks/commit-msg` locally, which runs `scripts/commits.py`, on a clone where `start` has run; the check `commit-format` (`.github/workflows/commit-format.yml`), required by `protect-main`, for the title, the PR's commits, and that a `feat` or `fix` PR changes `plugin/`. Choosing the right type — nothing (judgement).
 
 ## E8. The plugin's version changes only in a release PR, made by `scripts/release.py`
 
