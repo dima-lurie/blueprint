@@ -89,7 +89,7 @@ def check_place(folder: Path, record: RecordFile, new: NewUnit, number: str | No
     )
     raise RefusalError(
         ErrorCode.INVALID_INPUT,
-        f"The unit was not {done(number)}. Its place: {problem}.",
+        f"The unit was not {done(number)}. Its place: {problem.text}.",
         f"The places {folder.name} allows: {places.listed()}. Name one of them in topic and section, or leave "
         f"both out. `blueprint outline revise {folder.name}` declares a section of the record's own.{faulty}",
     )

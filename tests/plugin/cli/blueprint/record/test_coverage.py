@@ -108,15 +108,19 @@ def test_coverage_counts_every_unit_when_unit_names_some(auth, cli):
 
 
 @pytest.mark.parametrize(
-    ("place", "problem"),
+    ("place", "problem", "outline_fix"),
     [
-        ({"topic": "flow"}, "the record's types do not require the topic flow"),
-        ({"topic": "interface", "section": "retries"}, "the topic interface has no section retries"),
-        ({"topic": "data"}, "data is marked not applicable"),
+        ({"topic": "flow"}, "the record's types do not require the topic flow", None),
+        (
+            {"topic": "interface", "section": "retries"},
+            "the topic interface has no section retries",
+            "declare the section retries under interface",
+        ),
+        ({"topic": "data"}, "data is marked not applicable", "remove the mark on data"),
     ],
 )
 def test_a_unit_whose_place_the_record_does_not_allow_is_returned_as_misplaced_and_covers_nothing(
-    repo, auth, cli, place, problem
+    repo, auth, cli, place, problem, outline_fix
 ):
     cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
     edit_record(repo, next_number={"D": 2, "C": 2, "R": 1})
@@ -126,7 +130,12 @@ def test_a_unit_whose_place_the_record_does_not_allow_is_returned_as_misplaced_a
     assert list(reply["units"]) == ["D001", "C001"]
     assert list(reply["misplaced"]) == ["D001"]
     assert reply["misplaced"]["D001"]["problem"] == problem
-    assert "unit revise auth --unit D001" in reply["misplaced"]["D001"]["fix"]
+    fix = reply["misplaced"]["D001"]["fix"]
+    assert "unit revise auth --unit D001" in fix
+    if outline_fix is None:
+        assert "outline revise" not in fix
+    else:
+        assert f"{outline_fix} with `blueprint outline revise auth`" in fix
     assert all(not units for units in places(reply).values())
     assert missing(reply) == ["purpose", "scope", "interface", "interface / failure"]
 

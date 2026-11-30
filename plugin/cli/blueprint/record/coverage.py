@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from blueprint.outline.places import Places
+from blueprint.outline.places import PlaceProblem, Places
 from blueprint.record.tree import trees
 from blueprint.topics.model import Topic
 from blueprint.unit.model import UnitFile, kind_order
@@ -10,7 +10,7 @@ type Place = tuple[Topic, str | None]
 
 @dataclass(frozen=True)
 class Misplaced:
-    problem: str
+    problem: PlaceProblem
     units: dict[str, UnitFile]
 
 
@@ -79,15 +79,20 @@ class Coverage:
             return {}
         return {
             "misplaced": {
-                number: {
-                    "problem": unit.problem,
-                    "fix": f"It covers nothing. Send all its fields, with a topic and a section the record allows or "
-                    f"neither, to `blueprint unit revise {short_name} --unit {number}`; or declare its section with "
-                    f"`blueprint outline revise {short_name}`.",
-                }
+                number: {"problem": unit.problem.text, "fix": misplaced_fix(short_name, number, unit.problem)}
                 for number, unit in self.misplaced.items()
             }
         }
+
+
+def misplaced_fix(short_name: str, number: str, problem: PlaceProblem) -> str:
+    fix = (
+        f"It covers nothing. Send all its fields, with a topic and a section the record allows or neither, "
+        f"to `blueprint unit revise {short_name} --unit {number}`"
+    )
+    if problem.outline_change is None:
+        return f"{fix}."
+    return f"{fix}; or {problem.outline_change} with `blueprint outline revise {short_name}`."
 
 
 def in_order(units: dict[str, UnitFile]) -> dict[str, UnitFile]:
