@@ -1,5 +1,5 @@
 {
   "name": "blueprint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A unified design-record system: design, build, implement and check, with one record for what a system should do and why."
 }
