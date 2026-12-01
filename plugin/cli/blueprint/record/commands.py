@@ -46,7 +46,13 @@ def chosen_types(given: list[str]) -> list[TypeName]:
 def schema(args: list[str]) -> dict[str, object]:
     named = chosen_types(parse(args, SCHEMA).lists["type"])
     types = {name.value: TYPES[name].detail() if name in named else {"description": name.about} for name in TypeName}
-    return {"schema": NewRecord.model_json_schema(), "types": types}
+    reply: dict[str, object] = {"schema": NewRecord.model_json_schema(), "types": types}
+    if not named:
+        reply["detail"] = (
+            f"`{SCHEMA_COMMAND} --type <name>` returns a type's topics and required sections; "
+            "repeat --type for several."
+        )
+    return reply
 
 
 def create(args: list[str]) -> dict[str, object]:

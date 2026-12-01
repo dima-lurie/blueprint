@@ -138,11 +138,13 @@ def test_the_schema_lists_every_type_with_its_description_alone(cli):
     assert code == 0, reply
     assert list(reply["types"]) == ["system", "skill", "agent", "code"]
     assert all(set(detail) == {"description"} and detail["description"] for detail in reply["types"].values())
+    assert reply["detail"].startswith("`blueprint record schema --type <name>` returns a type's topics")
 
 
 def test_type_adds_the_topics_and_sections_of_the_types_named_only(cli):
     code, reply = cli("record", "schema", "--type", "agent", "--type", "code", "--type", "agent")
     assert code == 0, reply
+    assert "detail" not in reply
     detailed = {name for name, detail in reply["types"].items() if "topics" in detail}
     assert detailed == {"agent", "code"}
     interface = reply["types"]["agent"]["topics"]["interface"]
