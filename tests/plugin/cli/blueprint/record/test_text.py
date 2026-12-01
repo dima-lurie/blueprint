@@ -149,7 +149,7 @@ def placed(cli, kind: str, title: str, **fields: str) -> None:
 
 def test_the_gaps_come_first_then_the_units_by_topic_and_section_and_those_with_no_topic_last(auth, cli):
     marks = [NO_DATA, {"topic": "interface", "section": "failure", "reason": "Nothing fails."}]
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES], "not_applicable": marks})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES], "not_applicable": marks})
     placed(cli, "R", "Magic links")
     placed(cli, "D", "Retry once", topic="interface", section="retries")
     placed(cli, "D", "Private lists", topic="purpose")

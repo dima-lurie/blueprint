@@ -72,7 +72,7 @@ def test_a_section_two_types_require_is_one_place(repo, cli):
 
 
 def test_a_declared_section_is_in_the_outline_and_never_missing(auth, cli):
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     reply = shown(cli)
     retries = reply["outline"][2]["sections"][1]
     assert retries == {"section": "retries", "description": RETRIES["description"], "required": False, "units": []}
@@ -144,12 +144,12 @@ def test_a_unit_whose_place_the_record_does_not_allow_is_returned_as_misplaced_a
     ("text", "problem"),
     [
         ("{", "Invalid JSON"),
-        (json.dumps({"sections": [RETRIES | {"topic": "flow"}]}), "do not require the topic flow"),
+        (json.dumps({"declared_sections": [RETRIES | {"topic": "flow"}]}), "do not require the topic flow"),
         (json.dumps({"not_applicable": [{"topic": "data"}]}), "not_applicable.0.reason"),
     ],
 )
 def test_a_faulty_outline_is_reported_and_the_outline_is_the_one_the_types_give(repo, auth, cli, text, problem):
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     made(cli, "D", "one", topic="interface", section="retries")
     made(cli, "D", "two", topic="purpose")
     outline_file(repo).write_text(text)
