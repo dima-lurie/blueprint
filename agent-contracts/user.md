@@ -43,3 +43,9 @@ Each rule: claim, why, and how it is enforced. Global communication rules (plain
 - **Why:** when the agent opens with its own options and a recommendation, the user chooses among the agent's ideas, forms none of their own and does not learn the subject. In #48 the agent proposed three places to store a not-applicable mark before the user had been asked.
 - **Overrides global:** present options by default — for a critical decision they come after the user's view.
 - **Enforced by:** nothing (judgement).
+
+## U6. A design proposal starts from how others solve the problem
+
+- Before the agent explains a design decision or proposes options for it, critical or delegated, it checks how established tools, projects or standards solve the same problem. It cites what it found with numbered markers (`[1]`) and lists the sources, bibliography style, at the bottom of the message. A proposal that departs from common practice says why.
+- **Why:** in #77 a design that bumped the version in every PR was approved in parts over three rounds, then overturned by one question about what other repos do. Following known practice keeps the project from reinventing a solution or repeating mistakes others have already made, and a numbered source lets the user check the claim instead of trusting the agent's memory.
+- **Enforced by:** nothing (judgement).
