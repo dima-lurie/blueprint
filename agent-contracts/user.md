@@ -49,3 +49,10 @@ Each rule: claim, why, and how it is enforced. Global communication rules (plain
 - Before the agent explains a design decision or proposes options for it, critical or delegated, it checks how established tools, projects or standards solve the same problem. It cites what it found with numbered markers (`[1]`) and lists the sources, bibliography style, at the bottom of the message. A proposal that departs from common practice says why.
 - **Why:** in #77 a design that bumped the version in every PR was approved in parts over three rounds, then overturned by one question about what other repos do. Following known practice keeps the project from reinventing a solution or repeating mistakes others have already made, and a numbered source lets the user check the claim instead of trusting the agent's memory.
 - **Enforced by:** nothing (judgement).
+
+## U7. A contract rule lands together with what enforces it
+
+- A rule and the check that enforces it go in one PR. When the check cannot land with it, the rule states only what is true once the PR merges, a follow-up issue is filed for the rest, and the rule's "Enforced by" line names that issue.
+- "Nothing (judgement)" is a complete "Enforced by" line. A rule that no check enforces says so; it is not left waiting for one.
+- **Why:** in #87 and #90, E7 landed with a bullet and an "Enforced by" line that became true only later, so the contract described checks that did not exist yet.
+- **Enforced by:** nothing (judgement). The review of a `pr:contract-change` PR is where a claim about a check that doesn't exist yet gets caught.
