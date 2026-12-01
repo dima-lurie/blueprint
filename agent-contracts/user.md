@@ -1,6 +1,6 @@
 # Contract: agent ↔ user
 
-Each rule: claim, why, and how it is enforced. Global communication rules (plain-language summary first, one question at a time) are not restated here.
+Each rule: claim, why, and how it is enforced. The global rule of a plain-language summary first is not restated here.
 
 ## U1. Settled decisions are written to their home in the same turn
 
@@ -56,3 +56,10 @@ Each rule: claim, why, and how it is enforced. Global communication rules (plain
 - "Nothing (judgement)" is a complete "Enforced by" line. A rule that no check enforces says so; it is not left waiting for one.
 - **Why:** in #87 and #90, E7 landed with a bullet and an "Enforced by" line that became true only later, so the contract described checks that did not exist yet.
 - **Enforced by:** nothing (judgement). The review of a `pr:contract-change` PR is where a claim about a check that doesn't exist yet gets caught.
+
+## U8. One item per message; the queue is kept on the issue
+
+- A message raises at most one question or decision. Other open items wait in a queue and are raised in turn; a message does not list them again at its end.
+- The queue is one checklist comment on the issue being worked, which the agent edits as items are settled or added. Finished work is still reported in full.
+- **Why:** in #77, bundled questions left the marketplace name unanswered three times, and lists of open items repeated in each message pull the user's attention apart (retrospective of 2026-11-25). A queue on the issue is still there in the next session.
+- **Enforced by:** nothing (judgement).
