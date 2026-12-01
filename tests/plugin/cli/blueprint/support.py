@@ -1,4 +1,6 @@
+import fcntl
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -70,3 +72,15 @@ def outline_file(repo: Path, short_name: str = "auth") -> Path:
 
 RETRIES = {"topic": "interface", "section": "retries", "description": "How a failed call is tried again."}
 NO_DATA = {"topic": "data", "reason": "It stores nothing."}
+
+
+def lock_is_held(folder: Path) -> bool:
+    # flock belongs to an open file description, so a second open in this process meets a lock it holds itself.
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(handle)
+    return False

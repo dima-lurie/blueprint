@@ -7,13 +7,18 @@ from pathlib import Path
 import pytest
 
 from blueprint.shared import repo as repo_module
-from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind
+from blueprint.unit import store as unit_store
+from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind, UnitFile
 from tests.plugin.cli.blueprint.support import (
     AUTH,
     CLI,
+    NO_DATA,
+    RETRIES,
     UNIT,
     add_unit,
     edit_record,
+    lock_is_held,
+    outline_file,
     parse_reply,
     record_file,
     unit_file,
@@ -347,3 +352,129 @@ def test_the_schema_says_nothing_about_trimming(cli):
     _, reply = cli("unit", "schema")
     assert "trim" not in json.dumps(reply).lower()
     assert "strip" not in json.dumps(reply).lower()
+
+
+def test_a_unit_is_placed_under_a_topic_and_a_section_and_the_place_is_stored(repo, auth, cli):
+    place = {"topic": "interface", "section": "failure"}
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | place)
+    assert code == 0, reply
+    assert reply["unit"] == {"id": "D001.01"} | UNIT | place
+    assert json.loads(unit_file(repo, "D001").read_text()) == reply["unit"]
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("topic alone", topic="purpose"))
+    assert code == 0, reply
+    assert "section" not in json.loads(unit_file(repo, "D002").read_text())
+
+
+@pytest.mark.parametrize(
+    ("place", "problem"),
+    [
+        ({"topic": "flow"}, "the record's types do not require the topic flow"),
+        ({"topic": "interface", "section": "trigger"}, "the topic interface has no section trigger"),
+        ({"topic": "scope", "section": "failure"}, "the topic scope has no section failure"),
+        ({"topic": "interface", "section": "Failure"}, "the topic interface has no section Failure"),
+    ],
+)
+@pytest.mark.parametrize("verb", ["create", "revise"])
+def test_a_place_the_record_does_not_allow_is_refused_with_the_places_it_allows(repo, auth, cli, place, problem, verb):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    written = unit_file(repo, "D001").read_text()
+    flags = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
+    code, reply = cli("unit", verb, "auth", *flags, stdin=titled("placed") | place)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert f"Its place: {problem}." in reply["message"]
+    assert "The places auth allows: purpose, scope, interface, interface / failure, data." in reply["hint"]
+    assert "outline revise auth" in reply["hint"]
+    assert unit_file(repo, "D001").read_text() == written
+    assert not unit_file(repo, "D002").exists()
+
+
+def test_a_section_the_record_declares_is_a_place(repo, auth, cli):
+    retries = {"topic": "interface", "section": "retries"}
+    code, _ = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | retries)
+    assert code == 1
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | retries)
+    assert code == 0, reply
+    assert reply["unit"]["section"] == "retries"
+
+
+@pytest.mark.parametrize(
+    ("mark", "place"),
+    [
+        (NO_DATA, {"topic": "data"}),
+        ({"topic": "interface", "reason": "No caller."}, {"topic": "interface", "section": "failure"}),
+        (
+            {"topic": "interface", "section": "failure", "reason": "Nothing fails."},
+            {"topic": "interface", "section": "failure"},
+        ),
+    ],
+)
+def test_a_place_marked_not_applicable_takes_no_unit(repo, auth, cli, mark, place):
+    cli("outline", "revise", "auth", stdin={"not_applicable": [mark]})
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | place)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "is marked not applicable" in reply["message"]
+    marked = f"{mark['topic']} / {mark['section']}" if "section" in mark else mark["topic"]
+    allowed = reply["hint"].split("allows: ", 1)[1].split(". ", 1)[0].split(", ")
+    assert marked not in allowed
+    assert "purpose" in allowed
+
+
+def test_while_the_outline_is_faulty_only_the_places_of_the_types_count(repo, auth, cli):
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    outline_file(repo).write_text("{")
+    code, reply = cli(
+        "unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "interface", "section": "retries"}
+    )
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "outline.json is faulty" in reply["hint"]
+    assert "outline revise auth" in reply["hint"]
+    code, reply = cli(
+        "unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "interface", "section": "failure"}
+    )
+    assert code == 0, reply
+
+
+def test_revise_moves_a_unit_to_another_place_and_takes_its_place_away(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "data"})
+    failure = {"topic": "interface", "section": "failure"}
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | failure)
+    assert code == 0, reply
+    assert json.loads(unit_file(repo, "D001").read_text()) == {"id": "D001.01"} | UNIT | failure
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT)
+    assert code == 0, reply
+    assert json.loads(unit_file(repo, "D001").read_text()) == {"id": "D001.01"} | UNIT
+
+
+def test_a_unit_moved_away_lets_the_outline_mark_its_old_place(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "data"})
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert (code, reply["error"]) == (1, "conflict")
+    assert "unit revise auth --unit" in reply["hint"]
+    cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"topic": "purpose"})
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert code == 0, reply
+
+
+def test_a_unit_refused_for_its_place_uses_up_no_number(repo, auth, cli):
+    before = counters(repo)
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "flow"})
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert counters(repo) == before
+
+
+@pytest.mark.parametrize("verb", ["create", "revise"])
+def test_a_unit_is_written_under_the_record_folders_lock(repo, auth, cli, monkeypatch, verb):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    seen: list[bool] = []
+    write = unit_store.write_unit
+
+    def probed(folder: Path, unit: UnitFile) -> None:
+        seen.append(lock_is_held(folder))
+        write(folder, unit)
+
+    monkeypatch.setattr(unit_store, "write_unit", probed)
+    flags = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
+    code, reply = cli("unit", verb, "auth", *flags, stdin=titled("placed", topic="data"))
+    assert code == 0, reply
+    assert seen == [True]

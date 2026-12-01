@@ -60,6 +60,8 @@ def test_every_failing_field_is_named_at_once(repo, cli):
         (UNIT | {"title": 5}, "title"),
         (UNIT | {"of": "D003.01"}, "of"),
         (UNIT | {"id": "D001.01"}, "id"),
+        (UNIT | {"topic": "testing"}, "topic"),
+        (UNIT | {"topic": "Purpose"}, "topic"),
         ({key: value for key, value in UNIT.items() if key != "why"}, "why"),
         ([UNIT], "input"),
     ],
@@ -76,7 +78,7 @@ def test_the_schema_holds_the_written_fields_with_their_limits_and_the_kinds(cli
     code, reply = cli("unit", "schema")
     assert code == 0
     fields = reply["schema"]["properties"]
-    assert set(fields) == {"title", "statement", "why", "of"}
+    assert set(fields) == {"title", "statement", "why", "of", "topic", "section"}
     assert set(reply["schema"]["required"]) == {"title", "statement", "why"}
     assert [fields[name]["maxLength"] for name in ("title", "statement", "why")] == [80, 300, 300]
     assert all("description" in field for field in fields.values())
@@ -84,3 +86,25 @@ def test_the_schema_holds_the_written_fields_with_their_limits_and_the_kinds(cli
     told = json.dumps(reply["schema"])
     for trace in ("88", "330", "10%", "toleran", "percent"):
         assert trace not in told
+
+
+def test_a_section_without_its_topic_is_refused(repo, cli):
+    code, reply = create(cli, UNIT | {"section": "failure"})
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "section: Value error, a section is named with its topic" in reply["message"]
+
+
+@pytest.mark.parametrize("place", [{"topic": "purpose"}, {"topic": "interface", "section": "failure"}])
+def test_a_unit_with_of_names_no_topic_since_it_sits_where_its_parent_does(repo, cli, place):
+    create(cli, UNIT | {"title": "parent"})
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=UNIT | {"of": "D001"} | place)
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "topic: Value error, a unit with of sits where the unit it belongs to does" in reply["message"]
+    assert not unit_file(repo, "C001").exists()
+
+
+def test_a_topic_that_fails_its_own_check_is_the_one_reported(repo, cli):
+    code, reply = create(cli, UNIT | {"topic": "testing", "section": "failure"})
+    assert code == 1
+    assert "topic:" in reply["message"]
+    assert "section:" not in reply["message"]

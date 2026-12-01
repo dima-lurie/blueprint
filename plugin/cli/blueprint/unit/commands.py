@@ -6,11 +6,13 @@ from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
+from blueprint.outline import store as outlines
 from blueprint.record import store as records
+from blueprint.record.model import RecordFile
 from blueprint.shared import repo
 from blueprint.unit import store
 from blueprint.unit.model import FIRST_REVISION, Kind, NewUnit, UnitFile, unit_id
-from blueprint.unit.store import Units
+from blueprint.unit.store import Faulty, Units
 
 SCHEMA = Usage("blueprint unit schema")
 CREATE = Usage(
@@ -71,6 +73,28 @@ def check_of(folder: Path, present: list[str], new: NewUnit, number: str | None)
     )
 
 
+def check_place(folder: Path, record: RecordFile, new: NewUnit, number: str | None) -> None:
+    if new.topic is None:
+        return
+    outline = outlines.read_outline(folder, record.types)
+    places = outlines.places_of(outline, record.types)
+    problem = places.problem(new.topic, new.section)
+    if problem is None:
+        return
+    faulty = (
+        f" Its {outlines.OUTLINE_FILE} is faulty, so only the places its types give it count until it is repaired: "
+        f"{outlines.fix(folder.name)}"
+        if isinstance(outline, Faulty)
+        else ""
+    )
+    raise RefusalError(
+        ErrorCode.INVALID_INPUT,
+        f"The unit was not {done(number)}. Its place: {problem}.",
+        f"The places {folder.name} allows: {places.listed()}. Name one of them in topic and section, or leave "
+        f"both out. `blueprint outline revise {folder.name}` declares a section of the record's own.{faulty}",
+    )
+
+
 def check_title(folder: Path, titles: dict[str, str], new: NewUnit, kind: Kind, number: str | None) -> None:
     # A repeated create would otherwise add the same unit again under a second number.
     same = [
@@ -107,6 +131,7 @@ def create(args: list[str]) -> dict[str, object]:
             record = records.load(root, short_name)
             units = store.read_units(folder, store.unit_numbers(folder))
             check_of(folder, units.numbers, new, None)
+            check_place(folder, record, new, None)
             check_title(folder, units.titles(), new, kind, None)
             # Taken only once every check passed, so a refused unit uses up no number.
             number = f"{kind.value}{records.take_number(folder, record, kind):03}"
@@ -126,7 +151,7 @@ def revise(args: list[str]) -> dict[str, object]:
     with repo.file_errors_refused():
         records.load(root, short_name)
         with repo.locked(folder):
-            records.load(root, short_name)
+            record = records.load(root, short_name)
             units = store.read_units(folder, store.unit_numbers(folder))
             if number not in units.numbers:
                 raise RefusalError(
@@ -145,6 +170,7 @@ def revise(args: list[str]) -> dict[str, object]:
                     f"its id is {number}, a dot and its revision, such as {number}.01.",
                 )
             check_of(folder, units.numbers, new, number)
+            check_place(folder, record, new, number)
             check_title(folder, units.titles(), new, Kind(number[0]), number)
             # The id stays as it is, revision included, until the revision rule of decision 22 is built.
             unit = UnitFile(id=kept, **new.model_dump())

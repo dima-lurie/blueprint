@@ -1,10 +1,11 @@
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
 from blueprint.shared.described import DescribedEnum
+from blueprint.topics.model import Topic
 
 
 class Kind(DescribedEnum):
@@ -74,6 +75,32 @@ class NewUnit(BaseModel):
         pattern=f"^{NUMBER_PATTERN}$",
         description=f"The unit of the same record this unit belongs to, by its number: {UNIT_NUMBER_SHAPE}.",
     )
+    topic: Topic | None = Field(
+        default=None,
+        description="The topic of the record's outline this unit sits under; `blueprint record show` returns the "
+        "outline. Left out for a unit with of, which sits where the unit it belongs to does.",
+    )
+    section: str | None = Field(
+        default=None,
+        description="A section of that topic: one the record's types require or the record declares.",
+    )
+
+    @field_validator("topic")
+    @classmethod
+    def not_with_of(cls, value: Topic | None, info: ValidationInfo) -> Topic | None:
+        if value is not None and info.data.get("of") is not None:
+            msg = "a unit with of sits where the unit it belongs to does, so it names no topic"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("section")
+    @classmethod
+    def with_its_topic(cls, value: str | None, info: ValidationInfo) -> str | None:
+        # "topic" is absent when it failed its own check; its error is the one to report then.
+        if value is not None and info.data.get("topic", Topic.PURPOSE) is None:
+            msg = "a section is named with its topic"
+            raise ValueError(msg)
+        return value
 
 
 class UnitFile(NewUnit):
