@@ -46,7 +46,7 @@ Each rule: claim, why, and how it is enforced. The global rule of a plain-langua
 
 ## U6. A design proposal starts from how others solve the problem
 
-- Before the agent explains a design decision or proposes options for it, critical or delegated, it checks how established tools, projects or standards solve the same problem. It cites what it found with numbered markers (`[1]`) and lists the sources, bibliography style, at the bottom of the message. A proposal that departs from common practice says why.
+- Before the agent explains a design decision or proposes options for it, critical or delegated, it checks how established tools, projects or standards solve the same problem. It cites what it found with numbered markers (`[1]`) and lists the sources, bibliography style, at the bottom of the message. For a critical decision the findings come with the options, after the user has given their view (U5). A proposal that departs from common practice says why.
 - **Why:** in #77 a design that bumped the version in every PR was approved in parts over three rounds, then overturned by one question about what other repos do. Following known practice keeps the project from reinventing a solution or repeating mistakes others have already made, and a numbered source lets the user check the claim instead of trusting the agent's memory.
 - **Enforced by:** nothing (judgement).
 
@@ -60,6 +60,6 @@ Each rule: claim, why, and how it is enforced. The global rule of a plain-langua
 ## U8. One item per message; the queue is kept on the issue
 
 - A message raises at most one question or decision. Other open items wait in a queue and are raised in turn; a message does not list them again at its end.
-- The queue is one checklist comment on the issue being worked, which the agent edits as items are settled or added. Finished work is still reported in full.
+- The queue is one checklist comment on the issue being worked, which the agent edits as items are settled or added. Finished work is still reported in full. A review's findings, and U4's list of delegated decisions, are one item, settled with one answer.
 - **Why:** in #77, bundled questions left the marketplace name unanswered three times, and lists of open items repeated in each message pull the user's attention apart (retrospective of 2026-11-25). A queue on the issue is still there in the next session.
 - **Enforced by:** nothing (judgement).
