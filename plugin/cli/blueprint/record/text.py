@@ -35,17 +35,17 @@ def tree(units: dict[str, UnitFile]) -> list[list[str]]:
     return blocks
 
 
-def faulty_lines(faulty: list[str], outline_faulty: bool) -> list[list[str]]:
-    blocks = []
-    if faulty:
-        blocks.append([f"Not shown, their files do not fit the unit model: {', '.join(faulty)}"])
-    if outline_faulty:
-        blocks.append([f"Not applied: {OUTLINE_FILE} is faulty, so the outline is the one the types give."])
-    return blocks
+def faulty_lines(faulty: list[str]) -> list[list[str]]:
+    return [[f"Not shown, their files do not fit the unit model: {', '.join(faulty)}"]] if faulty else []
 
 
-def gaps(coverage: Coverage) -> list[list[str]]:
-    blocks = []
+def gaps(coverage: Coverage, outline_faulty: bool) -> list[list[str]]:
+    # A faulty outline is why places may read as missing or units as misplaced, so it is said first.
+    blocks = (
+        [[f"Not applied: {OUTLINE_FILE} is faulty, so the outline is the one the types give."]]
+        if outline_faulty
+        else []
+    )
     missing = coverage.missing()
     if missing:
         blocks.append([f"Missing: {', '.join(starmap(place_name, missing))}"])
@@ -76,9 +76,9 @@ def joined(record: RecordFile, blocks: list[list[str]]) -> str:
 
 def flat_text(record: RecordFile, units: dict[str, UnitFile], faulty: list[str]) -> str:
     blocks = [unit_lines(unit, 0, show_of=True) for unit in units.values()]
-    return joined(record, blocks + faulty_lines(faulty, outline_faulty=False))
+    return joined(record, blocks + faulty_lines(faulty))
 
 
 def outline_text(record: RecordFile, coverage: Coverage, faulty: list[str], outline_faulty: bool) -> str:
     # The gaps come first, so neither the user nor the agent walks the tree to find one.
-    return joined(record, gaps(coverage) + outline_blocks(coverage) + faulty_lines(faulty, outline_faulty))
+    return joined(record, gaps(coverage, outline_faulty) + outline_blocks(coverage) + faulty_lines(faulty))

@@ -120,7 +120,8 @@ def show(args: list[str]) -> dict[str, object]:
     coverage = cover(outlines.places_of(outline, loaded.types), every.sound)
     shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
     shown |= units.faulty_fields(short_name, with_content=flat)
-    shown |= coverage.misplaced_fields(short_name) | outlines.faulty_fields(outline, short_name)
+    shown |= coverage.misplaced_fields(short_name, isinstance(outline, Faulty))
+    shown |= outlines.faulty_fields(outline, short_name)
     if shape is Format.TEXT:
         faulty = list(units.faulty)
         text = (

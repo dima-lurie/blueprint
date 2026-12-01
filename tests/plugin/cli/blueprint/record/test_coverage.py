@@ -172,3 +172,51 @@ def test_the_text_form_names_what_is_misplaced_and_a_faulty_outline_in_fields(re
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
     assert set(reply) == {"ok", "record", "folder", "text", "misplaced", "faulty_outline", "next"}
+
+
+@pytest.mark.parametrize(
+    ("mark", "place", "fix"),
+    [
+        # The unit is in a section of the marked topic: the mark on the topic is the one to remove.
+        (
+            {"topic": "interface", "reason": "No caller."},
+            {"topic": "interface", "section": "failure"},
+            "remove the mark on interface with",
+        ),
+        # The section is not declared and its topic is marked: a section is never declared under a marked topic.
+        (NO_DATA, {"topic": "data", "section": "tables"}, "remove the mark on data and declare the section tables"),
+    ],
+)
+def test_a_misplaced_units_fix_names_the_outline_change_that_works(repo, auth, cli, mark, place, fix):
+    cli("outline", "revise", "auth", stdin={"not_applicable": [mark]})
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", **place)
+    assert fix in shown(cli)["misplaced"]["D001"]["fix"]
+
+
+def test_the_fix_of_a_misplaced_unit_while_the_outline_is_faulty_says_to_repair_the_outline_first(repo, auth, cli):
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    made(cli, "D", "placed", topic="interface", section="retries")
+    outline_file(repo).write_text(outline_file(repo).read_text().replace("{", '{"extra": 1, ', 1))
+    fix = shown(cli)["misplaced"]["D001"]["fix"]
+    assert fix.startswith("Its place may be right: outline.json is faulty")
+    assert "unit revise" not in fix
+
+
+@pytest.mark.parametrize("kind", ["folder", "dangling link"])
+def test_an_outline_file_that_is_not_a_file_is_a_faulty_outline(repo, auth, cli, kind):
+    if kind == "folder":
+        outline_file(repo).mkdir()
+    else:
+        outline_file(repo).symlink_to(repo / "nowhere.json")
+    reply = shown(cli)
+    assert reply["faulty_outline"]["problems"] == f"{outline_file(repo)} is not a file"
+
+
+def test_the_units_of_one_place_are_listed_by_kind_and_number(auth, cli):
+    made(cli, "D", "one", topic="purpose")
+    made(cli, "D", "two", topic="purpose")
+    made(cli, "C", "under two", of="D002")
+    made(cli, "C", "under one", of="D001")
+    # Not in the order the files were read: decisions first, then constraints, each by number.
+    assert places(shown(cli))["purpose"] == ["D001", "D002", "C001", "C002"]

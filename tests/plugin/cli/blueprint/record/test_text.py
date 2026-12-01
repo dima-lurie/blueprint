@@ -210,7 +210,7 @@ def test_topics_follow_the_reading_order_whatever_order_the_units_were_made_in(r
     ]
 
 
-def test_misplaced_units_follow_those_with_no_topic_and_a_faulty_outline_is_named_last(auth, repo, cli):
+def test_misplaced_units_follow_those_with_no_topic_and_a_faulty_outline_is_named_first(auth, repo, cli):
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001", topic="flow")
     add_unit(repo, "D002")
@@ -222,7 +222,10 @@ def test_misplaced_units_follow_those_with_no_topic_and_a_faulty_outline_is_name
         < lines.index("Misplaced: their place is not in the outline")
     )
     assert lines.index("Misplaced: their place is not in the outline") < lines.index("D001.01 unit D001")
-    assert lines[-1] == "Not applied: outline.json is faulty, so the outline is the one the types give."
+    # Before the gaps it explains: right under the heading.
+    assert lines[2] == "Not applied: outline.json is faulty, so the outline is the one the types give."
+    missing = next(n for n, line in enumerate(lines) if line.startswith("Missing:"))
+    assert missing > 2
 
 
 def test_units_named_with_unit_show_no_outline(auth, cli):
@@ -230,3 +233,13 @@ def test_units_named_with_unit_show_no_outline(auth, cli):
     assert text(cli, "--unit", "D001") == (
         "auth: Sign-in (planned)\n\nD001.01 Passwords\n  Passwords: the statement.\n  Why: Passwords: the reason."
     )
+
+
+def test_a_misplaced_units_children_are_shown_with_it(auth, repo, cli):
+    edit_record(repo, next_number={"D": 2, "C": 2, "R": 1})
+    add_unit(repo, "D001", topic="flow")
+    add_unit(repo, "C001", of="D001")
+    lines = text(cli).splitlines()
+    start = lines.index("Misplaced: their place is not in the outline")
+    assert lines[start + 2 :][:1] == ["D001.01 unit D001"]
+    assert "  C001.01 unit C001" in lines[start:]
