@@ -53,12 +53,18 @@ def required_places(types: list[TypeName]) -> Places:
 def problems(types: list[TypeName], outline: Outline) -> list[str]:
     needed = required_places(types).topics
     found = []
-    for index, declared in enumerate(outline.sections):
+    marked = {mark.topic for mark in outline.not_applicable if mark.section is None}
+    for index, declared in enumerate(outline.declared_sections):
+        where = place_name(declared.topic, declared.section)
         if declared.topic not in needed:
-            found.append(f"sections.{index}: the record's types do not require the topic {declared.topic.value}")
-        elif declared.name in {slot.name for slot in needed[declared.topic]}:
-            where = place_name(declared.topic, declared.name)
-            found.append(f"sections.{index}: {where} is required by the types already")
+            found.append(
+                f"declared_sections.{index}: the record's types do not require the topic {declared.topic.value}"
+            )
+        elif declared.section in {slot.name for slot in needed[declared.topic]}:
+            found.append(f"declared_sections.{index}: {where} is required by the types already")
+        elif declared.topic in marked:
+            # No unit could be placed in it: the mark on its topic covers it.
+            found.append(f"declared_sections.{index}: {where} is under {declared.topic.value}, marked not applicable")
     for index, mark in enumerate(outline.not_applicable):
         where = place_name(mark.topic, mark.section)
         if mark.topic not in needed or (
@@ -71,7 +77,7 @@ def problems(types: list[TypeName], outline: Outline) -> list[str]:
 def applied(types: list[TypeName], outline: Outline) -> Places:
     # The caller has checked the outline against the types (problems() is empty).
     places = required_places(types)
-    for declared in outline.sections:
-        places.topics[declared.topic].append(Slot(declared.name, declared.description, required=False))
+    for declared in outline.declared_sections:
+        places.topics[declared.topic].append(Slot(declared.section, declared.description, required=False))
     marks = {(mark.topic, mark.section): mark.reason for mark in outline.not_applicable}
     return Places(places.topics, marks)

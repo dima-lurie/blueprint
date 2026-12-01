@@ -17,7 +17,9 @@ def revised(cli, outline: object) -> tuple[int, dict]:
 def test_the_schema_holds_the_sections_and_the_marks_with_their_limits(cli):
     code, reply = cli("outline", "schema")
     assert code == 0, reply
-    assert set(reply["schema"]["properties"]) == {"sections", "not_applicable"}
+    assert set(reply["schema"]["properties"]) == {"declared_sections", "not_applicable"}
+    assert reply["detail"].startswith("declared_sections holds only the record's own sections.")
+    assert "record schema --type <name>" in reply["detail"]
     told = json.dumps(reply["schema"])
     assert '"maxLength": 300' in told
     for trace in ("330", "toleran", "trim", "strip"):
@@ -31,14 +33,16 @@ def test_the_schema_holds_the_sections_and_the_marks_with_their_limits(cli):
         ({"not_applicable": [NO_DATA | {"reason": "   "}]}, "not_applicable.0.reason"),
         ({"not_applicable": [NO_DATA | {"reason": "two\nlines"}]}, "not_applicable.0.reason"),
         ({"not_applicable": [NO_DATA | {"reason": "x" * 331}]}, "not_applicable.0.reason"),
-        ({"sections": [RETRIES | {"description": "x" * 331}]}, "sections.0.description"),
-        ({"sections": [RETRIES | {"name": "Retries"}]}, "sections.0.name"),
-        ({"sections": [RETRIES | {"name": "../retries"}]}, "sections.0.name"),
-        ({"sections": [RETRIES | {"name": "a" * 41}]}, "sections.0.name"),
-        ({"sections": [RETRIES | {"topic": "testing"}]}, "sections.0.topic"),
-        ({"sections": [RETRIES, RETRIES | {"description": "Another."}]}, "sections"),
+        ({"declared_sections": [RETRIES | {"description": "x" * 331}]}, "declared_sections.0.description"),
+        ({"declared_sections": [RETRIES | {"section": "Retries"}]}, "declared_sections.0.section"),
+        ({"declared_sections": [RETRIES | {"section": "../retries"}]}, "declared_sections.0.section"),
+        ({"declared_sections": [RETRIES | {"section": "a" * 41}]}, "declared_sections.0.section"),
+        ({"declared_sections": [RETRIES | {"topic": "testing"}]}, "declared_sections.0.topic"),
+        ({"declared_sections": [RETRIES, RETRIES | {"description": "Another."}]}, "declared_sections"),
         ({"not_applicable": [NO_DATA, NO_DATA | {"reason": "Another."}]}, "not_applicable"),
-        ({"sections": [RETRIES | {"extra": 1}]}, "sections.0.extra"),
+        ({"declared_sections": [RETRIES | {"extra": 1}]}, "declared_sections.0.extra"),
+        # A misspelt key is refused, not read as a mark on the whole topic.
+        ({"not_applicable": [NO_DATA | {"topic": "interface", "sectoin": "failure"}]}, "not_applicable.0.sectoin"),
         ({"marks": []}, "marks"),
         ([], "input"),
     ],
@@ -60,6 +64,8 @@ def test_a_mark_under_a_marked_topic_is_refused_since_the_topic_mark_covers_it(r
 
 def test_a_text_a_little_over_its_limit_is_accepted_and_trimmed(repo, auth, cli):
     long = "x" * 330
-    code, reply = revised(cli, {"sections": [RETRIES | {"description": f"  {long} "}], "not_applicable": [NO_DATA]})
+    code, reply = revised(
+        cli, {"declared_sections": [RETRIES | {"description": f"  {long} "}], "not_applicable": [NO_DATA]}
+    )
     assert code == 0, reply
-    assert reply["outline"]["sections"][0]["description"] == long
+    assert reply["outline"]["declared_sections"][0]["description"] == long

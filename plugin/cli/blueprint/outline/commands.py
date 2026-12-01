@@ -19,7 +19,12 @@ REVISE = Usage(
 
 def schema(args: list[str]) -> dict[str, object]:
     parse(args, SCHEMA)
-    return {"schema": Outline.model_json_schema()}
+    return {
+        "schema": Outline.model_json_schema(),
+        "detail": "declared_sections holds only the record's own sections. The sections its types require come from "
+        "`blueprint record schema --type <name>`. `blueprint outline revise` replaces the whole file, so send both "
+        "lists, the one that did not change as well.",
+    }
 
 
 def written() -> Outline:
@@ -62,7 +67,7 @@ COMMANDS = [
     Command(
         "outline",
         "revise",
-        "Replace a record's outline (its own sections and its not-applicable marks) with JSON on standard input.",
+        "Replace a record's outline (its declared sections and its not-applicable marks) with JSON on standard input.",
         revise,
     ),
 ]

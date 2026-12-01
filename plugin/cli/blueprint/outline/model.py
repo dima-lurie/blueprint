@@ -19,7 +19,7 @@ class DeclaredSection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     topic: Topic = Field(description="The topic it sits under: one the record's types require.")
-    name: SectionName = Field(description=f"Its name, {SHORT_NAME_SHAPE}. A unit names it in its section field.")
+    section: SectionName = Field(description=f"Its name, {SHORT_NAME_SHAPE}. A unit names it in its section field.")
     description: Line = Field(description="What a unit in this section addresses.")
 
 
@@ -38,19 +38,19 @@ class NotApplicable(BaseModel):
 class Outline(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sections: list[DeclaredSection] = Field(
+    declared_sections: list[DeclaredSection] = Field(
         default=[],
-        description="The record's own sections, each under a topic, beside the sections its types require.",
+        description="The record's own sections, each under a topic. The sections its types require are not here.",
     )
     not_applicable: list[NotApplicable] = Field(
         default=[],
         description="The required topics and required sections that do not apply to this record, each with a reason.",
     )
 
-    @field_validator("sections")
+    @field_validator("declared_sections")
     @classmethod
     def declared_once(cls, value: list[DeclaredSection]) -> list[DeclaredSection]:
-        names = [place_name(section.topic, section.name) for section in value]
+        names = [place_name(declared.topic, declared.section) for declared in value]
         twice = sorted({name for name in names if names.count(name) > 1})
         if twice:
             msg = f"declared more than once: {', '.join(twice)}"
