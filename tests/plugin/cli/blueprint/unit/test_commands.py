@@ -413,7 +413,9 @@ def test_a_place_marked_not_applicable_takes_no_unit(repo, auth, cli, mark, plac
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "is marked not applicable" in reply["message"]
     marked = f"{mark['topic']} / {mark['section']}" if "section" in mark else mark["topic"]
-    assert f" {marked}," not in reply["hint"]
+    allowed = reply["hint"].split("allows: ", 1)[1].split(". ", 1)[0].split(", ")
+    assert marked not in allowed
+    assert "purpose" in allowed
 
 
 def test_while_the_outline_is_faulty_only_the_places_of_the_types_count(repo, auth, cli):
@@ -429,3 +431,31 @@ def test_while_the_outline_is_faulty_only_the_places_of_the_types_count(repo, au
         "unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "interface", "section": "failure"}
     )
     assert code == 0, reply
+
+
+def test_revise_moves_a_unit_to_another_place_and_takes_its_place_away(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "data"})
+    failure = {"topic": "interface", "section": "failure"}
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | failure)
+    assert code == 0, reply
+    assert json.loads(unit_file(repo, "D001").read_text()) == {"id": "D001.01"} | UNIT | failure
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT)
+    assert code == 0, reply
+    assert json.loads(unit_file(repo, "D001").read_text()) == {"id": "D001.01"} | UNIT
+
+
+def test_a_unit_moved_away_lets_the_outline_mark_its_old_place(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "data"})
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert (code, reply["error"]) == (1, "conflict")
+    assert "unit revise auth --unit" in reply["hint"]
+    cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"topic": "purpose"})
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert code == 0, reply
+
+
+def test_a_unit_refused_for_its_place_uses_up_no_number(repo, auth, cli):
+    before = counters(repo)
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "flow"})
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert counters(repo) == before
