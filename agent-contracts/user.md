@@ -60,6 +60,6 @@ Each rule: claim, why, and how it is enforced. The global rule of a plain-langua
 ## U8. One item per message; the queue is kept on the issue
 
 - A message raises at most one question or decision. Other open items wait in a queue and are raised in turn; a message does not list them again at its end.
-- The queue is one checklist comment on the issue being worked, which the agent edits as items are settled or added. Finished work is still reported in full. A review's findings, and U4's list of delegated decisions, are one item, settled with one answer.
+- The queue is one checklist comment on the issue being worked, which the agent edits as items are settled or added. Finished work is still reported in full. A review's findings, and U4's list of delegated decisions, are raised as one item.
 - **Why:** in #77, bundled questions left the marketplace name unanswered three times, and lists of open items repeated in each message pull the user's attention apart (retrospective of 2026-11-25). A queue on the issue is still there in the next session.
 - **Enforced by:** nothing (judgement).
