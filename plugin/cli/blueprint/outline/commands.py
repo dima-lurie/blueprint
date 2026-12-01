@@ -41,9 +41,14 @@ def written() -> Outline:
         ) from None
 
 
-def held_marks(new: Outline, placed: dict[str, tuple[str, str | None]]) -> list[str]:
+def held_marks(new: Outline, old: Outline | Faulty, placed: dict[str, tuple[str, str | None]]) -> list[str]:
+    # Only a mark this outline adds is held to it: a unit already in a marked place is reported by record show
+    # as misplaced, and keeping the mark does not make that worse (decision 74).
+    kept = set() if isinstance(old, Faulty) else {(mark.topic, mark.section) for mark in old.not_applicable}
     found = []
     for index, mark in enumerate(new.not_applicable):
+        if (mark.topic, mark.section) in kept:
+            continue
         # A mark on a topic covers its sections, so a unit anywhere under the topic holds it.
         there = [
             number
@@ -74,6 +79,12 @@ def held_sections(
         ):
             continue
         removed.setdefault((topic, section), []).append(number)
+    if before is None:
+        return [
+            f"declared_sections: units {', '.join(numbers)} sit in {topic} / {section}, which this outline does not "
+            f"declare; the {store.OUTLINE_FILE} it replaces cannot be read, so it may have declared it"
+            for (topic, section), numbers in removed.items()
+        ]
     return [
         f"declared_sections: {topic} / {section} is left out, but units {', '.join(numbers)} sit in it"
         for (topic, section), numbers in removed.items()
@@ -102,9 +113,8 @@ def revise(args: list[str]) -> dict[str, object]:
                 )
             units = read_units(folder, unit_numbers(folder))
             placed = dict(sorted(units.places().items(), key=lambda item: kind_order(item[0])))
-            held = held_marks(outline, placed) + held_sections(
-                record.types, outline, store.read_outline(folder, record.types), placed
-            )
+            old = store.read_outline(folder, record.types)
+            held = held_marks(outline, old, placed) + held_sections(record.types, outline, old, placed)
             if held:
                 raise RefusalError(
                     ErrorCode.CONFLICT,
