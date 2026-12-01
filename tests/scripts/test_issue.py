@@ -625,7 +625,7 @@ def test_next_never_returns_an_issue_without_a_phase(world: World) -> None:
         "phase": {"number": 30, "title": "Phase 1: first"},
         "next": None,
         "skipped": [],
-        "note": "phase #30 has no open sub-issues; close it (I3), then rerun",
+        "note": "phase #30 has no open sub-issues; close it, then rerun",
     }
     del world.gh.subs[30]
     assert world.run("next") == {"ok": True, "phase": None, "next": None, "skipped": []}
@@ -651,6 +651,48 @@ def test_a_blocker_that_is_a_phase_is_never_returned(world: World) -> None:
     world.gh.blocked_by[7] = [40]
 
     assert world.run("next")["next"] is None
+
+
+def split(world: World, parent: int, pieces: list[int]) -> None:
+    """The parent's work goes on in its sub-issues, as when an issue is split."""
+    for n in pieces:
+        world.gh.issues.setdefault(n, ("OPEN", ""))
+    world.gh.subs[parent] = pieces
+
+
+def test_next_steps_into_a_split_issue_whoever_holds_the_parent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    held_by_s1(world, monkeypatch)  # the session that split 7 is gone; its claim and branch remain
+    split(world, 7, [71, 72])
+    world.gh.issues[71] = ("CLOSED", "COMPLETED")
+
+    result = world.run("next")
+
+    assert result["next"] == {"number": 72, "title": "issue 72"}
+    assert result["skipped"] == []
+
+
+def test_next_passes_a_split_issue_with_no_free_sub_issue(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    split(world, 7, [71, 72])
+    world.gh.blocked_by[72] = [71]
+    held_by_s1(world, monkeypatch, 71)
+
+    result = world.run("next")
+
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(71, "held"), (72, "blocked")]
+    assert result["next"]["number"] == 8
+
+
+def test_next_does_not_step_into_a_blocked_split_issue(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    split(world, 7, [71])
+    world.gh.blocked_by[7] = [8]
+
+    result = world.run("next")
+
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(7, "blocked")]
+    assert result["next"]["number"] == 8
 
 
 def test_next_refuses_two_phases_with_one_number(world: World) -> None:
@@ -815,6 +857,161 @@ def test_finish_checks_every_branch_before_deleting_any(world: World) -> None:
 
     assert world.run("finish", "7", "--not-planned")["error"] == "branch_without_pr"
     assert world.branches() == (["7-a", "7-b", "main"], ["7-a", "7-b", "main"])
+
+
+def test_start_refuses_an_issue_with_open_sub_issues(world: World) -> None:
+    split(world, 7, [71, 72])
+    world.gh.issues[71] = ("CLOSED", "COMPLETED")
+
+    result = world.run("start", "7", "work")
+
+    assert result["error"] == "open_sub_issues"
+    assert "#72" in result["message"]
+    assert "#71" not in result["message"]
+    assert result["hint"] == "uv run scripts/issue.py start 72 <slug>"
+    assert world.gh.calls == []
+
+
+# finish of a split issue
+
+
+def piece_merged(world: World, n: int) -> None:
+    assert world.run("start", str(n), "piece")["ok"]
+    world.merge(world.open_pr(f"{n}-piece"), "squash")
+
+
+def test_finish_of_the_last_sub_issue_closes_the_parent_and_removes_its_branch(world: World) -> None:
+    head = world.push_commit(started(world))  # work begun on the parent, then split
+    split(world, 7, [71, 72])
+    world.gh.issues[71] = ("CLOSED", "COMPLETED")
+    piece_merged(world, 72)
+
+    result = world.run("finish", "72")
+
+    assert result["ok"], result
+    assert result["parents"] == [{"issue": 7, "state": "CLOSED", "state_reason": "COMPLETED"}]
+    assert result["removed"] == [
+        {"branch": "72-piece", "worktree": str(world.worktree("72-piece")), "local": "deleted"},
+        {
+            "branch": "7-work",
+            "worktree": str(world.worktree("7-work")),
+            "local": "deleted",
+            "remote": "deleted",
+            "head": head,
+        },
+    ]
+    assert world.branches() == (["main"], ["main"])
+    assert world.run("status", "7")["claim"] is None
+    assert world.gh.bodies(7)[0].splitlines()[1].startswith("**Finished**")
+
+
+def test_the_head_reported_for_a_split_issue_is_the_local_one(world: World) -> None:
+    started(world)
+    wt = world.worktree("7-work")
+    (wt / "draft.txt").write_text("never pushed\n")
+    git(wt, "add", "draft.txt")
+    git(wt, "commit", "-q", "-m", "draft")
+    split(world, 7, [71])
+    piece_merged(world, 71)
+
+    result = world.run("finish", "71")
+
+    assert git(world.main, "show", "-s", "--format=%s", result["removed"][1]["head"]) == "draft"
+
+
+def test_finish_leaves_the_parent_open_while_another_sub_issue_is(world: World) -> None:
+    started(world)
+    split(world, 7, [71, 72])
+    piece_merged(world, 71)
+
+    result = world.run("finish", "71")
+
+    assert result["ok"], result
+    assert "parents" not in result
+    assert world.gh.issues[7] == ("OPEN", "")
+    assert world.worktree("7-work").exists()
+
+
+def test_finish_closes_the_phase_with_its_last_sub_issue(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    split(world, 7, [71])
+    piece_merged(world, 71)
+
+    result = world.run("finish", "71")
+
+    assert [p["issue"] for p in result["parents"]] == [7, 30]
+    assert world.gh.issues[30] == ("CLOSED", "COMPLETED")
+
+
+def test_finish_leaves_a_phase_with_another_open_sub_issue(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    world.merge(world.open_pr(started(world)))
+
+    result = world.run("finish", "7")
+
+    assert result["ok"], result
+    assert "parents" not in result
+    assert world.gh.issues[30] == ("OPEN", "")
+
+
+def test_finish_checks_the_parent_before_deleting_anything(world: World) -> None:
+    started(world)
+    (world.worktree("7-work") / "scratch").write_text("unsaved")
+    split(world, 7, [71])
+    piece_merged(world, 71)
+
+    result = world.run("finish", "71")
+
+    assert result["error"] == "dirty_worktree"
+    assert "removed" not in result
+    assert world.worktree("71-piece").exists()
+    assert world.gh.issues[7] == ("OPEN", "")
+
+
+def test_finish_refuses_while_the_parent_has_an_open_pr(world: World) -> None:
+    world.open_pr(started(world))
+    split(world, 7, [71])
+    piece_merged(world, 71)
+
+    result = world.run("finish", "71")
+
+    assert result["error"] == "open_pr"
+    assert world.worktree("71-piece").exists()
+
+
+def test_finish_refuses_an_issue_with_open_sub_issues(world: World) -> None:
+    started(world)
+    split(world, 7, [71, 72])
+
+    result = world.run("finish", "7", "--not-planned")
+
+    assert result["error"] == "open_sub_issues"
+    assert "#71, #72" in result["message"]
+    assert world.worktree("7-work").exists()
+
+
+def test_finish_of_a_parent_whose_sub_issues_were_closed_by_hand(world: World) -> None:
+    started(world)
+    split(world, 7, [71, 72])
+    world.gh.issues[71] = ("CLOSED", "NOT_PLANNED")
+    world.gh.issues[72] = ("CLOSED", "COMPLETED")
+
+    result = world.run("finish", "7")
+
+    assert (result["state"], result["state_reason"]) == ("CLOSED", "COMPLETED")
+    assert world.branches() == (["main"], ["main"])
+
+
+def test_a_parent_whose_sub_issues_were_all_dropped_is_not_planned(world: World) -> None:
+    split(world, 7, [71, 72])
+    world.gh.issues[71] = ("CLOSED", "NOT_PLANNED")
+    assert world.run("start", "72", "piece")["ok"]
+    pr = world.open_pr("72-piece")
+    pr.state = "CLOSED"
+
+    result = world.run("finish", "72", "--not-planned")
+
+    assert result["parents"] == [{"issue": 7, "state": "CLOSED", "state_reason": "NOT_PLANNED"}]
 
 
 class Exec(BaseException):  # not an Exception, so execute lets it through
@@ -1138,6 +1335,19 @@ def test_github_reads_sub_issues_in_order(monkeypatch: pytest.MonkeyPatch) -> No
 
     assert GitHub(Path()).sub_issues(61) == [Issue(45, "CLOSED", "Record core 1"), Issue(46, "OPEN", "Record core 2")]
     assert calls[0] == ["gh", "issue", "view", "61", "--json", "subIssues"]
+
+
+def test_github_reads_the_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(monkeypatch, {"issue view": f'{{"parent": {node(61, "OPEN", "Phase 1: Record core")}}}'})
+
+    assert GitHub(Path()).parent(47) == Issue(61, "OPEN", "Phase 1: Record core")
+    assert calls[0] == ["gh", "issue", "view", "47", "--json", "parent"]
+
+
+def test_github_reads_no_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded_gh(monkeypatch, {"issue view": '{"parent": null}'})
+
+    assert GitHub(Path()).parent(47) is None
 
 
 def test_github_reads_blockers(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -41,7 +41,7 @@ class FakeGitHub(GitHub):
     calls: list[str] = field(default_factory=list)
     comments_by_issue: dict[int, list[list]] = field(default_factory=dict)  # [id, body] pairs
     titles: dict[int, str] = field(default_factory=dict)
-    subs: dict[int, list[int]] = field(default_factory=dict)  # each phase's sub-issues, in order
+    subs: dict[int, list[int]] = field(default_factory=dict)  # each parent's sub-issues, in order
     blocked_by: dict[int, list[int]] = field(default_factory=dict)
 
     def issue_state(self, n: int) -> tuple[str, str]:
@@ -87,10 +87,14 @@ class FakeGitHub(GitHub):
         return Issue(n, self.issues[n][0], self.titles.get(n, f"issue {n}"))
 
     def open_phases(self) -> list[Issue]:
-        return [self.issue(p) for p in self.subs if self.issues[p][0] == "OPEN"]
+        # A phase is a parent the test gave a title; a split issue is a parent too.
+        return [self.issue(p) for p in self.subs if p in self.titles and self.issues[p][0] == "OPEN"]
 
     def sub_issues(self, n: int) -> list[Issue]:
-        return [self.issue(s) for s in self.subs[n]]
+        return [self.issue(s) for s in self.subs.get(n, [])]
+
+    def parent(self, n: int) -> Issue | None:
+        return next((self.issue(p) for p, subs in self.subs.items() if n in subs), None)
 
     def blockers(self, n: int) -> list[Issue]:
         return [self.issue(b) for b in self.blocked_by.get(n, [])]
