@@ -12,6 +12,13 @@ class Slot:
 
 
 @dataclass(frozen=True)
+class PlaceProblem:
+    text: str
+    # What outline.json would have to say for the place to be allowed; None when no outline can allow it.
+    outline_change: str | None
+
+
+@dataclass(frozen=True)
 class Places:
     # The outline a record's types give it, adjusted by the record's outline.json: each topic with its sections.
     topics: dict[Topic, list[Slot]]
@@ -21,22 +28,29 @@ class Places:
         # A mark on a topic covers its sections.
         return self.marks.get((topic, None)) or (self.marks.get((topic, section)) if section is not None else None)
 
-    def problem(self, topic: Topic, section: str | None) -> str | None:
+    def problem(self, topic: Topic, section: str | None) -> PlaceProblem | None:
         if topic not in self.topics:
-            return f"the record's types do not require the topic {topic.value}"
+            return PlaceProblem(f"the record's types do not require the topic {topic.value}", None)
         if section is not None and section not in {slot.name for slot in self.topics[topic]}:
-            return f"the topic {topic.value} has no section {section}"
+            # A section is not declared under a marked topic (decision 87), so the mark has to go as well.
+            unmark = f"remove the mark on {topic.value} and " if self.marks.get((topic, None)) else ""
+            return PlaceProblem(
+                f"the topic {topic.value} has no section {section}",
+                f"{unmark}declare the section {section} under {topic.value}",
+            )
         if self.marked(topic, section) is not None:
-            return f"{place_name(topic, section)} is marked not applicable"
+            # The mark may be on the topic, covering the section.
+            where = place_name(topic, None if self.marks.get((topic, None)) else section)
+            return PlaceProblem(f"{place_name(topic, section)} is marked not applicable", f"remove the mark on {where}")
         return None
 
-    def listed(self) -> str:
-        names = [
-            place_name(topic, section)
-            for topic, slots in self.topics.items()
-            for section in (None, *(slot.name for slot in slots))
-            if self.marked(topic, section) is None
+    def order(self) -> list[tuple[Topic, str | None]]:
+        return [
+            (topic, section) for topic, slots in self.topics.items() for section in (None, *(s.name for s in slots))
         ]
+
+    def listed(self) -> str:
+        names = [place_name(*place) for place in self.order() if self.marked(*place) is None]
         return ", ".join(names) or "none"
 
 

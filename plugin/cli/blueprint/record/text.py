@@ -1,4 +1,10 @@
+from itertools import starmap
+
+from blueprint.outline.model import place_name
+from blueprint.outline.store import OUTLINE_FILE
+from blueprint.record.coverage import Coverage
 from blueprint.record.model import RecordFile
+from blueprint.record.tree import top_level
 from blueprint.unit.model import UnitFile, kind_order
 
 INDENT = "  "
@@ -10,26 +16,6 @@ def unit_lines(unit: UnitFile, depth: int, show_of: bool) -> list[str]:
     if show_of and unit.of is not None:
         lines.append(f"{inner}Of: {unit.of}")
     return lines
-
-
-def in_loop(number: str, units: dict[str, UnitFile]) -> bool:
-    seen = set()
-    current = units[number].of
-    while current in units and current not in seen:
-        if current == number:
-            return True
-        seen.add(current)
-        current = units[current].of
-    return False
-
-
-def top_level(units: dict[str, UnitFile]) -> list[str]:
-    # A unit whose of names no unit here, or whose of leads back to itself, can only be hand-edited into
-    # the record; it is shown at the top with its Of: line, so no unit is ever left out of the text.
-    return sorted(
-        (number for number, unit in units.items() if unit.of not in units or in_loop(number, units)),
-        key=kind_order,
-    )
 
 
 def tree(units: dict[str, UnitFile]) -> list[list[str]]:
@@ -49,9 +35,50 @@ def tree(units: dict[str, UnitFile]) -> list[list[str]]:
     return blocks
 
 
-def as_text(record: RecordFile, units: dict[str, UnitFile], faulty: list[str], flat: bool) -> str:
-    blocks = [unit_lines(unit, 0, show_of=True) for unit in units.values()] if flat else tree(units)
+def faulty_lines(faulty: list[str]) -> list[list[str]]:
+    return [[f"Not shown, their files do not fit the unit model: {', '.join(faulty)}"]] if faulty else []
+
+
+def gaps(coverage: Coverage, outline_faulty: bool) -> list[list[str]]:
+    # A faulty outline is why places may read as missing or units as misplaced, so it is said first.
+    blocks = (
+        [[f"Not applied: {OUTLINE_FILE} is faulty, so the outline is the one the types give."]]
+        if outline_faulty
+        else []
+    )
+    missing = coverage.missing()
+    if missing:
+        blocks.append([f"Missing: {', '.join(starmap(place_name, missing))}"])
+    marks = coverage.places.marks
+    marked = [place for place in coverage.places.order() if place in marks]
+    if marked:
+        blocks.append(["Not applicable:", *(f"{INDENT}{place_name(*place)}: {marks[place]}" for place in marked)])
+    return blocks
+
+
+def outline_blocks(coverage: Coverage) -> list[list[str]]:
+    blocks: list[list[str]] = []
+    for (topic, section), units in coverage.placed.items():
+        heading = f"Topic: {topic}" if section is None else f"Section: {place_name(topic, section)}"
+        blocks += [[heading], *tree(units)]
+    if coverage.loose:
+        blocks += [["No topic"], *tree(coverage.loose)]
+    misplaced = {number: unit for item in coverage.misplaced.values() for number, unit in item.units.items()}
+    if misplaced:
+        blocks += [["Misplaced: their place is not in the outline"], *tree(misplaced)]
+    return blocks
+
+
+def joined(record: RecordFile, blocks: list[list[str]]) -> str:
     heading = f"{record.short_name}: {record.name} ({record.status})"
-    if faulty:
-        blocks.append([f"Not shown, their files do not fit the unit model: {', '.join(faulty)}"])
     return "\n\n".join(["\n".join(block) for block in [[heading], *blocks]])
+
+
+def flat_text(record: RecordFile, units: dict[str, UnitFile], faulty: list[str]) -> str:
+    blocks = [unit_lines(unit, 0, show_of=True) for unit in units.values()]
+    return joined(record, blocks + faulty_lines(faulty))
+
+
+def outline_text(record: RecordFile, coverage: Coverage, faulty: list[str], outline_faulty: bool) -> str:
+    # The gaps come first, so neither the user nor the agent walks the tree to find one.
+    return joined(record, gaps(coverage, outline_faulty) + outline_blocks(coverage) + faulty_lines(faulty))

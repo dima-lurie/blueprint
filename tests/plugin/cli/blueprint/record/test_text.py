@@ -1,6 +1,6 @@
 import pytest
 
-from tests.plugin.cli.blueprint.support import AUTH, add_unit, edit_record
+from tests.plugin.cli.blueprint.support import AUTH, NO_DATA, RETRIES, add_unit, edit_record, outline_file
 
 
 def text(cli, *flags: str) -> str:
@@ -15,6 +15,9 @@ def made(cli, kind: str, title: str, of: str | None = None) -> None:
     assert code == 0, reply
 
 
+MISSING = "Missing: purpose, scope, interface, interface / failure, data"
+
+
 @pytest.fixture
 def auth(repo, cli) -> None:
     cli("record", "create", stdin=AUTH)
@@ -22,7 +25,7 @@ def auth(repo, cli) -> None:
 
 def test_the_heading_is_the_short_name_the_name_and_the_status(auth, repo, cli):
     edit_record(repo, status="built")
-    assert text(cli) == "auth: Sign-in (built)"
+    assert text(cli).splitlines()[0] == "auth: Sign-in (built)"
 
 
 def test_units_are_a_tree_ordered_by_kind_then_number(auth, cli):
@@ -36,6 +39,10 @@ def test_units_are_a_tree_ordered_by_kind_then_number(auth, cli):
     made(cli, "D", "Ten rounds", of="C002")
     assert text(cli) == (
         "auth: Sign-in (planned)\n"
+        "\n"
+        f"{MISSING}\n"
+        "\n"
+        "No topic\n"
         "\n"
         "D001.01 Passwords\n"
         "  Passwords: the statement.\n"
@@ -132,3 +139,107 @@ def test_a_chain_of_units_deeper_than_calls_may_nest_is_shown(repo, cli):
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
     assert reply["text"].splitlines()[-3] == f"{'  ' * (deep - 1)}D{deep}.01 unit D{deep}"
+
+
+def placed(cli, kind: str, title: str, **fields: str) -> None:
+    unit = {"title": title, "statement": f"{title}: the statement.", "why": f"{title}: the reason."} | fields
+    code, reply = cli("unit", "create", "auth", "--kind", kind, stdin=unit)
+    assert code == 0, reply
+
+
+def test_the_gaps_come_first_then_the_units_by_topic_and_section_and_those_with_no_topic_last(auth, cli):
+    marks = [NO_DATA, {"topic": "interface", "section": "failure", "reason": "Nothing fails."}]
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES], "not_applicable": marks})
+    placed(cli, "R", "Magic links")
+    placed(cli, "D", "Retry once", topic="interface", section="retries")
+    placed(cli, "D", "Private lists", topic="purpose")
+    placed(cli, "C", "Not after a refusal", of="D001")
+    placed(cli, "D", "Passwords", topic="interface")
+    assert text(cli) == (
+        "auth: Sign-in (planned)\n"
+        "\n"
+        "Missing: scope\n"
+        "\n"
+        "Not applicable:\n"
+        "  interface / failure: Nothing fails.\n"
+        "  data: It stores nothing.\n"
+        "\n"
+        "Topic: purpose\n"
+        "\n"
+        "D002.01 Private lists\n"
+        "  Private lists: the statement.\n"
+        "  Why: Private lists: the reason.\n"
+        "\n"
+        "Topic: interface\n"
+        "\n"
+        "D003.01 Passwords\n"
+        "  Passwords: the statement.\n"
+        "  Why: Passwords: the reason.\n"
+        "\n"
+        "Section: interface / retries\n"
+        "\n"
+        "D001.01 Retry once\n"
+        "  Retry once: the statement.\n"
+        "  Why: Retry once: the reason.\n"
+        "\n"
+        "  C001.01 Not after a refusal\n"
+        "    Not after a refusal: the statement.\n"
+        "    Why: Not after a refusal: the reason.\n"
+        "\n"
+        "No topic\n"
+        "\n"
+        "R001.01 Magic links\n"
+        "  Magic links: the statement.\n"
+        "  Why: Magic links: the reason."
+    )
+
+
+def test_topics_follow_the_reading_order_whatever_order_the_units_were_made_in(repo, cli):
+    cli("record", "create", stdin=AUTH | {"types": ["system"]})
+    placed(cli, "D", "conventions", topic="conventions")
+    placed(cli, "D", "responsibilities", topic="components", section="responsibilities")
+    placed(cli, "D", "scope", topic="scope")
+    placed(cli, "D", "context", topic="scope", section="context")
+    headings = [line for line in text(cli).splitlines() if line.startswith(("Topic:", "Section:", "Missing:"))]
+    assert headings == [
+        "Missing: purpose",
+        "Topic: scope",
+        "Section: scope / context",
+        "Section: components / responsibilities",
+        "Topic: conventions",
+    ]
+
+
+def test_misplaced_units_follow_those_with_no_topic_and_a_faulty_outline_is_named_first(auth, repo, cli):
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001", topic="flow")
+    add_unit(repo, "D002")
+    outline_file(repo).write_text("{")
+    lines = text(cli).splitlines()
+    assert (
+        lines.index("No topic")
+        < lines.index("D002.01 unit D002")
+        < lines.index("Misplaced: their place is not in the outline")
+    )
+    assert lines.index("Misplaced: their place is not in the outline") < lines.index("D001.01 unit D001")
+    # Before the gaps it explains: right under the heading.
+    assert lines[2] == "Not applied: outline.json is faulty, so the outline is the one the types give."
+    missing = next(n for n, line in enumerate(lines) if line.startswith("Missing:"))
+    assert missing > 2
+
+
+def test_units_named_with_unit_show_no_outline(auth, cli):
+    placed(cli, "D", "Passwords", topic="purpose")
+    assert text(cli, "--unit", "D001") == (
+        "auth: Sign-in (planned)\n\nD001.01 Passwords\n  Passwords: the statement.\n  Why: Passwords: the reason."
+    )
+
+
+def test_a_misplaced_units_children_are_shown_with_it(auth, repo, cli):
+    edit_record(repo, next_number={"D": 2, "C": 2, "R": 1})
+    add_unit(repo, "D001", topic="flow")
+    add_unit(repo, "C001", of="D001")
+    lines = text(cli).splitlines()
+    start = lines.index("Misplaced: their place is not in the outline")
+    assert lines[start + 2 :][:1] == ["D001.01 unit D001"]
+    assert "  C001.01 unit C001" in lines[start:]
