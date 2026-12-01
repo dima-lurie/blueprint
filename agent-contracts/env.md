@@ -43,12 +43,14 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 
 - A PR opens as a draft. After the review the global rules require, the agent adds `pr:ai-reviewed` and marks it ready (`gh pr ready`). Ready means it waits on the user.
 - While the agent works on changes the user asked for, the PR goes back to draft (`gh pr ready --undo`).
-- New commits (a push, or a reopen) remove `pr:ai-reviewed`. The agent re-adds it once it has reviewed what changed — at once if the push was only what the user spelled out — and only after that push's run has finished (`gh run watch` on the run from `gh run list --workflow pr-labels.yml --commit <sha>`), or the run removes it again.
-- A push that only merges `main` into the branch (E6) needs no review when the merge had no conflicts: what it brings in was reviewed on `main`. When it had conflicts, the agent reviews how they were resolved before it re-adds the label.
+- When the reviewer reports, the agent checks each finding against the code and brings the findings to the user, marked confirmed, overturned or unverified, each with the action it proposes. It changes nothing until they are discussed.
+- New commits (a push, or a reopen) remove `pr:ai-reviewed`. A push that holds only fixes the user approved in that discussion needs no new review. Otherwise, when the code changed after the reviewer ran, the agent lists what changed, marks each change with the U4 levels (critical, or an impact of high, medium or low), recommends another review if any change is critical or high, and asks the user whether to run the reviewer again. It re-adds the label after the user's answer, after the new review if there was one, and only after that push's run has finished (`gh run watch` on the run from `gh run list --workflow pr-labels.yml --commit <sha>`), or the run removes it again.
+- A push that only merges `main` into the branch (E6) needs no review when the merge had no conflicts: what it brings in was reviewed on `main`. When it had conflicts, their resolution is a change like any other, and the bullet above applies.
 - A PR that edits `agent-contracts/` gets `pr:contract-change`: its wording needs the user's approval (U2).
 - PR labels start with `pr:`; issue labels are the form labels (I2).
-- **Why:** the user sees at a glance which PRs wait on them, and a draft cannot be merged, so a PR does not merge before its review fixes land (#8 did).
-- **Enforced by:** GitHub refuses to merge a draft. `.github/workflows/pr-labels.yml` sets `pr:contract-change` and removes `pr:ai-reviewed` on new commits. Marking ready only after the review, and re-adding `pr:ai-reviewed` — nothing (judgement).
+- **Why:** the user sees at a glance which PRs wait on them, and a draft cannot be merged, so a PR does not merge before its review fixes land (#8 did). A review after every change can loop and use up the user's usage, and most small changes need none, so the user weighs the cost with the critical and high changes named. Fixes applied before the user sees the findings take the choice away from the user (retrospective of #47).
+- **Overrides global:** fix what is real — findings are discussed with the user before any fix.
+- **Enforced by:** GitHub refuses to merge a draft. `.github/workflows/pr-labels.yml` sets `pr:contract-change` and removes `pr:ai-reviewed` on new commits. Marking ready only after the review, discussing findings before fixing them, asking before a new review, and re-adding `pr:ai-reviewed` — nothing (judgement).
 
 ## E6. A pushed branch takes `main` by merging, not rebasing
 
