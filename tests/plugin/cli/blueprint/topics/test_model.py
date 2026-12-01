@@ -22,7 +22,8 @@ def described(cli, *types: str) -> dict:
 @pytest.mark.parametrize("name", list(REQUIRED))
 def test_each_type_requires_its_topics_and_under_them_its_sections(cli, name):
     topics = described(cli, name)[name]["topics"]
-    assert {topic: list(detail["sections"]) for topic, detail in topics.items()} == REQUIRED[name]
+    # Lists, not dicts, so the order of the topics is checked too.
+    assert [(topic, list(detail["sections"])) for topic, detail in topics.items()] == list(REQUIRED[name].items())
 
 
 def test_the_topics_are_one_list_in_reading_order_each_described_once(cli):
@@ -32,8 +33,8 @@ def test_the_topics_are_one_list_in_reading_order_each_described_once(cli):
         for topic, about in detail["topics"].items():
             assert seen.setdefault(topic, about["description"]) == about["description"]
             assert about["description"]
-    assert sorted(seen, key=TOPICS.index) == [topic for topic in TOPICS if topic in seen]
     assert set(seen) == set(TOPICS)
+    assert [topic.value for topic in Topic] == TOPICS
 
 
 def test_a_section_two_types_require_is_one_section_with_one_description(cli):
@@ -46,3 +47,44 @@ def test_a_records_required_topics_are_the_union_of_its_types_in_reading_order()
     union = required([TypeName.CODE, TypeName.AGENT])
     assert [topic.value for topic in union] == ["purpose", "scope", "interface", "flow", "data"]
     assert [section.name for section in union[Topic.INTERFACE]] == ["trigger", "handoff", "failure"]
+
+
+# The texts are part of what a type requires: a unit is written to answer them (decisions 77, 79 and 81).
+TOPIC_TEXTS = {
+    "purpose": "What it is for, and who uses it.",
+    "scope": "What it covers, and what it deliberately leaves out.",
+    "components": "Its parts, each with its type.",
+    "conventions": "What all its parts share.",
+    "interface": "What goes in and what comes out, as its caller sees it.",
+    "flow": "Its steps, and where it stops for the user.",
+    "data": "What it stores, where, and in what format.",
+}
+SECTION_TEXTS = {
+    "context": "What sits outside it, and what it talks to.",
+    "responsibilities": "Which part is responsible for what.",
+    "trigger": "When it runs, and when it must not.",
+    "handoff": "What it leaves when it ends, and where: a file whose path is passed, not a message carrying "
+    "its content.",
+    "failure": "How it behaves when something fails or is refused, as its caller sees it: what it leaves behind, "
+    "and how that is repaired.",
+}
+TYPE_TEXTS = {
+    "system": "A system whose parts are other records; it holds the decisions that bind more than one.",
+    "skill": "A Claude Code skill: instructions an agent follows in a session, with the user there to ask.",
+    "agent": "A Claude Code subagent: a fresh context, no user to ask, and a hand-off when it ends.",
+    "code": "Code, such as a program, a library or a command-line tool, as its caller sees it.",
+}
+
+
+def test_each_type_topic_and_section_says_what_was_decided(cli):
+    types = described(cli, *REQUIRED)
+    assert {name: detail["description"] for name, detail in types.items()} == TYPE_TEXTS
+    topics = {topic: about["description"] for detail in types.values() for topic, about in detail["topics"].items()}
+    sections = {
+        section: text
+        for detail in types.values()
+        for about in detail["topics"].values()
+        for section, text in about["sections"].items()
+    }
+    assert topics == TOPIC_TEXTS
+    assert sections == SECTION_TEXTS
