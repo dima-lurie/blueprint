@@ -11,7 +11,7 @@ def auth(repo, cli) -> None:
 
 
 def test_revise_writes_the_whole_outline_and_returns_it_with_the_folder(repo, auth, cli):
-    outline = {"sections": [RETRIES], "not_applicable": [NO_DATA]}
+    outline = {"declared_sections": [RETRIES], "not_applicable": [NO_DATA]}
     code, reply = cli("outline", "revise", "auth", stdin=outline)
     assert code == 0, reply
     assert reply["outline"] == outline
@@ -20,14 +20,14 @@ def test_revise_writes_the_whole_outline_and_returns_it_with_the_folder(repo, au
 
 
 def test_revise_replaces_the_outline_and_what_is_left_out_is_gone(repo, auth, cli):
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES], "not_applicable": [NO_DATA]})
-    code, reply = cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES], "not_applicable": [NO_DATA]})
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     assert code == 0, reply
-    assert json.loads(outline_file(repo).read_text()) == {"sections": [RETRIES], "not_applicable": []}
+    assert json.loads(outline_file(repo).read_text()) == {"declared_sections": [RETRIES], "not_applicable": []}
 
 
 def test_revising_twice_changes_nothing(repo, auth, cli):
-    outline = {"sections": [RETRIES], "not_applicable": [NO_DATA]}
+    outline = {"declared_sections": [RETRIES], "not_applicable": [NO_DATA]}
     _, first = cli("outline", "revise", "auth", stdin=outline)
     written = outline_file(repo).read_text()
     code, second = cli("outline", "revise", "auth", stdin=outline)
@@ -92,27 +92,27 @@ def test_a_mark_on_a_place_that_has_units_is_a_conflict(repo, auth, cli, mark, h
 
 
 def test_a_declared_section_that_has_units_cannot_be_left_out(repo, auth, cli):
-    other = RETRIES | {"name": "timeouts", "description": "How long a call may take."}
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES, other]})
+    other = RETRIES | {"section": "timeouts", "description": "How long a call may take."}
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES, other]})
     placed(cli, "one", topic="interface", section="retries")
     placed(cli, "two", topic="interface", section="retries")
     written = outline_file(repo).read_text()
     code, reply = cli("outline", "revise", "auth", stdin={})
     assert (code, reply["error"]) == (1, "conflict")
-    assert "sections: interface / retries is left out, but units D001, D002 sit in it" in reply["message"]
+    assert "declared_sections: interface / retries is left out, but units D001, D002 sit in it" in reply["message"]
     assert "timeouts" not in reply["message"]
     assert outline_file(repo).read_text() == written
-    code, reply = cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     assert code == 0, reply
 
 
 def test_while_the_old_outline_is_faulty_a_section_that_has_units_is_kept(repo, auth, cli):
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     placed(cli, "one", topic="interface", section="retries")
     outline_file(repo).write_text("{")
     code, reply = cli("outline", "revise", "auth", stdin={})
     assert (code, reply["error"]) == (1, "conflict")
-    code, reply = cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     assert code == 0, reply
 
 
@@ -129,3 +129,12 @@ def test_the_place_a_faulty_unit_file_names_still_counts(repo, auth, cli):
     code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
     assert (code, reply["error"]) == (1, "conflict")
     assert "data has units D001" in reply["message"]
+
+
+def test_a_folder_where_the_outline_file_should_be_is_named_in_the_refusal(repo, auth, cli):
+    outline_file(repo).mkdir()
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert (code, reply["error"]) == (1, "environment")
+    assert reply["message"].endswith(str(outline_file(repo)))
+    assert outline_file(repo).is_dir()
+    assert [path.name for path in outline_file(repo).parent.iterdir() if path.name.endswith(".tmp")] == []

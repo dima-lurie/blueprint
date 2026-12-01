@@ -22,7 +22,12 @@ REVISE = Usage(
 
 def schema(args: list[str]) -> dict[str, object]:
     parse(args, SCHEMA)
-    return {"schema": Outline.model_json_schema()}
+    return {
+        "schema": Outline.model_json_schema(),
+        "detail": "declared_sections holds only the record's own sections. The sections its types require come from "
+        "`blueprint record schema --type <name>`. `blueprint outline revise` replaces the whole file, so send both "
+        "lists, the one that did not change as well.",
+    }
 
 
 def written() -> Outline:
@@ -55,7 +60,11 @@ def held_sections(
 ) -> list[str]:
     after = applied(types, new).topics
     # When the outline it replaces cannot be read, any section a unit names may have been declared there.
-    before = None if isinstance(old, Faulty) else {(declared.topic.value, declared.name) for declared in old.sections}
+    before = (
+        None
+        if isinstance(old, Faulty)
+        else {(declared.topic.value, declared.section) for declared in old.declared_sections}
+    )
     removed: dict[tuple[str, str], list[str]] = {}
     for number, (topic, section) in placed.items():
         if section is None or topic not in set(Topic) or Topic(topic) not in after:
@@ -66,7 +75,7 @@ def held_sections(
             continue
         removed.setdefault((topic, section), []).append(number)
     return [
-        f"sections: {topic} / {section} is left out, but units {', '.join(numbers)} sit in it"
+        f"declared_sections: {topic} / {section} is left out, but units {', '.join(numbers)} sit in it"
         for (topic, section), numbers in removed.items()
     ]
 
@@ -112,7 +121,7 @@ COMMANDS = [
     Command(
         "outline",
         "revise",
-        "Replace a record's outline (its own sections and its not-applicable marks) with JSON on standard input.",
+        "Replace a record's outline (its declared sections and its not-applicable marks) with JSON on standard input.",
         revise,
     ),
 ]

@@ -390,7 +390,7 @@ def test_a_section_the_record_declares_is_a_place(repo, auth, cli):
     retries = {"topic": "interface", "section": "retries"}
     code, _ = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | retries)
     assert code == 1
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | retries)
     assert code == 0, reply
     assert reply["unit"]["section"] == "retries"
@@ -417,7 +417,7 @@ def test_a_place_marked_not_applicable_takes_no_unit(repo, auth, cli, mark, plac
 
 
 def test_while_the_outline_is_faulty_only_the_places_of_the_types_count(repo, auth, cli):
-    cli("outline", "revise", "auth", stdin={"sections": [RETRIES]})
+    cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     outline_file(repo).write_text("{")
     code, reply = cli(
         "unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "interface", "section": "retries"}
