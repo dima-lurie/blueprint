@@ -11,9 +11,11 @@ from blueprint.record import store
 from blueprint.record.model import NewRecord
 from blueprint.record.text import as_text
 from blueprint.shared import repo
+from blueprint.topics.model import TYPES, TypeName
 from blueprint.unit.store import check_numbers, read_units, unit_numbers
 
-SCHEMA = Usage("blueprint record schema")
+SCHEMA_COMMAND = "blueprint record schema"
+SCHEMA = Usage(f"{SCHEMA_COMMAND} [--type <name>]...", lists=frozenset({"type"}))
 CREATE = Usage("blueprint record create, with the record as JSON on standard input")
 
 
@@ -30,20 +32,38 @@ SHOW = Usage(
 )
 
 
+def chosen_types(given: list[str]) -> list[TypeName]:
+    unknown = [name for name in given if name not in set(TypeName)]
+    if unknown:
+        raise RefusalError(
+            ErrorCode.INVALID_INPUT,
+            f"Not a type: {', '.join(repr(name) for name in unknown)}.",
+            f"Name types with --type, one flag each. {TypeName.described()}",
+        )
+    return [TypeName(name) for name in dict.fromkeys(given)]
+
+
 def schema(args: list[str]) -> dict[str, object]:
-    parse(args, SCHEMA)
-    return {"schema": NewRecord.model_json_schema()}
+    named = chosen_types(parse(args, SCHEMA).lists["type"])
+    types = {name.value: TYPES[name].detail() if name in named else {"description": name.about} for name in TypeName}
+    reply: dict[str, object] = {"schema": NewRecord.model_json_schema(), "types": types}
+    if not named:
+        reply["detail"] = (
+            f"`{SCHEMA_COMMAND} --type <name>` returns a type's topics and required sections; "
+            "repeat --type for several."
+        )
+    return reply
 
 
 def create(args: list[str]) -> dict[str, object]:
     parse(args, CREATE)
     try:
-        new = NewRecord.model_validate(read_input(SCHEMA.text))
+        new = NewRecord.model_validate(read_input(SCHEMA_COMMAND))
     except ValidationError as error:
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
             f"The record was not created. {field_errors(error)}",
-            f"Fix every field named and send it again. `{SCHEMA.text}` returns the schema.",
+            f"Fix every field named and send it again. `{SCHEMA_COMMAND}` returns the schema.",
         ) from None
     root = repo.repo_root()
     with repo.file_errors_refused():
@@ -94,7 +114,12 @@ def show(args: list[str]) -> dict[str, object]:
 
 
 COMMANDS = [
-    Command("record", "schema", "Return the schema of the JSON that `record create` takes.", schema),
+    Command(
+        "record",
+        "schema",
+        "Return the schema of the JSON that `record create` takes and the types; --type adds a type's topics.",
+        schema,
+    ),
     Command("record", "create", "Create a record from JSON on standard input.", create),
     Command(
         "record", "show", "Return a record: all its units, or the ones named with --unit, as JSON or as text.", show

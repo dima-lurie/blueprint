@@ -61,6 +61,7 @@ def test_a_missing_record_is_not_found_and_the_hint_lists_the_ones_there(repo, c
         ({"next_number": {"D": 1.5, "C": 1, "R": 1}}, "next_number.D"),
         ({"short_name": "billing"}, "short_name"),
         ({"extra": 1}, "extra"),
+        ({"types": ["widget"]}, "types.0"),
     ],
 )
 def test_a_malformed_record_file_is_refused_with_a_hint_naming_the_field(repo, cli, changes, named):

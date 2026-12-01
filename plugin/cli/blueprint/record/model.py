@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from blueprint.shared.described import DescribedEnum
+from blueprint.topics.model import TypeName
 from blueprint.unit.model import TRIMMED, Kind
 
 SCHEMA_VERSION = 1
@@ -11,7 +12,7 @@ SCHEMA_VERSION = 1
 SHORT_NAME_PATTERN = r"^[a-z][a-z0-9-]{0,39}$"
 SHORT_NAME = re.compile(SHORT_NAME_PATTERN)
 SHORT_NAME_SHAPE = "at most 40 lowercase letters, digits and hyphens, starting with a letter"
-SYSTEM = "system"
+SYSTEM = TypeName.SYSTEM
 
 ShortName = Annotated[str, Field(pattern=SHORT_NAME_PATTERN)]
 
@@ -29,7 +30,7 @@ class NewRecord(BaseModel):
         description=f"{SHORT_NAME_SHAPE.capitalize()}. Names the record's folder and prefixes "
         f"a reference to one of its units from outside the record, as in auth:{Kind.DECISION}003.",
     )
-    types: list[ShortName] = Field(
+    types: list[TypeName] = Field(
         min_length=1,
         description="The record's types. Its required topics are those of all its types together.",
     )
@@ -54,7 +55,7 @@ class NewRecord(BaseModel):
 
     @field_validator("types", "components")
     @classmethod
-    def no_repeats(cls, value: list[str]) -> list[str]:
+    def no_repeats[T: str](cls, value: list[T]) -> list[T]:
         if len(set(value)) != len(value):
             msg = "a name is listed twice"
             raise ValueError(msg)
