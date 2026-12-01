@@ -700,6 +700,21 @@ def test_finish_after_merge_removes_everything_and_fast_forwards_main(world: Wor
     assert world.gh.calls == ["develop 7 7-work"]
 
 
+def test_finish_removes_a_worktree_with_its_ignored_venv(world: World) -> None:
+    pr = world.open_pr(started(world))
+    world.merge(pr, "squash")
+    exclude = world.main / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text(".venv\n")
+    (world.worktree("7-work") / ".venv" / "bin").mkdir(parents=True)
+    (world.worktree("7-work") / ".venv" / "bin" / "python").write_text("")
+
+    result = world.run("finish", "7")
+
+    assert result["ok"], result
+    assert not world.worktree("7-work").exists()
+
+
 def test_finish_counts_a_remote_branch_github_deleted_after_the_fetch_as_gone(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
