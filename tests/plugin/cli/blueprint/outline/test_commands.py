@@ -1,21 +1,18 @@
-import fcntl
 import json
-import os
-import subprocess
-import sys
-import time
+from pathlib import Path
 
 import pytest
 
+from blueprint.outline import store
+from blueprint.outline.model import Outline
 from tests.plugin.cli.blueprint.support import (
     AUTH,
-    CLI,
     NO_DATA,
     RETRIES,
     add_unit,
     edit_record,
+    lock_is_held,
     outline_file,
-    parse_reply,
     unit_file,
 )
 
@@ -216,44 +213,60 @@ def test_the_section_a_faulty_unit_file_names_still_counts(repo, auth, cli):
     assert "interface / retries is left out, but units D001 sit in it" in reply["message"]
 
 
-RUN = """
-import io, sys
-from blueprint.cli.main import main
-sys.stdin = io.StringIO(sys.argv[1])
-main(sys.argv[2:])
-"""
+def test_revise_writes_the_outline_under_the_record_folders_lock(repo, auth, cli, monkeypatch):
+    folder = repo / "blueprint" / "auth"
+    seen: list[bool] = []
+    write = store.write_outline
+
+    def probed(at: Path, outline: Outline) -> None:
+        seen.append(lock_is_held(folder))
+        write(at, outline)
+
+    monkeypatch.setattr(store, "write_outline", probed)
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert code == 0, reply
+    assert seen == [True]
 
 
-IN_DATA = json.dumps({"title": "t", "statement": "s", "why": "w", "topic": "data"})
+def test_while_the_old_outline_is_faulty_a_mark_on_a_place_with_units_may_be_new(repo, auth, cli):
+    # The faulty file's marks are not read, so a unit may have been placed under one of them.
+    outline_file(repo).write_text(json.dumps({"not_applicable": [NO_DATA], "extra": 1}))
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", topic="data")
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert (code, reply["error"]) == (1, "conflict")
+    assert (
+        "data has units D001; the outline.json it replaces cannot be read, so the mark may be new" in reply["message"]
+    )
+    assert "newly marked" in reply["hint"]
 
 
-def unit_place(repo) -> str | None:
-    return json.loads(unit_file(repo, "D001").read_text()).get("topic") if unit_file(repo, "D001").exists() else None
+INTERFACE = {"topic": "interface", "reason": "No caller."}
+FAILURE = {"topic": "interface", "section": "failure", "reason": "Nothing fails."}
 
 
 @pytest.mark.parametrize(
-    "unit_call", [("unit", "create", "auth", "--kind", "D"), ("unit", "revise", "auth", "--unit", "D001")]
+    ("old", "place", "new", "held"),
+    [
+        # Narrowed: the unit was under the topic's mark already.
+        (INTERFACE, {"topic": "interface", "section": "failure"}, FAILURE, False),
+        # Widened from the section it sits in.
+        (FAILURE, {"topic": "interface", "section": "failure"}, INTERFACE, False),
+        # Widened over a unit the section mark did not cover.
+        (FAILURE, {"topic": "interface"}, INTERFACE, True),
+    ],
 )
-def test_a_unit_and_a_mark_written_at_once_wait_for_the_lock_and_one_of_them_is_refused(repo, auth, cli, unit_call):
-    if unit_call[1] == "revise":
-        cli("unit", "create", "auth", "--kind", "D", stdin={"title": "t", "statement": "s", "why": "w"})
-    folder = repo / "blueprint" / "auth"
-    env = os.environ | {"PYTHONPATH": str(CLI)}
-    calls = [(IN_DATA, *unit_call), (json.dumps({"not_applicable": [NO_DATA]}), "outline", "revise", "auth")]
-    handle = os.open(folder, os.O_RDONLY)
-    try:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        running = [
-            subprocess.Popen([sys.executable, "-c", RUN, *call], cwd=repo, env=env, stdout=subprocess.PIPE, text=True)
-            for call in calls
-        ]
-        time.sleep(1)
-        # Both wait while the lock is held: neither has written.
-        assert [process.poll() for process in running] == [None, None]
-        assert unit_place(repo) is None
-        assert not outline_file(repo).exists()
-    finally:
-        os.close(handle)
-    replies = [parse_reply(process.communicate()[0]) for process in running]
-    assert sorted(reply["ok"] for reply in replies) == [False, True], replies
-    assert (unit_place(repo) == "data") != outline_file(repo).exists()
+def test_a_changed_mark_is_held_only_to_the_units_it_newly_covers(repo, auth, cli, old, place, new, held):
+    cli("outline", "revise", "auth", stdin={"not_applicable": [old]})
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", **place)
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [new]})
+    assert (code, reply.get("error")) == ((1, "conflict") if held else (0, None)), reply
+
+
+def test_a_faulty_unit_files_section_that_is_not_text_still_places_it_under_its_topic(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    unit_file(repo, "D001").write_text(json.dumps({"id": "D001.01", "topic": "data", "section": ["x"]}))
+    code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
+    assert (code, reply["error"]) == (1, "conflict")
+    assert "data has units D001" in reply["message"]

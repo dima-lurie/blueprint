@@ -41,22 +41,28 @@ def written() -> Outline:
         ) from None
 
 
-def held_marks(new: Outline, old: Outline | Faulty, placed: dict[str, tuple[str, str | None]]) -> list[str]:
-    # Only a mark this outline adds is held to it: a unit already in a marked place is reported by record show
-    # as misplaced, and keeping the mark does not make that worse (decision 74).
-    kept = set() if isinstance(old, Faulty) else {(mark.topic, mark.section) for mark in old.not_applicable}
+def held_marks(
+    types: list[TypeName], new: Outline, old: Outline | Faulty, placed: dict[str, tuple[str, str | None]]
+) -> list[str]:
+    # Only what this outline newly marks is held to the units (decision 88): a unit the old outline's marks
+    # already covered stays, and record show lists it as misplaced (#126, decision 85(b)).
+    before = None if isinstance(old, Faulty) else applied(types, old)
     found = []
     for index, mark in enumerate(new.not_applicable):
-        if (mark.topic, mark.section) in kept:
-            continue
         # A mark on a topic covers its sections, so a unit anywhere under the topic holds it.
         there = [
             number
             for number, (topic, section) in placed.items()
-            if topic == mark.topic and mark.section in {None, section}
+            if topic == mark.topic
+            and mark.section in {None, section}
+            and (before is None or before.marked(mark.topic, section) is None)
         ]
-        if there:
-            found.append(f"not_applicable.{index}: {place_name(mark.topic, mark.section)} has units {', '.join(there)}")
+        if not there:
+            continue
+        where = f"{place_name(mark.topic, mark.section)} has units {', '.join(there)}"
+        if before is None:
+            where += f"; the {store.OUTLINE_FILE} it replaces cannot be read, so the mark may be new"
+        found.append(f"not_applicable.{index}: {where}")
     return found
 
 
@@ -114,13 +120,14 @@ def revise(args: list[str]) -> dict[str, object]:
             units = read_units(folder, unit_numbers(folder))
             placed = dict(sorted(units.places().items(), key=lambda item: kind_order(item[0])))
             old = store.read_outline(folder, record.types)
-            held = held_marks(outline, old, placed) + held_sections(record.types, outline, old, placed)
+            held = held_marks(record.types, outline, old, placed) + held_sections(record.types, outline, old, placed)
             if held:
                 raise RefusalError(
                     ErrorCode.CONFLICT,
                     f"The outline was not revised. {'; '.join(held)}.",
-                    f"A place that holds units can be neither marked nor removed. Move each unit first with "
-                    f"`blueprint unit revise {short_name} --unit <number>`, or keep the place as it is.",
+                    f"A place that holds units can be neither newly marked nor removed. Move each unit named "
+                    f"first with `blueprint unit revise {short_name} --unit <number>`, or send the outline without "
+                    "that mark and with that section.",
                 )
             store.write_outline(folder, outline)
     return {"outline": outline.stored(), "folder": str(folder)}

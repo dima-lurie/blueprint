@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from blueprint.shared import repo as repo_module
-from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind
+from blueprint.unit import store as unit_store
+from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind, UnitFile
 from tests.plugin.cli.blueprint.support import (
     AUTH,
     CLI,
@@ -16,6 +17,7 @@ from tests.plugin.cli.blueprint.support import (
     UNIT,
     add_unit,
     edit_record,
+    lock_is_held,
     outline_file,
     parse_reply,
     record_file,
@@ -459,3 +461,20 @@ def test_a_unit_refused_for_its_place_uses_up_no_number(repo, auth, cli):
     code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "flow"})
     assert (code, reply["error"]) == (1, "invalid_input")
     assert counters(repo) == before
+
+
+@pytest.mark.parametrize("verb", ["create", "revise"])
+def test_a_unit_is_written_under_the_record_folders_lock(repo, auth, cli, monkeypatch, verb):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    seen: list[bool] = []
+    write = unit_store.write_unit
+
+    def probed(folder: Path, unit: UnitFile) -> None:
+        seen.append(lock_is_held(folder))
+        write(folder, unit)
+
+    monkeypatch.setattr(unit_store, "write_unit", probed)
+    flags = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
+    code, reply = cli("unit", verb, "auth", *flags, stdin=titled("placed", topic="data"))
+    assert code == 0, reply
+    assert seen == [True]
