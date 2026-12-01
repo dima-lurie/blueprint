@@ -67,5 +67,8 @@ def write_json(path: Path, data: object) -> None:
         temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         # A process killed here leaves the old file or the new one, never half of one.
         temporary.replace(path)
+    except OSError as error:
+        # The temporary file is gone by the time the reply is read: name the file that was being written.
+        raise OSError(error.errno, error.strerror, str(path)) from None
     finally:
         temporary.unlink(missing_ok=True)
