@@ -725,6 +725,33 @@ def test_a_sub_issues_blocker_from_outside_the_phase_comes_first(world: World) -
     assert result["next"]["number"] == 99
 
 
+def test_a_blocker_that_is_a_piece_of_the_phase_is_not_tried_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    split(world, 7, [71])
+    world.gh.blocked_by[8] = [71]
+    held_by_s1(world, monkeypatch, 71)
+
+    result = world.run("next")
+
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(71, "held"), (8, "blocked")]
+    assert result["next"] is None
+
+
+def test_next_never_returns_a_piece_of_a_blocked_split_issue(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    split(world, 7, [71, 72])
+    world.gh.blocked_by |= {7: [99], 8: [72], 72: [71]}
+    world.gh.issues[99] = ("OPEN", "")
+    held_by_s1(world, monkeypatch, 99)
+
+    result = world.run("next")
+
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(7, "blocked"), (8, "blocked"), (99, "held")]
+    assert result["next"] is None
+
+
 def test_next_refuses_two_phases_with_one_number(world: World) -> None:
     plan(world, 30, "Phase 1: first", [7])
     plan(world, 40, "Phase 1: also first", [8])
@@ -913,6 +940,16 @@ def test_start_refuses_an_issue_whose_sub_issues_are_all_closed(world: World) ->
     assert world.gh.calls == []
 
 
+def test_claim_refuses_an_issue_with_sub_issues(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    held_by_s1(world, monkeypatch)
+    split(world, 7, [71])
+
+    assert world.run("claim", "7")["error"] == "open_sub_issues"
+    world.gh.issues[71] = ("CLOSED", "COMPLETED")
+    assert world.run("claim", "7")["error"] == "sub_issues_closed"
+    assert world.run("status", "7")["claim"]["session"] == "s-1"
+
+
 # finish of a split issue
 
 
@@ -1057,18 +1094,46 @@ def test_finish_keeps_a_parents_close_reason_set_by_hand(world: World) -> None:
     assert world.gh.calls == []
 
 
-def test_finish_stops_at_a_parent_closed_by_hand(world: World) -> None:
+def test_finish_passes_through_a_parent_already_closed(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    started(world)
+    split(world, 7, [71])
+    piece_merged(world, 71)
+    world.gh.issues[7] = ("CLOSED", "NOT_PLANNED")  # by hand, or by a finish that then failed
+
+    result = world.run("finish", "71")
+
+    assert result["parents"] == [
+        {"issue": 7, "state": "CLOSED", "state_reason": "NOT_PLANNED"},
+        {"issue": 30, "state": "CLOSED", "state_reason": "NOT_PLANNED"},
+    ]
+    assert "close 7" not in " ".join(world.gh.calls)
+    assert world.run("status", "7")["claim"] is None
+    assert world.branches() == (["main"], ["main"])
+
+
+def test_a_rerun_of_finish_closes_the_phase_the_first_run_failed_on(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     plan(world, 30, "Phase 1: first", [7])
     split(world, 7, [71])
-    world.gh.issues[7] = ("CLOSED", "NOT_PLANNED")
     piece_merged(world, 71)
+    close = world.gh.close
+
+    def fail_on_the_phase(n: int, reason: str) -> None:
+        if n == 30:
+            raise CommandFailedError(["gh", "issue", "close"], "boom")
+        close(n, reason)
+
+    monkeypatch.setattr(world.gh, "close", fail_on_the_phase)
+    assert world.run("finish", "71")["error"] == "command_failed"
+    assert world.gh.issues[7][0] == "CLOSED"
+    monkeypatch.setattr(world.gh, "close", close)
 
     result = world.run("finish", "71")
 
     assert result["ok"], result
-    assert "parents" not in result
-    assert world.gh.issues[7] == ("CLOSED", "NOT_PLANNED")
-    assert world.gh.issues[30] == ("OPEN", "")
+    assert world.gh.issues[30] == ("CLOSED", "COMPLETED")
 
 
 def test_a_failure_reading_the_parents_reason_leaves_its_branch(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -427,24 +427,29 @@ def numbers(issues: list[Issue]) -> str:
     return ", ".join(f"#{i.number}" for i in issues)
 
 
+def refuse_split(gh: GitHub, n: int) -> None:
+    """An issue with sub-issues is never worked itself: finish would remove its branch without a PR."""
+    if not (subs := gh.sub_issues(n)):
+        return
+    if still := [s for s in subs if s.state == "OPEN"]:
+        raise RefusalError(
+            ErrorCode.OPEN_SUB_ISSUES,
+            f"issue #{n} is worked through its sub-issues; {numbers(still)} still open",
+            hint=f"uv run scripts/issue.py start {still[0].number} <slug>",
+        )
+    raise RefusalError(
+        ErrorCode.SUB_ISSUES_CLOSED,
+        f"issue #{n} is worked through its sub-issues, and all of them are closed",
+        hint=f"uv run scripts/issue.py finish {n}; for more work, file a sub-issue and start that",
+    )
+
+
 def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     branch = f"{n}-{slug}"
     path = repo.worktree_path(branch)
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
-    # An issue with sub-issues is never worked itself: finish would remove its branch without a PR.
-    if subs := gh.sub_issues(n):
-        if still := [s for s in subs if s.state == "OPEN"]:
-            raise RefusalError(
-                ErrorCode.OPEN_SUB_ISSUES,
-                f"issue #{n} is worked through its sub-issues; {numbers(still)} still open",
-                hint=f"uv run scripts/issue.py start {still[0].number} <slug>",
-            )
-        raise RefusalError(
-            ErrorCode.SUB_ISSUES_CLOSED,
-            f"issue #{n} is worked through its sub-issues, and all of them are closed",
-            hint=f"uv run scripts/issue.py finish {n}; for more work, file a sub-issue and start that",
-        )
+    refuse_split(gh, n)
     found = find_claim(gh, n)
     holder = held(found)
     if holder is not None and holder.session != this_session():
@@ -535,8 +540,7 @@ PHASE_TITLE = re.compile(r"Phase ([0-9]+): .+")
 def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tuple[Issue | None, list[Issue]]:
     """Issue i when it is free, or the first free one of its open sub-issues when it was split.
 
-    Otherwise None, with why added to skipped. Also the open blockers of i, or those of its
-    sub-issues that are not sub-issues of it themselves.
+    Otherwise None, with why added to skipped. Also the open blockers of i, or of its sub-issues.
     """
     if blockers := [b for b in gh.blockers(i.number) if b.state == "OPEN"]:
         skipped.append({
@@ -556,7 +560,7 @@ def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tup
             found, blockers = pick(repo, gh, s, skipped)
             if found is not None:
                 return found, []
-            met += [b for b in blockers if all(b.number != other.number for other in subs)]
+            met += blockers
         if all(s.state != "OPEN" for s in subs):
             skipped.append({
                 "issue": i.number,
@@ -577,6 +581,15 @@ def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tup
         })  # fmt: skip
         return None, []
     return i, []
+
+
+def under(gh: GitHub, n: int, tops: set[int]) -> bool:
+    """Whether issue n is a sub-issue, at any depth, of one of tops: a piece of a split issue of the phase."""
+    while (p := gh.parent(n)) is not None:
+        if p.number in tops:
+            return True
+        n = p.number
+    return False
 
 
 def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
@@ -608,7 +621,7 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
         if found is not None:
             break
         others = in_phase | outside.keys() | {p.number for p in phases.values()}  # a phase is not work
-        outside |= {b.number: b for b in blockers if b.number not in others}
+        outside |= {b.number: b for b in blockers if b.number not in others and not under(gh, b.number, in_phase)}
     else:
         # None is free, so the blockers come first; one level deep: their own blockers are named
         # in the skip list but not followed.
@@ -630,6 +643,7 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
 def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
+    refuse_split(gh, n)
     found = find_claim(gh, n)
     holder = held(found)
     # A held claim can be taken over even when its branch is gone: start refuses it, so claim must not.
@@ -694,13 +708,14 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
             hint="pass --not-planned to close it unmerged",
         )
     # A parent closes with its last open sub-issue, and so on up: a piece, the issue it was split
-    # from, that issue's phase.
+    # from, that issue's phase. A parent already closed is passed through, and what it left behind
+    # is removed: a rerun after a failure, or a close by hand, still reaches the top.
     parents = []
     child = n
-    while (p := gh.parent(child)) is not None and p.state == "OPEN":
+    while (p := gh.parent(child)) is not None:
         if any(s.state == "OPEN" and s.number != child for s in gh.sub_issues(p.number)):
             break
-        parents.append((p.number, removable_branches(repo, gh, p.number, split=True), find_claim(gh, p.number)))
+        parents.append((p, removable_branches(repo, gh, p.number, split=True), find_claim(gh, p.number)))
         child = p.number
 
     for b, pr in branches:
@@ -718,14 +733,16 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     finish_claim(gh, found)
 
     closed = []
-    for number, its_branches, its_claim in parents:
-        its_reason = reason_from(gh, gh.sub_issues(number))  # read before its branch is removed
+    for parent, its_branches, its_claim in parents:
+        # Read before its branch is removed; a close reason it already has is kept.
+        its_reason = reason_from(gh, gh.sub_issues(parent.number)) if parent.state == "OPEN" else None
         for b, pr in its_branches:
             repo.remove_branch(b, pr)
-        gh.close(number, its_reason)
+        if its_reason is not None:
+            gh.close(parent.number, its_reason)
         finish_claim(gh, its_claim)
-        state, state_reason = gh.issue_state(number)
-        closed.append({"issue": number, "state": state, "state_reason": state_reason})
+        state, state_reason = gh.issue_state(parent.number)
+        closed.append({"issue": parent.number, "state": state, "state_reason": state_reason})
     if closed:
         result["parents"] = closed
 
