@@ -1,3 +1,5 @@
+import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -29,17 +31,31 @@ def existing_records(root: Path) -> list[str]:
     return sorted(path.parent.name for path in (root / RECORDS_FOLDER).glob(f"*/{RECORD_FILE}") if path.is_file())
 
 
-def check_counters(record: RecordFile, ids: list[str], where: Path) -> None:
+@dataclass(frozen=True)
+class Fault:
+    code: ErrorCode
+    problem: str
+    fix: str
+
+    def refusal(self) -> RefusalError:
+        return RefusalError(self.code, self.problem, self.fix)
+
+
+def counter_faults(record: RecordFile, ids: list[str], where: Path) -> list[Fault]:
+    found = []
     for kind in Kind:
         highest = max((int(unit[1:]) for unit in ids if unit[0] == kind), default=0)
         if highest >= record.next_number[kind]:
-            raise RefusalError(
-                ErrorCode.CONFLICT,
-                f"{where} gives {record.next_number[kind]} as the next {kind.value} number, but unit "
-                f"{kind.value}{highest:03} exists, so a number would be handed out twice.",
-                f"Tell the user that {where} was changed outside Blueprint: "
-                f"next_number.{kind.value} has to be {highest + 1}.",
+            found.append(
+                Fault(
+                    ErrorCode.CONFLICT,
+                    f"{where} gives {record.next_number[kind]} as the next {kind.value} number, but unit "
+                    f"{kind.value}{highest:03} exists, so a number would be handed out twice.",
+                    f"Tell the user that {where} was changed outside Blueprint: "
+                    f"next_number.{kind.value} has to be {highest + 1}.",
+                )
             )
+    return found
 
 
 def check_version(raw: object, where: Path) -> None:
@@ -52,36 +68,58 @@ def check_version(raw: object, where: Path) -> None:
         )
 
 
-def load(root: Path, short_name: str) -> RecordFile:
-    folder = record_folder(root, short_name)
-    path = folder / RECORD_FILE
-    if not path.is_file():
+def check_exists(root: Path, short_name: str) -> None:
+    if not (record_folder(root, short_name) / RECORD_FILE).is_file():
         known = ", ".join(existing_records(root)) or "none yet"
         raise RefusalError(
             ErrorCode.NOT_FOUND,
             f"There is no record named {short_name!r} in {root / RECORDS_FOLDER}.",
             f"Records here: {known}. `blueprint record create` makes one.",
         )
-    # Listed before the record file is read: a unit's counter is saved before its file is written,
-    # so a unit created meanwhile can never be seen with the counter from before it.
-    present = unit_numbers(folder)
-    check_version(repo.read_json(path), path)
+
+
+def read_record(folder: Path) -> RecordFile | Fault:
+    # What the file holds, or the first thing wrong with it. A file from a newer Blueprint is refused, not judged.
+    path = folder / RECORD_FILE
+    data = path.read_bytes()
+    try:
+        raw = json.loads(data)
+    except (ValueError, RecursionError):  # not JSON, not text, or nested too deeply to read
+        return Fault(
+            ErrorCode.INVALID_INPUT,
+            f"{path} is not valid JSON.",
+            f"Tell the user that {path} was changed outside Blueprint and has to be repaired by hand.",
+        )
+    check_version(raw, path)
     try:
         # Strict, from the text: true is not a counter and "3" is not a number, as the PR check will also hold.
-        record = RecordFile.model_validate_json(path.read_bytes(), strict=True)
+        record = RecordFile.model_validate_json(data, strict=True)
     except ValidationError as error:
-        raise RefusalError(
+        return Fault(
             ErrorCode.INVALID_INPUT,
             f"{path} is not a valid record file.",
             f"Tell the user that {path} was changed outside Blueprint. To fix in it: {field_errors(error)}",
-        ) from None
-    if record.short_name != short_name:
-        raise RefusalError(
-            ErrorCode.INVALID_INPUT,
-            f"{path} names the record {record.short_name!r}, but its folder is {short_name!r}.",
-            f"Tell the user that short_name in {path} has to be {short_name!r}, the folder's name.",
         )
-    check_counters(record, present, path)
+    if record.short_name != folder.name:
+        return Fault(
+            ErrorCode.INVALID_INPUT,
+            f"{path} names the record {record.short_name!r}, but its folder is {folder.name!r}.",
+            f"Tell the user that short_name in {path} has to be {folder.name!r}, the folder's name.",
+        )
+    return record
+
+
+def load(root: Path, short_name: str) -> RecordFile:
+    check_exists(root, short_name)
+    folder = record_folder(root, short_name)
+    # Listed before the record file is read: a unit's counter is saved before its file is written,
+    # so a unit created meanwhile can never be seen with the counter from before it.
+    present = unit_numbers(folder)
+    record = read_record(folder)
+    if isinstance(record, Fault):
+        raise record.refusal()
+    for fault in counter_faults(record, present, folder / RECORD_FILE):
+        raise fault.refusal()
     return record
 
 
