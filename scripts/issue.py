@@ -44,6 +44,7 @@ class ErrorCode(StrEnum):
     CHECKED_OUT_IN_MAIN = "checked_out_in_main"
     NO_MERGED_PR = "no_merged_pr"
     OPEN_SUB_ISSUES = "open_sub_issues"
+    SUB_ISSUES_CLOSED = "sub_issues_closed"
     NOT_ON_PROJECT = "not_on_project"
     CLAIMED = "claimed"
     BAD_CLAIM = "bad_claim"
@@ -386,9 +387,16 @@ class Repo:
 
     def remove_branch(self, branch: str, pr: PR | None) -> None:
         done = {"branch": branch}
-        # A branch without a PR takes commits with it that are nowhere else; its head brings them back.
-        heads = [self.oid(f"refs/heads/{branch}"), self.oid(f"refs/remotes/origin/{branch}")]
-        head = {"head": next(h for h in heads if h is not None)} if pr is None and any(heads) else {}
+        # A branch without a PR takes commits with it that are nowhere else. Its heads are reported:
+        # git keeps the commits for a while after (about two weeks by default), and
+        # git branch <name> <head> brings them back.
+        head: dict[str, str] = {}
+        if pr is None:
+            local, remote = self.oid(f"refs/heads/{branch}"), self.oid(f"refs/remotes/origin/{branch}")
+            if (first := local or remote) is not None:
+                head["head"] = first
+            if local is not None and remote is not None and local != remote:
+                head["remote_head"] = remote
         try:
             wt = self.worktree_of(branch)
             if wt is not None:
@@ -415,10 +423,6 @@ class Repo:
         return "deleted"
 
 
-def open_subs(gh: GitHub, n: int) -> list[Issue]:
-    return [s for s in gh.sub_issues(n) if s.state == "OPEN"]
-
-
 def numbers(issues: list[Issue]) -> str:
     return ", ".join(f"#{i.number}" for i in issues)
 
@@ -428,11 +432,18 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
     path = repo.worktree_path(branch)
     if gh.issue_state(n)[0] != "OPEN":
         raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
-    if subs := open_subs(gh, n):
+    # An issue with sub-issues is never worked itself: finish would remove its branch without a PR.
+    if subs := gh.sub_issues(n):
+        if still := [s for s in subs if s.state == "OPEN"]:
+            raise RefusalError(
+                ErrorCode.OPEN_SUB_ISSUES,
+                f"issue #{n} is worked through its sub-issues; {numbers(still)} still open",
+                hint=f"uv run scripts/issue.py start {still[0].number} <slug>",
+            )
         raise RefusalError(
-            ErrorCode.OPEN_SUB_ISSUES,
-            f"issue #{n} is worked through its sub-issues; {numbers(subs)} still open",
-            hint=f"uv run scripts/issue.py start {subs[0].number} <slug>",
+            ErrorCode.SUB_ISSUES_CLOSED,
+            f"issue #{n} is worked through its sub-issues, and all of them are closed",
+            hint=f"uv run scripts/issue.py finish {n}; for more work, file a sub-issue and start that",
         )
     found = find_claim(gh, n)
     holder = held(found)
@@ -524,7 +535,8 @@ PHASE_TITLE = re.compile(r"Phase ([0-9]+): .+")
 def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tuple[Issue | None, list[Issue]]:
     """Issue i when it is free, or the first free one of its open sub-issues when it was split.
 
-    Otherwise None, with why added to skipped. Also the open blockers of i.
+    Otherwise None, with why added to skipped. Also the open blockers of i, or those of its
+    sub-issues that are not sub-issues of it themselves.
     """
     if blockers := [b for b in gh.blockers(i.number) if b.state == "OPEN"]:
         skipped.append({
@@ -534,14 +546,25 @@ def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tup
             "blockers": [b.number for b in blockers],
         })  # fmt: skip
         return None, blockers
-    if subs := open_subs(gh, i.number):
+    if subs := gh.sub_issues(i.number):
         # A split issue is worked through its sub-issues: their claims count, not the one its own
         # branch and claim still carry, which a later session could not take.
+        met: list[Issue] = []
         for s in subs:
-            found, _ = pick(repo, gh, s, skipped)
+            if s.state != "OPEN":
+                continue
+            found, blockers = pick(repo, gh, s, skipped)
             if found is not None:
                 return found, []
-        return None, []
+            met += [b for b in blockers if all(b.number != other.number for other in subs)]
+        if all(s.state != "OPEN" for s in subs):
+            skipped.append({
+                "issue": i.number,
+                "title": i.title,
+                "reason": "sub_issues_closed",
+                "hint": f"uv run scripts/issue.py finish {i.number}",
+            })  # fmt: skip
+        return None, met
     st = status(repo, gh, i.number)
     # Held by another session: its claim, or with no claim (started before claims existed), a branch.
     if (st["claim"] is not None and not st["claim"]["yours"]) or (st["claim"] is None and st["branches"]):
@@ -599,7 +622,8 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
         "skipped": skipped,
     }
     if not subs:
-        result["note"] = f"phase #{phase.number} has no open sub-issues; close it, then rerun"
+        finish_it = f"uv run scripts/issue.py finish {phase.number}"
+        result["note"] = f"phase #{phase.number} has no open sub-issues; close it with {finish_it}, then rerun"
     return result
 
 
@@ -660,7 +684,9 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
     state, state_reason = gh.issue_state(n)
     found = find_claim(gh, n)
     if subs and reason == "completed":
-        reason = reason_from(gh, subs)
+        # Only an open issue takes its reason from its sub-issues; a close set by hand is kept.
+        if state == "OPEN":
+            reason = reason_from(gh, subs)
     elif state == "OPEN" and reason == "completed" and merged == 0:
         raise RefusalError(
             ErrorCode.NO_MERGED_PR,
@@ -693,9 +719,10 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
 
     closed = []
     for number, its_branches, its_claim in parents:
+        its_reason = reason_from(gh, gh.sub_issues(number))  # read before its branch is removed
         for b, pr in its_branches:
             repo.remove_branch(b, pr)
-        gh.close(number, reason_from(gh, gh.sub_issues(number)))
+        gh.close(number, its_reason)
         finish_claim(gh, its_claim)
         state, state_reason = gh.issue_state(number)
         closed.append({"issue": number, "state": state, "state_reason": state_reason})
@@ -733,7 +760,7 @@ def removable_branches(repo: Repo, gh: GitHub, n: int, *, split: bool) -> list[t
 
 
 def reason_from(gh: GitHub, subs: list[Issue]) -> str:
-    """A parent is completed when one of its sub-issues was; with all of them dropped, it is too."""
+    """A parent is completed when one of its sub-issues was, and not planned when all were dropped."""
     return "completed" if any(gh.issue_state(s.number)[1] == "COMPLETED" for s in subs) else "not planned"
 
 

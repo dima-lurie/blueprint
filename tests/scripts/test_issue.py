@@ -625,7 +625,7 @@ def test_next_never_returns_an_issue_without_a_phase(world: World) -> None:
         "phase": {"number": 30, "title": "Phase 1: first"},
         "next": None,
         "skipped": [],
-        "note": "phase #30 has no open sub-issues; close it, then rerun",
+        "note": "phase #30 has no open sub-issues; close it with uv run scripts/issue.py finish 30, then rerun",
     }
     del world.gh.subs[30]
     assert world.run("next") == {"ok": True, "phase": None, "next": None, "skipped": []}
@@ -693,6 +693,36 @@ def test_next_does_not_step_into_a_blocked_split_issue(world: World) -> None:
 
     assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(7, "blocked")]
     assert result["next"]["number"] == 8
+
+
+def test_next_passes_a_split_issue_whose_sub_issues_are_all_closed(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    split(world, 7, [71])
+    world.gh.issues[71] = ("CLOSED", "COMPLETED")
+
+    result = world.run("next")
+
+    assert result["skipped"] == [
+        {
+            "issue": 7,
+            "title": "issue 7",
+            "reason": "sub_issues_closed",
+            "hint": "uv run scripts/issue.py finish 7",
+        }
+    ]
+    assert result["next"]["number"] == 8
+
+
+def test_a_sub_issues_blocker_from_outside_the_phase_comes_first(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    split(world, 7, [71, 72])
+    world.gh.blocked_by |= {71: [99], 72: [71]}
+    world.gh.issues[99] = ("OPEN", "")
+
+    result = world.run("next")
+
+    assert [(s["issue"], s["reason"]) for s in result["skipped"]] == [(71, "blocked"), (72, "blocked")]
+    assert result["next"]["number"] == 99
 
 
 def test_next_refuses_two_phases_with_one_number(world: World) -> None:
@@ -872,6 +902,17 @@ def test_start_refuses_an_issue_with_open_sub_issues(world: World) -> None:
     assert world.gh.calls == []
 
 
+def test_start_refuses_an_issue_whose_sub_issues_are_all_closed(world: World) -> None:
+    split(world, 7, [71])
+    world.gh.issues[71] = ("CLOSED", "COMPLETED")
+
+    result = world.run("start", "7", "work")
+
+    assert result["error"] == "sub_issues_closed"
+    assert "uv run scripts/issue.py finish 7" in result["hint"]
+    assert world.gh.calls == []
+
+
 # finish of a split issue
 
 
@@ -916,7 +957,9 @@ def test_the_head_reported_for_a_split_issue_is_the_local_one(world: World) -> N
 
     result = world.run("finish", "71")
 
-    assert git(world.main, "show", "-s", "--format=%s", result["removed"][1]["head"]) == "draft"
+    gone = result["removed"][1]
+    assert git(world.main, "show", "-s", "--format=%s", gone["head"]) == "draft"
+    assert gone["remote_head"] == git(world.main, "rev-parse", "main~1")  # where start created the branch
 
 
 def test_finish_leaves_the_parent_open_while_another_sub_issue_is(world: World) -> None:
@@ -999,7 +1042,61 @@ def test_finish_of_a_parent_whose_sub_issues_were_closed_by_hand(world: World) -
     result = world.run("finish", "7")
 
     assert (result["state"], result["state_reason"]) == ("CLOSED", "COMPLETED")
+    assert result["removed"][0]["head"]
     assert world.branches() == (["main"], ["main"])
+
+
+def test_finish_keeps_a_parents_close_reason_set_by_hand(world: World) -> None:
+    split(world, 7, [71])
+    world.gh.issues[71] = ("CLOSED", "NOT_PLANNED")
+    world.gh.issues[7] = ("CLOSED", "COMPLETED")
+
+    result = world.run("finish", "7")
+
+    assert (result["state"], result["state_reason"]) == ("CLOSED", "COMPLETED")
+    assert world.gh.calls == []
+
+
+def test_finish_stops_at_a_parent_closed_by_hand(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    split(world, 7, [71])
+    world.gh.issues[7] = ("CLOSED", "NOT_PLANNED")
+    piece_merged(world, 71)
+
+    result = world.run("finish", "71")
+
+    assert result["ok"], result
+    assert "parents" not in result
+    assert world.gh.issues[7] == ("CLOSED", "NOT_PLANNED")
+    assert world.gh.issues[30] == ("OPEN", "")
+
+
+def test_a_failure_reading_the_parents_reason_leaves_its_branch(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    started(world)
+    split(world, 7, [71])
+    piece_merged(world, 71)
+
+    def fail(gh: GitHub, subs: list[Issue]) -> str:
+        raise CommandFailedError(["gh", "issue", "view"], "boom")
+
+    monkeypatch.setattr(issue, "reason_from", fail)
+
+    result = world.run("finish", "71")
+
+    assert result["error"] == "command_failed"
+    assert [r["branch"] for r in result["removed"]] == ["71-piece"]
+    assert world.worktree("7-work").exists()
+    assert world.gh.issues[7] == ("OPEN", "")
+
+
+def test_not_planned_on_a_merged_last_sub_issue_reaches_the_parent(world: World) -> None:
+    split(world, 7, [71, 72])
+    world.gh.issues[71] = ("CLOSED", "NOT_PLANNED")
+    piece_merged(world, 72)  # GitHub closed 72 as completed
+
+    result = world.run("finish", "72", "--not-planned")
+
+    assert result["parents"] == [{"issue": 7, "state": "CLOSED", "state_reason": "NOT_PLANNED"}]
 
 
 def test_a_parent_whose_sub_issues_were_all_dropped_is_not_planned(world: World) -> None:
