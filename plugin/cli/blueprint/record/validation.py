@@ -151,7 +151,7 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     short_name = record.short_name
     outline = outlines.read_outline(folder, record.types)
     if not isinstance(outline, Outline):
-        # Without the outline a unit may only seem misplaced and a place only seem uncovered (decision 93(a)).
+        # Without the outline a unit may only seem misplaced and a place only seem uncovered (decision 95(a)).
         return [
             Issue(
                 file=outlines.OUTLINE_FILE,
