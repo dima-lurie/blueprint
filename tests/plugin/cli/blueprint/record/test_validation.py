@@ -98,7 +98,7 @@ def test_a_faulty_record_file_is_an_issue_and_the_units_are_still_checked(repo, 
     first, second = issues(cli)
     assert (first["file"], first["kind"]) == ("record.json", "record_file")
     assert named in first["problem"] + first["fix"]
-    assert "were not checked; validate again after the repair" in first["fix"]
+    assert "The counters, parent, outline.json, the units' places and the coverage were not checked" in first["fix"]
     # The counter is unknown, so D001 is no counter issue; its own fault is still found.
     assert (second["file"], second["unit"], second["kind"]) == ("D001.json", "D001", "unit_file")
 
@@ -296,6 +296,14 @@ def test_a_record_from_a_newer_blueprint_fails_the_call(repo, auth, cli):
         code, reply = cli("record", "validate", *argv)
         assert (code, reply["error"]) == (1, "environment")
         assert "update" in reply["hint"]
+
+
+def test_a_parent_from_a_newer_blueprint_fails_the_call(repo, cli):
+    cli("record", "create", stdin=SYSTEM)
+    cli("record", "create", stdin=AUTH | {"parent": "blueprint"})
+    record_file(repo, "blueprint").write_text(json.dumps({"schema_version": 2}))
+    code, reply = cli("record", "validate", "auth")
+    assert (code, reply["error"]) == (1, "environment")
 
 
 def test_a_record_that_is_not_there_is_not_found(repo, auth, cli):

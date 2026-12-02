@@ -174,7 +174,8 @@ def record_issues(root: Path, folder: Path, present: list[str], units: Units) ->
                 file=store.RECORD_FILE,
                 kind=IssueKind.RECORD_FILE,
                 problem=record.problem,
-                fix=f"{record.fix} The counters, parent, the units' places and the coverage were not checked; {AGAIN}.",
+                fix=f"{record.fix} The counters, parent, {outlines.OUTLINE_FILE}, the units' places and the coverage "
+                f"were not checked; {AGAIN}.",
             )
         ]
     counters = [
