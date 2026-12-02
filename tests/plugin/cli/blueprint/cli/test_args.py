@@ -1,5 +1,7 @@
 import pytest
 
+from blueprint.cli.args import Usage, parse
+
 from tests.plugin.cli.blueprint.support import AUTH, UNIT
 
 
@@ -37,3 +39,9 @@ def test_a_flag_that_takes_one_value_refuses_a_second(repo, cli):
     assert (code, reply["error"]) == (1, "invalid_input")
     assert reply["message"] == "--kind is given twice; it takes one value."
     assert not (repo / "blueprint" / "auth" / "D001.json").exists()
+
+
+def test_a_positional_that_may_be_left_out_is_empty_when_it_is():
+    usage = Usage("blueprint thing check [<name>]", positional="name", positional_optional=True)
+    assert not parse([], usage).positional
+    assert parse(["auth"], usage).positional == "auth"

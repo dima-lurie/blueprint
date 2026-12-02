@@ -7,6 +7,8 @@ from blueprint.cli.reply import ErrorCode, RefusalError
 class Usage:
     text: str
     positional: str = ""
+    # The positional may be left out; the command then acts on everything it could have named.
+    positional_optional: bool = False
     lists: frozenset[str] = frozenset()
     singles: frozenset[str] = frozenset()
 
@@ -45,6 +47,6 @@ def parse(args: list[str], usage: Usage) -> Parsed:
             raise refusal(usage, f"Unexpected argument {arg!r}.")
         else:
             positional = arg
-    if usage.positional and positional is None:
+    if usage.positional and positional is None and not usage.positional_optional:
         raise refusal(usage, f"<{usage.positional}> is missing.")
     return Parsed(positional or "", lists, singles)
