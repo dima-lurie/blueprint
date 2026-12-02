@@ -83,8 +83,9 @@ def read_record(folder: Path) -> RecordFile | Fault:
     path = folder / RECORD_FILE
     data = path.read_bytes()
     try:
-        raw = json.loads(data)
-    except (ValueError, RecursionError):  # not JSON, not text, or nested too deeply to read
+        # Decoded here, not by the JSON reader: a record file is UTF-8, and the reader would also take UTF-16 or a BOM.
+        raw = json.loads(data.decode("utf-8"))
+    except (ValueError, RecursionError):  # not JSON, not UTF-8 text, or nested too deeply to read
         return Fault(
             ErrorCode.INVALID_INPUT,
             f"{path} is not valid JSON.",
