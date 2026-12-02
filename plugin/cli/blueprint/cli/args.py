@@ -45,6 +45,9 @@ def parse(args: list[str], usage: Usage) -> Parsed:
                 singles[name] = value
         elif positional is not None or not usage.positional:
             raise refusal(usage, f"Unexpected argument {arg!r}.")
+        elif not arg and usage.positional_optional:
+            # Left out and given empty would otherwise read the same, and they are not the same request.
+            raise refusal(usage, f"<{usage.positional}> is empty; name one or leave it out.")
         else:
             positional = arg
     if usage.positional and positional is None and not usage.positional_optional:
