@@ -1,7 +1,7 @@
 {
   "id": "D002.01",
-  "title": "Exploring is required, and its findings are notes",
-  "statement": "A design session must explore. It may draw on anything relevant: the code, online guidance and documentation, other records. Its findings go to the brief as notes, never as units.",
-  "why": "Investigation notes never reach the record, which holds no investigation numbers.",
+  "title": "Exploring is required",
+  "statement": "A design session must explore. It may draw on anything relevant: the code, online guidance and documentation, other records.",
+  "why": "A session that sees only the current state may re-propose what was already decided or replaced.",
   "topic": "scope"
 }

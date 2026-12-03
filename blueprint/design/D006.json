@@ -1,7 +1,7 @@
 {
   "id": "D006.01",
-  "title": "Designing a component starts from its parent",
-  "statement": "Designing a component starts from its parent: the system's units are read-only context for the session.",
-  "why": "A decision lives at the highest level it applies to, so the system's units already bind the component.",
+  "title": "Inside a design session a unit is simply replaced",
+  "statement": "While the design is still open there is no superseding and no renumbering: a unit is replaced. An idea that was dropped moves to a rejected approach when it is worth keeping.",
+  "why": "Superseding only concerns what has reached main.",
   "topic": "scope"
 }

@@ -1,7 +1,7 @@
 {
   "id": "D013.01",
-  "title": "The user approves the whole set of units at close",
-  "statement": "At the Close beat the agent shows the whole brief, every unit in plain text, and the user approves the set as the hand-off to build.",
-  "why": "No program can prove the approval. What protects the record is the user reading the units at close and the record diff in the pull request, so the worst case is a wasted build.",
+  "title": "A failed verdict is fixed by the agent or overruled by the user",
+  "statement": "After a failed verdict the agent fixes the unit, or takes the verdict to the user, who may overrule it with a reason. The agent cannot overrule it alone.",
+  "why": "A writer judging its own work tends to approve it.",
   "topic": "flow"
 }

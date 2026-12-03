@@ -1,7 +1,7 @@
 {
   "id": "D005.01",
-  "title": "Inside a design session a unit is simply replaced",
-  "statement": "While the design is still open there is no superseding and no renumbering: a unit is replaced. An idea that was dropped moves to a rejected approach when it is worth keeping.",
-  "why": "Superseding only concerns what has reached main.",
+  "title": "A decision with a known best approach is delegated to the model",
+  "statement": "A decision that is cheap to change and has a known best approach is made by the model, shown to the user in a list before the build, and kept with the other decisions, marked as delegated.",
+  "why": "When every small choice is asked, the decisions that shape the system get no more attention than the ones with a standard answer.",
   "topic": "scope"
 }

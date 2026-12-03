@@ -1,7 +1,7 @@
 {
   "id": "D008.01",
-  "title": "A design session runs in six beats",
-  "statement": "Start: the contract and the record types. Scope: the record and its types. Explore. Discuss: one question at a time, each logged as open until it settles. Coverage: the uncovered topics and the open questions go back to Discuss. Close: nothing open, every topic covered or not applicable.",
-  "why": "Each beat has its own instructions and its own done check, so the session holds one beat at a time and the agent cannot jump to a beat it does not know.",
-  "topic": "flow"
+  "title": "One brief may hold units for several records",
+  "statement": "One brief may hold units for several records. Each unit names its destination.",
+  "why": "Component decisions made in a system session would otherwise be lost with the brief.",
+  "topic": "scope"
 }

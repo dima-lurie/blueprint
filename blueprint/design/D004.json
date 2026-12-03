@@ -1,7 +1,7 @@
 {
   "id": "D004.01",
-  "title": "A decision with a known best approach is delegated to the model",
-  "statement": "A decision that is cheap to change and has a known best approach is made by the model, shown to the user in a list before the build, and kept with the other decisions, marked as delegated.",
-  "why": "When every small choice is asked, the decisions that shape the system get no more attention than the ones with a standard answer.",
+  "title": "A critical decision is put to the user before any option",
+  "statement": "A decision is critical when other things will be built on it, or when it decides whether the product works. The agent explains it and asks what the user thinks; two or three options come after the answer, or when the user asks for them.",
+  "why": "Options and a recommendation up front leave the user choosing among the agent's ideas and not learning the subject.",
   "topic": "scope"
 }

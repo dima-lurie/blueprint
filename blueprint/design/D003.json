@@ -1,7 +1,7 @@
 {
   "id": "D003.01",
-  "title": "A critical decision is put to the user before any option",
-  "statement": "A decision is critical when other things will be built on it, or when it decides whether the product works. The agent explains it and asks what the user thinks; two or three options come after the answer, or when the user asks for them.",
-  "why": "Options and a recommendation up front leave the user choosing among the agent's ideas and not learning the subject.",
+  "title": "What exploring finds is a note, never a unit",
+  "statement": "The findings of exploring go to the brief as notes, never as units.",
+  "why": "Investigation notes never reach the record, which holds no investigation numbers.",
   "topic": "scope"
 }
