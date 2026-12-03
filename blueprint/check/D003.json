@@ -1,0 +1,7 @@
+{
+  "id": "D003.01",
+  "title": "The check step skips a planned record",
+  "statement": "A planned record is skipped by the check step.",
+  "why": "A planned record has no code yet.",
+  "topic": "scope"
+}
