@@ -1,8 +1,0 @@
-{
-  "id": "D068.01",
-  "title": "record schema lists the types briefly; --type adds the detail",
-  "statement": "`record schema` returns the schema of a record and every type with its one-line description. `--type`, which may be repeated, adds for the types named their topics and, under each topic, its required sections, all described.",
-  "why": "The reply would otherwise grow with every type added, and a type has to be named by hand only before `record create`, which is the moment the call serves.",
-  "topic": "interface",
-  "section": "types"
-}

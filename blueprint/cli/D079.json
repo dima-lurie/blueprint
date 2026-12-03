@@ -1,7 +1,0 @@
-{
-  "id": "D079.01",
-  "title": "A unit with no topic and no of is allowed",
-  "statement": "A unit may have neither a topic nor `of`. It is shown apart from the outline, after the units that are placed.",
-  "why": "The topic is an optional field of a unit.",
-  "of": "D077"
-}

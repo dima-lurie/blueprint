@@ -1,7 +1,8 @@
 {
   "id": "D062.01",
-  "title": "Every type requires scope",
-  "statement": "Every type requires the topic scope: what the thing covers, and what it deliberately leaves out.",
-  "why": "Other formats require it: non-goals in Google design docs and Kubernetes KEPs, and context and scope in arc42.",
-  "of": "D059"
+  "title": "A topic has sections: a type requires some, and a record declares its own",
+  "statement": "Under a topic a type may require sections, each with a description. A record may declare further sections under a topic, each with a name and a description. A section two types require is one section, by name.",
+  "why": "One shared description of a topic cannot say what an agent, a skill and a command-line tool each owe under it.",
+  "topic": "interface",
+  "section": "types"
 }

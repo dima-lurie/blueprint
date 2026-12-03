@@ -1,8 +1,8 @@
 {
   "id": "D066.01",
-  "title": "The type agent",
-  "statement": "An agent is a Claude Code subagent: a fresh context, and no user to ask. The type requires what skill requires and, under interface, the section handoff: what the agent leaves when it ends, and where.",
-  "why": "An agent that ends without a defined hand-off leaves its caller nothing to continue from.",
+  "title": "The type code",
+  "statement": "Code is a program, a library or a command-line tool, as its caller sees it. The type requires purpose, scope, interface with the section failure, and data.",
+  "why": "Flow is not required of code, since a record never describes how the code works.",
   "topic": "interface",
   "section": "types"
 }
