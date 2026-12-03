@@ -133,8 +133,7 @@ def test_only_the_files_of_the_units_asked_for_make_the_reply_partial(repo, cli,
     # Nothing in the reply was computed from D002 or the outline: the unit asked for came back whole.
     code, reply = cli("record", "show", "auth", "--unit", "D001", "--format", shape)
     assert (code, reply["status"]) == (0, "ok")
-    assert "faulty" not in reply
-    assert "faulty_outline" not in reply
+    assert set(reply) == {"status", "record", "folder", "units" if shape == "json" else "text", "next"}
     code, reply = cli("record", "show", "auth", "--unit", "D002", "--format", shape)
     assert (code, reply["status"]) == (0, "partial")
     assert list(reply["faulty"]) == ["D002"]
@@ -197,3 +196,18 @@ def test_an_extra_argument_is_refused(repo, cli, argv):
     code, reply = cli(*argv, stdin=AUTH)
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "Unexpected argument" in reply["message"]
+
+
+@pytest.mark.parametrize("shape", ["json", "text"])
+def test_with_unit_no_file_but_those_of_the_units_asked_for_is_read(repo, cli, shape):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    add_unit(repo, "D002")
+    # Neither can be read at all: a call that read them would be refused as environment.
+    unit_file(repo, "D002").chmod(0)
+    outline_file(repo).mkdir()
+    code, reply = cli("record", "show", "auth", "--unit", "D001", "--format", shape)
+    assert (code, reply["status"]) == (0, "ok")
+    code, reply = cli("record", "show", "auth", "--format", shape)
+    assert (code, reply["error"]) == (1, "environment")
