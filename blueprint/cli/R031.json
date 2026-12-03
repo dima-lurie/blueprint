@@ -1,0 +1,7 @@
+{
+  "id": "R031.01",
+  "title": "Fields in record.json, changed by a record revise",
+  "statement": "The declared sections and the marks would be fields of `record.json`.",
+  "why": "It puts design content among the metadata.",
+  "of": "D070"
+}

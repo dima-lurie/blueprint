@@ -19,6 +19,16 @@
       "topic": "data",
       "section": "ids",
       "description": "How a unit is identified: its id, its number and revision, the counters, and how units refer to each other."
+    },
+    {
+      "topic": "interface",
+      "section": "types",
+      "description": "The types a record can have, the topics and sections each requires, and how the agent reads them."
+    },
+    {
+      "topic": "interface",
+      "section": "outline",
+      "description": "A record's outline: its own sections and not-applicable marks, where a unit sits, coverage, and how record show lays the record out."
     }
   ],
   "not_applicable": []

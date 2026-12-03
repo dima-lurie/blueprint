@@ -1,0 +1,7 @@
+{
+  "id": "D062.01",
+  "title": "Every type requires scope",
+  "statement": "Every type requires the topic scope: what the thing covers, and what it deliberately leaves out.",
+  "why": "Other formats require it: non-goals in Google design docs and Kubernetes KEPs, and context and scope in arc42.",
+  "of": "D059"
+}

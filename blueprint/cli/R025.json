@@ -1,0 +1,7 @@
+{
+  "id": "R025.01",
+  "title": "A self-contained list of topics per type",
+  "statement": "Each type would have its own list of topics, each in its own wording.",
+  "why": "No case needs a topic to mean something different per type.",
+  "of": "D058"
+}

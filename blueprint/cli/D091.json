@@ -1,0 +1,7 @@
+{
+  "id": "D091.01",
+  "title": "The gaps and the faults are lists of their own",
+  "statement": "`missing` lists the empty required topics and sections. `misplaced` maps a misplaced unit at the top of its tree to its `problem` and `fix`. `faulty_outline` holds `problems` and `content`. Each of the three is present only when it has something.",
+  "why": "A gap is then read from one list, not found by walking the outline.",
+  "of": "D090"
+}

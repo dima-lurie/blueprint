@@ -1,0 +1,8 @@
+{
+  "id": "C009.01",
+  "title": "A unit names only a place the record allows",
+  "statement": "A unit can name only a topic the record's types require, and only a section the types require or the record declares. On `unit create` and `unit revise` another place is refused as `invalid_input`, and the hint lists the places the record allows.",
+  "why": "A section that exists once a unit names it would let a misspelling silently make a second section, while the required one stays missing.",
+  "topic": "interface",
+  "section": "outline"
+}

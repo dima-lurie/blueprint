@@ -1,0 +1,7 @@
+{
+  "id": "D087.01",
+  "title": "The blocks of the text, in order",
+  "statement": "After the heading: a line saying so when `outline.json` is faulty; `Missing:` and `Not applicable:`; a block for each place that holds units, headed `Topic:` or `Section:`; the units with no topic; the misplaced units with their children; and last the faulty units, by name.",
+  "why": "The line about a faulty outline explains why places read as missing and units as misplaced, so it comes with the gaps.",
+  "of": "D086"
+}
