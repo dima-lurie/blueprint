@@ -31,7 +31,7 @@ def revise_fix(short_name: str, number: str) -> str:
 
 
 def by_hand_fix(number: str) -> str:
-    return f"Tell the user that {number}.json has to be repaired by hand: its id cannot be read."
+    return f"Tell the user that {number}.json has to be repaired by hand: its id cannot be read or names another unit."
 
 
 @dataclass(frozen=True)
@@ -74,7 +74,7 @@ class Units:
         return None
 
     def repair(self, number: str) -> Repair:
-        # unit revise keeps a unit's id, so a file whose id cannot be read is out of its reach.
+        # unit revise keeps a unit's id, so a file whose id cannot be read, or is another unit's, is out of its reach.
         return Repair.BY_HAND if self.id_of(number) is None else Repair.REVISE
 
     def fix(self, short_name: str, number: str) -> str:
