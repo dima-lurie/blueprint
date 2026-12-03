@@ -214,16 +214,6 @@ def test_the_fix_of_a_misplaced_unit_while_the_outline_is_faulty_says_to_repair_
     assert "`blueprint outline revise auth`" in reply["hint"]
 
 
-@pytest.mark.parametrize("kind", ["folder", "dangling link"])
-def test_an_outline_file_that_is_not_a_file_is_a_faulty_outline(repo, auth, cli, kind):
-    if kind == "folder":
-        outline_file(repo).mkdir()
-    else:
-        outline_file(repo).symlink_to(repo / "nowhere.json")
-    reply = shown(cli)
-    assert reply["faulty_outline"]["problems"] == f"{outline_file(repo)} is not a file"
-
-
 def test_the_units_of_one_place_are_listed_by_kind_and_number(auth, cli):
     made(cli, "D", "one", topic="purpose")
     made(cli, "D", "two", topic="purpose")

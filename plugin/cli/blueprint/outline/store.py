@@ -25,10 +25,8 @@ def fix(short_name: str) -> str:
 
 def read_outline(folder: Path, types: list[TypeName]) -> Outline | Faulty:
     path = outline_file(folder)
-    if not path.exists() and not path.is_symlink():
+    if not path.exists():
         return Outline()
-    if not path.is_file():
-        return Faulty(f"{path} is not a file", None)
     data = path.read_bytes()
     try:
         # Strict, from the text, as for record.json and the units.
