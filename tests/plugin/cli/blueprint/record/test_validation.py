@@ -49,7 +49,7 @@ def kinds(found: list[dict]) -> list[str]:
 
 def test_a_new_planned_record_is_valid(repo, auth, cli):
     reply = validated(cli, "auth")
-    assert set(reply) == {"ok", "folder", "valid", "issues", "next"}
+    assert set(reply) == {"status", "folder", "valid", "issues", "next"}
     assert (reply["folder"], reply["valid"], reply["issues"]) == (str(repo / "blueprint" / "auth"), True, [])
 
 
@@ -324,3 +324,17 @@ def test_validating_writes_nothing_and_a_repeat_answers_the_same(repo, auth, cli
     before = {path.name: path.read_bytes() for path in folder.iterdir()}
     assert validated(cli, "auth") == validated(cli, "auth")
     assert {path.name: path.read_bytes() for path in folder.iterdir()} == before
+
+
+def test_a_broken_record_is_validated_with_the_status_ok_since_its_faults_are_the_answer(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    unit_file(repo, "D001").write_text("{")
+    outline_file(repo).write_text("{")
+    code, reply = cli("record", "validate", "auth")
+    assert (code, reply["status"], reply["valid"]) == (0, "ok", False)
+    assert "hint" not in reply
+    code, reply = cli("record", "validate")
+    assert (code, reply["status"], reply["valid"]) == (0, "ok", False)
+    # The same record is partial when it is shown: there the faulty files are left out of the answer.
+    code, reply = cli("record", "show", "auth")
+    assert (code, reply["status"]) == (0, "partial")

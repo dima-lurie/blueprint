@@ -6,11 +6,12 @@ from pydantic import ValidationError
 
 from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
-from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
+from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.outline import store as outlines
 from blueprint.record import store
 from blueprint.record.coverage import cover
+from blueprint.record.faults import answered
 from blueprint.record.model import NewRecord
 from blueprint.record.text import flat_text, outline_text
 from blueprint.record.validation import issues_of
@@ -105,7 +106,7 @@ def chosen_format(given: str) -> Format:
     return Format(given)
 
 
-def show(args: list[str]) -> dict[str, object]:
+def show(args: list[str]) -> dict[str, object] | Partial:
     parsed = parse(args, SHOW)
     short_name = parsed.positional
     store.check_short_name(short_name)
@@ -126,19 +127,25 @@ def show(args: list[str]) -> dict[str, object]:
     )
     coverage = cover(outlines.places_of(outline, loaded.types), every.sound)
     shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
-    shown |= units.faulty_fields(short_name, with_content=flat)
     shown |= coverage.misplaced_fields(short_name, isinstance(outline, Faulty))
-    shown |= outlines.faulty_fields(outline, short_name)
     if shape is Format.TEXT:
         faulty = list(units.faulty)
-        text = (
+        shown["text"] = (
             flat_text(loaded, units.sound, faulty)
             if flat
             else outline_text(loaded, coverage, faulty, outline_faulty=isinstance(outline, Faulty))
         )
-        return shown | {"text": text}
-    return (
-        shown | {"units": {number: unit.stored() for number, unit in units.sound.items()}} | coverage.outline_fields()
+    else:
+        shown |= {"units": {number: unit.stored() for number, unit in units.sound.items()}} | coverage.outline_fields()
+    # Every faulty unit is named, since the coverage leaves it out also when --unit narrows the units returned.
+    # What a file holds can be large, so it is returned only for a unit asked for by name; the outline is small.
+    return answered(
+        shown,
+        short_name,
+        every,
+        outline,
+        content_of=frozenset(units.faulty) if flat else frozenset(),
+        outline_content=True,
     )
 
 

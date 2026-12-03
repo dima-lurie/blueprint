@@ -93,7 +93,8 @@ def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     code, reply = cli("record", "show", "auth", *flags)
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "units", "outline", "missing", "next"}
+    assert set(reply) == {"status", "record", "folder", "units", "outline", "missing", "next"}
+    assert reply["status"] == "ok"
     assert reply["units"] == {"D001": {"id": "D001.01"} | UNIT}
 
 
@@ -101,7 +102,7 @@ def test_the_text_format_replaces_the_units_with_text(repo, cli):
     cli("record", "create", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "text", "next"}
+    assert set(reply) == {"status", "record", "folder", "text", "next"}
     assert reply["text"] == "auth: Sign-in (planned)\n\nMissing: purpose, scope, interface, interface / failure, data"
 
 
@@ -113,16 +114,18 @@ def test_an_unknown_format_is_refused_with_the_list(repo, cli, shape):
     assert "json, text" in reply["hint"]
 
 
-def test_only_the_units_returned_are_checked(repo, cli):
+def test_a_faulty_unit_that_was_not_asked_for_is_still_named_without_what_its_file_holds(repo, cli):
     cli("record", "create", stdin=AUTH)
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001")
     unit_file(repo, "D002").write_text("{}")
+    # The coverage that comes with D001 leaves D002 out, so the reply is partial for D002 as well.
     code, reply = cli("record", "show", "auth", "--unit", "D001")
-    assert code == 0, reply
-    assert "faulty" not in reply
+    assert (code, reply["status"]) == (0, "partial")
+    assert list(reply["units"]) == ["D001"]
+    assert reply["faulty"] == {"D002": {"problems": reply["faulty"]["D002"]["problems"], "repair": "by_hand"}}
     code, reply = cli("record", "show", "auth")
-    assert code == 0, reply
+    assert (code, reply["status"]) == (0, "partial")
     assert list(reply["faulty"]) == ["D002"]
 
 

@@ -47,12 +47,5 @@ def places_of(outline: Outline | Faulty, types: list[TypeName]) -> Places:
     return required_places(types) if isinstance(outline, Faulty) else applied(types, outline)
 
 
-def faulty_fields(outline: Outline | Faulty, short_name: str) -> dict[str, object]:
-    # The file is small, and the agent needs what it holds to repair it.
-    if not isinstance(outline, Faulty):
-        return {}
-    return {"faulty_outline": {"problems": outline.problems, "fix": fix(short_name), "content": outline.content}}
-
-
 def write_outline(folder: Path, outline: Outline) -> None:
     repo.write_json(outline_file(folder), outline.stored())

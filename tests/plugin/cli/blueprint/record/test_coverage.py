@@ -154,9 +154,12 @@ def test_a_faulty_outline_is_reported_and_the_outline_is_the_one_the_types_give(
     made(cli, "D", "two", topic="purpose")
     outline_file(repo).write_text(text)
     reply = shown(cli)
+    assert reply["status"] == "partial"
     faulty = reply["faulty_outline"]
     assert problem in faulty["problems"]
-    assert "outline revise auth" in faulty["fix"]
+    assert "fix" not in faulty
+    assert "outline.json is faulty" in reply["hint"]
+    assert "`blueprint outline revise auth`" in reply["hint"]
     assert faulty["content"] == (text if text == "{" else json.loads(text))
     assert list(reply["units"]) == ["D001", "D002"]
     assert "interface / retries" not in places(reply)
@@ -171,7 +174,7 @@ def test_the_text_form_names_what_is_misplaced_and_a_faulty_outline_in_fields(re
     outline_file(repo).write_text("[]")
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "text", "misplaced", "faulty_outline", "next"}
+    assert set(reply) == {"status", "record", "folder", "text", "misplaced", "faulty_outline", "hint", "next"}
 
 
 @pytest.mark.parametrize(
@@ -198,9 +201,12 @@ def test_the_fix_of_a_misplaced_unit_while_the_outline_is_faulty_says_to_repair_
     cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     made(cli, "D", "placed", topic="interface", section="retries")
     outline_file(repo).write_text(outline_file(repo).read_text().replace("{", '{"extra": 1, ', 1))
-    fix = shown(cli)["misplaced"]["D001"]["fix"]
+    reply = shown(cli)
+    fix = reply["misplaced"]["D001"]["fix"]
     assert fix.startswith("Its place may be right: outline.json is faulty")
+    assert "the hint says how" in fix
     assert "unit revise" not in fix
+    assert "`blueprint outline revise auth`" in reply["hint"]
 
 
 @pytest.mark.parametrize("kind", ["folder", "dangling link"])

@@ -1,0 +1,39 @@
+from blueprint.cli.reply import Partial
+from blueprint.outline import store as outlines
+from blueprint.outline.model import Outline
+from blueprint.unit.store import Faulty, Repair, Units, by_hand_fix, revise_fix
+
+
+def answered(
+    fields: dict[str, object],
+    short_name: str,
+    units: Units,
+    outline: Outline | Faulty,
+    wrote: str | None = None,
+    content_of: frozenset[str] = frozenset(),
+    outline_content: bool = False,
+) -> dict[str, object] | Partial:
+    # A reply computed from a file that is still faulty is partial (decision 97); otherwise the fields go as they are.
+    cause: dict[str, object] = {}
+    # The order is the order of repair: a faulty outline refuses a unit placed in a section it declares.
+    hint = [] if wrote is None else [f"{wrote} It was checked only against the files that could be read."]
+    if isinstance(outline, Faulty):
+        cause["faulty_outline"] = {"problems": outline.problems} | (
+            {"content": outline.content} if outline_content else {}
+        )
+        hint.append(
+            f"{outlines.OUTLINE_FILE} is faulty, so the outline is the one the record's types give. Repair it "
+            f"first, since what is missing or misplaced may change: {outlines.fix(short_name)}"
+        )
+    if units.faulty:
+        cause["faulty"] = {
+            number: {"problems": unit.problems, "repair": units.repair(number)}
+            | ({"content": unit.content} if number in content_of else {})
+            for number, unit in units.faulty.items()
+        }
+        repairs = {units.repair(number) for number in units.faulty}
+        if Repair.REVISE in repairs:
+            hint.append(f"A unit in `faulty` with repair `{Repair.REVISE}`: {revise_fix(short_name, '<number>')}")
+        if Repair.BY_HAND in repairs:
+            hint.append(f"A unit in `faulty` with repair `{Repair.BY_HAND}`: {by_hand_fix('<number>')}")
+    return Partial(fields | cause, " ".join(hint)) if cause else fields

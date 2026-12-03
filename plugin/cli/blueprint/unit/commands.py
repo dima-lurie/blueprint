@@ -4,10 +4,12 @@ from pydantic import ValidationError
 
 from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
-from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
+from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.outline import store as outlines
+from blueprint.outline.model import Outline
 from blueprint.record import store as records
+from blueprint.record.faults import answered
 from blueprint.record.model import RecordFile
 from blueprint.shared import repo
 from blueprint.unit import store
@@ -73,10 +75,9 @@ def check_of(folder: Path, present: list[str], new: NewUnit, number: str | None)
     )
 
 
-def check_place(folder: Path, record: RecordFile, new: NewUnit, number: str | None) -> None:
+def check_place(folder: Path, record: RecordFile, outline: Outline | Faulty, new: NewUnit, number: str | None) -> None:
     if new.topic is None:
         return
-    outline = outlines.read_outline(folder, record.types)
     places = outlines.places_of(outline, record.types)
     problem = places.problem(new.topic, new.section)
     if problem is None:
@@ -110,13 +111,16 @@ def check_title(folder: Path, titles: dict[str, str], new: NewUnit, kind: Kind, 
         )
 
 
-def reply(folder: Path, unit: UnitFile, units: Units) -> dict[str, object]:
+def reply(
+    folder: Path, unit: UnitFile, units: Units, outline: Outline | Faulty, number: str | None
+) -> dict[str, object] | Partial:
     # The unit just written is sound, whatever its file held before.
-    others = Units(units.sound, {number: faulty for number, faulty in units.faulty.items() if number != unit.number})
-    return {"unit": unit.stored(), "folder": str(folder)} | others.faulty_fields(folder.name)
+    others = Units(units.sound, {other: faulty for other, faulty in units.faulty.items() if other != unit.number})
+    fields: dict[str, object] = {"unit": unit.stored(), "folder": str(folder)}
+    return answered(fields, folder.name, others, outline, wrote=f"{unit.number} was {done(number)}.")
 
 
-def create(args: list[str]) -> dict[str, object]:
+def create(args: list[str]) -> dict[str, object] | Partial:
     parsed = parse(args, CREATE)
     short_name = parsed.positional
     records.check_short_name(short_name)
@@ -130,17 +134,19 @@ def create(args: list[str]) -> dict[str, object]:
         with repo.locked(folder):
             record = records.load(root, short_name)
             units = store.read_units(folder, store.unit_numbers(folder))
+            # Read for every unit, placed or not, so the reply says the same of one record whatever the unit.
+            outline = outlines.read_outline(folder, record.types)
             check_of(folder, units.numbers, new, None)
-            check_place(folder, record, new, None)
+            check_place(folder, record, outline, new, None)
             check_title(folder, units.titles(), new, kind, None)
             # Taken only once every check passed, so a refused unit uses up no number.
             number = f"{kind.value}{records.take_number(folder, record, kind):03}"
             unit = UnitFile(id=unit_id(number, FIRST_REVISION), **new.model_dump())
             store.write_unit(folder, unit)
-    return reply(folder, unit, units)
+    return reply(folder, unit, units, outline, None)
 
 
-def revise(args: list[str]) -> dict[str, object]:
+def revise(args: list[str]) -> dict[str, object] | Partial:
     parsed = parse(args, REVISE)
     short_name = parsed.positional
     records.check_short_name(short_name)
@@ -153,6 +159,8 @@ def revise(args: list[str]) -> dict[str, object]:
         with repo.locked(folder):
             record = records.load(root, short_name)
             units = store.read_units(folder, store.unit_numbers(folder))
+            # Read for every unit, placed or not, so the reply says the same of one record whatever the unit.
+            outline = outlines.read_outline(folder, record.types)
             if number not in units.numbers:
                 raise RefusalError(
                     ErrorCode.NOT_FOUND,
@@ -170,12 +178,12 @@ def revise(args: list[str]) -> dict[str, object]:
                     f"its id is {number}, a dot and its revision, such as {number}.01.",
                 )
             check_of(folder, units.numbers, new, number)
-            check_place(folder, record, new, number)
+            check_place(folder, record, outline, new, number)
             check_title(folder, units.titles(), new, Kind(number[0]), number)
             # The id stays as it is, revision included, until the revision rule of decision 22 is built.
             unit = UnitFile(id=kept, **new.model_dump())
             store.write_unit(folder, unit)
-    return reply(folder, unit, units)
+    return reply(folder, unit, units, outline, number)
 
 
 COMMANDS = [
