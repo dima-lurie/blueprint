@@ -1,7 +1,7 @@
 {
   "id": "D028.01",
-  "title": "record.json holds the record's metadata",
-  "statement": "`record.json` holds the record's name, short name, schema version, types, status, parent and, for a system, its components.",
-  "why": "It is a snapshot of who the record is, and its format changes by migration.",
+  "title": "The CLI takes a lock while it hands out a number or creates a record",
+  "statement": "Two processes may write one record at once. The CLI takes a lock while it hands out a number or creates a record.",
+  "why": "Two writers at once would otherwise be handed the same number.",
   "topic": "data"
 }

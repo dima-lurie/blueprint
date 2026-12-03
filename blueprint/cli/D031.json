@@ -1,7 +1,7 @@
 {
   "id": "D031.01",
-  "title": "A unit file is checked every time it is read",
-  "statement": "The CLI checks each unit file it reads against the model, and a file whose id and name disagree does not fit.",
-  "why": "The CLI is not the only thing that touches the folder: a file is edited by hand, a merge is resolved badly, a limit is tuned after the unit was written, or a newer Blueprint wrote it.",
+  "title": "A unit's file is named exactly by its number",
+  "statement": "A unit's file is named by its number and nothing else, as in `D007.json`. The title is not put in the name.",
+  "why": "Two branches that add the same number then always conflict in git, a new title does not rename the file, and a unit is found by its number without a search.",
   "topic": "data"
 }

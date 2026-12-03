@@ -1,8 +1,8 @@
 {
   "id": "D042.01",
-  "title": "A unit in a record is changed with unit revise",
-  "statement": "`unit revise auth --unit D003` takes all the written fields of the unit and overwrites its file. The unit keeps its number, the checks of a new unit are run, and sending the same content twice changes nothing.",
-  "why": "Without it the only way to correct a unit is to delete its file and use up a number.",
+  "title": "The kind of a new unit is a flag holding its letter",
+  "statement": "`unit create auth --kind D` adds a unit. The record is the one positional argument. A missing or unknown kind is refused, and the refusal lists the three letters with what each means; the schema reply lists them too.",
+  "why": "The kind chooses the counter the number comes from, so it addresses the unit and is not content. The letter is what every id shows, and it has one spelling.",
   "topic": "interface",
   "section": "units"
 }

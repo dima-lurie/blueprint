@@ -1,7 +1,7 @@
 {
   "id": "D025.01",
-  "title": "Records live in blueprint/ at the repository root",
-  "statement": "Records live in `blueprint/` at the root of the repository of the code they describe, one folder per record, named by the record's short name.",
-  "why": "Records are reviewed in pull requests, so the folder is visible, and the name is unlikely to exist already in a host repository.",
+  "title": "A record is read through the CLI",
+  "statement": "The record's files are for the machine. A person or an agent reads a record through the CLI, which loads the whole record, or the units asked for, and passes them on.",
+  "why": "The CLI checks every file it reads, so what it passes on fits the model.",
   "topic": "data"
 }

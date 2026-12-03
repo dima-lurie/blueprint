@@ -1,8 +1,8 @@
 {
   "id": "D053.01",
-  "title": "Retiring a unit needs a reason, kept in the commit",
-  "statement": "Any kind of unit can be retired. The commit that retires one carries a fixed line, `Retired: auth:D003 \u2014 <reason>`, in a message the CLI composes, and the list of retired units reads the line back from git.",
-  "why": "Something has to force the explanation when one is needed, and a list kept in the record would only grow.",
+  "title": "A faulty record.json is a failure",
+  "statement": "When `record.json` cannot be used, a command that reads or writes that record answers `failed`, not `partial`. `record validate` reports the fault as part of its answer.",
+  "why": "Nothing of a record can be read without the file that says what the record is.",
   "topic": "interface",
-  "section": "units"
+  "section": "failure"
 }
