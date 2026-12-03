@@ -1,0 +1,7 @@
+{
+  "id": "D009.01",
+  "title": "Blueprint has seven components",
+  "statement": "The components are four skills, one for each step (design, build, implement and check), two agents (the judge and the reviewer), and the CLI. Each has a record of its own.",
+  "why": "Each step has its own structure and instructions, and each agent is a fresh context with one job.",
+  "topic": "components"
+}

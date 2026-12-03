@@ -1,0 +1,8 @@
+{
+  "id": "D006.01",
+  "title": "A ticket is a frozen snapshot of the ask",
+  "statement": "A ticket states the ask as it was when it was filed, and links to the record. Where a ticket and the record differ, that is expected, and the record wins.",
+  "why": "The record is the home of what the system should do; the ticket is where the asking happened.",
+  "topic": "scope",
+  "section": "context"
+}

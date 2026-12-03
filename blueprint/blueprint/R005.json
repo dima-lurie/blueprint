@@ -1,0 +1,7 @@
+{
+  "id": "R005.01",
+  "title": "Every step starts the next",
+  "statement": "Each skill would start the next step itself when it ends.",
+  "why": "It skips the design review, and one session carries every step's context.",
+  "of": "D022"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "D013.01",
+  "title": "A record is made of units",
+  "statement": "A unit is a decision, a constraint or a rejected approach. Each unit is standalone, is numbered, and carries its justification.",
+  "why": "Units are written through the CLI, which enforces length limits, so no unit grows into prose.",
+  "topic": "conventions",
+  "section": "records"
+}

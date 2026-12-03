@@ -1,0 +1,7 @@
+{
+  "id": "D005.01",
+  "title": "The record is not a test suite",
+  "statement": "Tests carry the precise what. The record carries the claim, the why and the rejected alternatives, and it stays outside the implementer's reach.",
+  "why": "Changing a proof is then a design decision, not an edit.",
+  "topic": "scope"
+}

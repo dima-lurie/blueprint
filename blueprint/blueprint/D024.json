@@ -1,0 +1,8 @@
+{
+  "id": "D024.01",
+  "title": "A record is planned or built",
+  "statement": "A planned record has no code yet and may be incomplete; a system session seeds the records of its components as planned. Once a record has code it is built. The state is on the whole record, never on a unit.",
+  "why": "The check step then never has to tell a pending unit from a broken one.",
+  "topic": "conventions",
+  "section": "lifecycle"
+}
