@@ -138,6 +138,7 @@ Each phase is a GitHub issue whose sub-issues are its work, in order (`agent-con
    - [ ] [58](https://github.com/dima-lurie/blueprint/issues/58) The judge
    - [ ] [59](https://github.com/dima-lurie/blueprint/issues/59) The design skill and its six beats
    - [ ] [34](https://github.com/dima-lurie/blueprint/issues/34) Report an internal CLI error as a bug
+   - [ ] [151](https://github.com/dima-lurie/blueprint/issues/151) Report a partial reply as a bug
 4. **The build step and the PR check** ([Phase 4](https://github.com/dima-lurie/blueprint/issues/64)). Changing units already in a record comes first, since build places revisions and retirements and the PR check compares revisions with `main`.
    - [ ] [50](https://github.com/dima-lurie/blueprint/issues/50) Revise, retire, renumber, merge and split units
    - [ ] [60](https://github.com/dima-lurie/blueprint/issues/60) Place units, review them, make the record commit
