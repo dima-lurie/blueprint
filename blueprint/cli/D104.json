@@ -1,7 +1,7 @@
 {
   "id": "D104.01",
-  "title": "Only a file that differs from a unit's file name in case is stray",
-  "statement": "A file whose name differs from a unit's file name in case alone is reported, as `file_name`. Any other file in the folder is ignored, as everywhere else; one whose number is spelt another way, such as `D0001.json`, stays unreported.",
-  "why": "A name that differs only in case is one file on some file systems and two on others.",
+  "title": "A faulty of is a reference issue",
+  "statement": "`of` is at fault when it names no unit of the record, when it names the unit itself, or when it leads back to the unit through other units. All three are of the kind `reference`.",
+  "why": "A file can be changed by hand, and the write does not check for a loop.",
   "of": "D101"
 }

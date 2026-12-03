@@ -1,8 +1,7 @@
 {
   "id": "D100.01",
-  "title": "A fault that blocks other checks hides them and says so",
-  "statement": "While `record.json` cannot be read, the counters, `parent`, the places and the coverage are not reported; while `outline.json` is faulty, the places and the coverage are not. A unit file that does not fit blocks the checks of its own fields. The blocking issue's fix names what was not checked.",
-  "why": "Every issue reported is then a real one.",
-  "topic": "interface",
-  "section": "validate"
+  "title": "A unit file that does not fit blocks the checks of its own fields",
+  "statement": "A unit file that does not fit the model blocks the checks of its own fields, `of` among them. Its repair through `unit revise` checks them.",
+  "why": "The fields of a file cannot be relied on until the file fits.",
+  "of": "D099"
 }

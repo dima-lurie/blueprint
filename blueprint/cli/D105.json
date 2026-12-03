@@ -1,8 +1,7 @@
 {
   "id": "D105.01",
-  "title": "A stray file and a faulty of are reported by record validate only",
-  "statement": "A stray file and a faulty `of` stay unmentioned in `record show`. `record validate` reports them.",
-  "why": "They are findings about the record as it stands on disk, which is the question `record validate` answers.",
-  "topic": "interface",
-  "section": "validate"
+  "title": "Only a file that differs from a unit's file name in case is stray",
+  "statement": "A file whose name differs from a unit's file name in case alone is reported, as `file_name`. Any other file in the folder is ignored, as everywhere else; one whose number is spelt another way, such as `D0001.json`, stays unreported.",
+  "why": "A name that differs only in case is one file on some file systems and two on others.",
+  "of": "D101"
 }

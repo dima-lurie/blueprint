@@ -1,8 +1,8 @@
 {
   "id": "D098.01",
-  "title": "A file that cannot be parsed is an issue of that file",
-  "statement": "A file that cannot be parsed is an issue of that file, and the rest of the record is still checked as far as it can be.",
-  "why": "The agent repairs a record file by file, and should see every fault it can be shown at once.",
+  "title": "A failure is kept for a command that could not do its job",
+  "statement": "`record validate` answers `failed` when it could not do its job: for example when there is no such record or no repository, or when it crashed.",
+  "why": "What is wrong with a record is the answer of the command, not a reason it could not answer.",
   "topic": "interface",
   "section": "validate"
 }

@@ -1,8 +1,7 @@
 {
   "id": "D109.01",
-  "title": "A record written by a newer Blueprint fails the call",
-  "statement": "A record written by a newer Blueprint makes `record validate` answer `failed` with `environment`, also when every record is checked.",
-  "why": "This version cannot vouch for a format it does not know.",
-  "topic": "interface",
-  "section": "validate"
+  "title": "When every record is checked, a record is a folder with a record.json",
+  "statement": "When every record is checked, a record is a folder under `blueprint/` that has a `record.json`. One whose name is not a short name is listed as invalid, and a folder without `record.json` is ignored.",
+  "why": "The folders under `blueprint/` are all the CLI has to go by, and a folder without `record.json` may be anything.",
+  "of": "D108"
 }

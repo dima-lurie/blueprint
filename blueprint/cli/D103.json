@@ -1,7 +1,7 @@
 {
   "id": "D103.01",
-  "title": "A faulty of is a reference issue",
-  "statement": "`of` is at fault when it names no unit of the record, when it names the unit itself, or when it leads back to the unit through other units. All three are of the kind `reference`.",
-  "why": "A file can be changed by hand, so validation repeats what the write checks, and finds a loop that no single write could make.",
+  "title": "A planned record gets no coverage issue",
+  "statement": "`record validate` reports no coverage issue for a planned record. `record show` still lists what is missing in it.",
+  "why": "A planned record has no code yet and may be incomplete.",
   "of": "D101"
 }

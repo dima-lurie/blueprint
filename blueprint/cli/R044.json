@@ -3,5 +3,5 @@
   "title": "Strict local enforcement with a repair command",
   "statement": "A file changed outside the CLI would be refused in the session until a command repairs it.",
   "why": "The pull request still sees none of it.",
-  "of": "D113"
+  "of": "D115"
 }
