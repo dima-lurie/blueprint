@@ -1,8 +1,8 @@
 {
   "id": "D004.01",
-  "title": "A skill starts the judge as a subagent on Haiku",
-  "statement": "The judge is a Claude Code subagent that runs on Haiku. The skill that writes a unit starts it; the CLI never starts a model.",
-  "why": "A subagent uses the session the user already has, so the CLI needs no API key, no network and no billing of its own, and stays deterministic.",
+  "title": "The judge is a Claude Code subagent",
+  "statement": "The judge runs as a subagent of the Claude Code session in which the unit is written.",
+  "why": "A subagent uses the session the user already has, so judging a unit needs no API key, no network and no billing of its own.",
   "topic": "interface",
   "section": "trigger"
 }
