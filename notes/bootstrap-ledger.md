@@ -20,8 +20,8 @@ A row is empty until its decision is placed. A decision may be held by units of 
 | 12 | Four-step lifecycle, one skill per step |  |
 | 13 | Design keeps a brief |  |
 | 14 | The record holds current state; git holds history |  |
-| 15 | The record is made of units |  |
-| 16 | The record is pure |  |
+| 15 | The record is made of units | For the system record ([issue 165](https://github.com/dima-lurie/blueprint/issues/165)): what a unit is, and what standalone means. judge:D002 names the rule and does not define it |
+| 16 | The record is pure | For the system record ([issue 165](https://github.com/dima-lurie/blueprint/issues/165)): what pure means. judge:D002 names the rule and does not define it |
 | 17 | Anything verified goes through the CLI |  |
 | 18 | Units get their final form during design |  |
 | 19 | Inside a design session a unit is simply replaced |  |
@@ -53,23 +53,23 @@ A row is empty until its decision is placed. A decision may be held by units of 
 | 45 | The user approves the whole set of units at close; the CLI does not police confirmation |  |
 | 46 | A record change and its implementation land in one PR |  |
 | 47 | A unit lands with whatever implements it; a unit with nothing to implement lands on its own |  |
-| 48 | A required number stays in a unit; a measured number does not |  |
+| 48 | A required number stays in a unit; a measured number does not | For the system record ([issue 165](https://github.com/dima-lurie/blueprint/issues/165)): a required number against a measured one. judge:D002 names the rule and does not define it |
 | 49 | Unit numbers are protected by a counter in the record and a PR check |  |
-| 50 | A small model judges each unit against the rules code cannot check | judge: D001 to D006, C001, R001, R002. Still to place: what each rule means (decisions 15, 16, 48, 64), for the system record |
-| 51 | The judge runs on every unit write, before the unit is shown to the user |  |
+| 50 | A small model judges each unit against the rules code cannot check | judge: D001 to D007, C001, R001, R002. Still to place: that the skill starts the judge on a write, for the design skill's record ([issue 163](https://github.com/dima-lurie/blueprint/issues/163)); that the CLI never starts a model and is what hands out the rules, for the CLI's record ([issue 164](https://github.com/dima-lurie/blueprint/issues/164)); what each rule means (decisions 15, 16, 48 and 64), for the system record |
+| 51 | The judge runs on every unit write, before the unit is shown to the user | For the design skill's record ([issue 163](https://github.com/dima-lurie/blueprint/issues/163)): when the judge runs and what a failed verdict does are duties of its caller. Nothing of it is in the judge's record |
 | 52 | The build step is one CLI action and one reviewer |  |
 | 53 | A record is planned or built; `record.json` names its parent and components |  |
 | 54 | Unit-to-code links live in a links file beside the units, owned by the CLI |  |
 | 55 | Each unit has its own links file, holding everything about its implementation |  |
 | 56 | A unit stores no commit hash |  |
 | 57 | Retiring a unit needs a reason, kept in the commit, and is refused while the unit is referenced |  |
-| 58 | The PR check validates the result; the session log only guides |  |
+| 58 | The PR check validates the result; the session log only guides | judge: the why of C001 takes its backstop, the user reading the record diff. Still to place: the rest, for the check skill's record ([issue 160](https://github.com/dima-lurie/blueprint/issues/160)) and the system record |
 | 59 | A step is a lifecycle step; a beat is a node in a skill's workflow; arrows may point backwards |  |
 | 60 | The record is JSON because the CLI owns its structure; the user reviews it as plain text |  |
 | 61 | A record has one or more types; a type is a list of required topics |  |
 | 62 | A skill calls the CLI as a command on the path: `blueprint <command>` |  |
 | 63 | A hand-off goes through files; the user starts each step, and design runs build after the user's approval |  |
-| 64 | Pure means decisions stay and descriptions do not |  |
+| 64 | Pure means decisions stay and descriptions do not | For the system record ([issue 165](https://github.com/dima-lurie/blueprint/issues/165)): the test for pure, which is the judge's one question for it. judge:D002 names the rule and does not define it |
 | 65 | Records live in `blueprint/` at the repository root, one folder per record, named by its short name |  |
 | 66 | Two units of one kind in a record never share a title |  |
 | 67 | A unit in a record is changed with `unit revise`, from the first version of the CLI |  |
