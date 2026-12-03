@@ -2,6 +2,6 @@
   "id": "D006.01",
   "title": "The build step is one CLI action and one reviewer",
   "statement": "The CLI places the units, and then one reviewer reads the result.",
-  "why": "Ids and destinations are fixed during design, so placing is mechanical, and the other jobs of a builder agent moved to the CLI and the judge.",
+  "why": "Ids and destinations are fixed during design, so placing is mechanical, and the CLI can do it.",
   "topic": "flow"
 }

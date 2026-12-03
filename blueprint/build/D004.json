@@ -2,7 +2,7 @@
   "id": "D004.01",
   "title": "The build step starts only after the user approves the set of units",
   "statement": "The build step starts only after the user has approved the whole set of units at the close of design.",
-  "why": "The CLI cannot prove the approval. What protects the record is the user reading the units at the close of design.",
+  "why": "What protects the record is the user reading the units at the close of design, and the record diff in the pull request.",
   "topic": "interface",
   "section": "trigger"
 }

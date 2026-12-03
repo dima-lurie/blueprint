@@ -1,7 +1,7 @@
 {
   "id": "D007.01",
   "title": "The build step makes the record commit itself",
-  "statement": "The build step commits the record change itself, with a message the CLI composes.",
-  "why": "For a retirement the message carries a fixed line with the reason, which the list of retired units reads back from git.",
+  "statement": "The build step makes the record commit itself.",
+  "why": "A hand-off goes through files: the committed record change is what the build step leaves for the next step.",
   "topic": "flow"
 }
