@@ -1,7 +1,8 @@
 {
   "id": "D005.01",
-  "title": "The reviewer is given the brief, the record diff and the full record",
-  "statement": "The reviewer is given the brief of the design session, the diff of the record, and the whole record as it stands after the change.",
-  "why": "A conflict with a unit the change did not touch cannot be seen from the diff alone.",
-  "topic": "interface"
+  "title": "The reviewer is a subagent, not the agent that wrote the units",
+  "statement": "The reviewer runs as a subagent. It is not the agent that wrote the units it reads.",
+  "why": "A writer judging its own work tends to approve it.",
+  "topic": "interface",
+  "section": "trigger"
 }

@@ -1,7 +1,0 @@
-{
-  "id": "R002.01",
-  "title": "The reviewer sees only the brief and the record diff",
-  "statement": "The reviewer would be given the brief and the diff of the record, and not the units the change left alone.",
-  "why": "It could not see a conflict with an untouched unit.",
-  "of": "D005"
-}

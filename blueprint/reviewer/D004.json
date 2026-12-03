@@ -1,7 +1,7 @@
 {
   "id": "D004.01",
-  "title": "The reviewer judges whether a number is required or measured",
-  "statement": "The reviewer judges, for a number in a unit, whether it is required of the system or was measured.",
-  "why": "A program cannot tell a required number from a measured one.",
-  "topic": "scope"
+  "title": "The reviewer is given the brief, the record diff and the full record",
+  "statement": "The reviewer is given the brief of the design session, the diff of the record, and the whole record as it stands after the change.",
+  "why": "A conflict with a unit the change did not touch cannot be seen from the diff alone.",
+  "topic": "interface"
 }
