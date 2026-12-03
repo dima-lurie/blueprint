@@ -1255,6 +1255,120 @@ def test_finish_with_main_not_checked_out_leaves_it(world: World) -> None:
     assert git(world.main, "rev-parse", "main") != pr.head
 
 
+# ready and draft
+
+
+def test_ready_labels_the_pr_marks_it_ready_and_moves_the_issue_to_in_review(world: World) -> None:
+    pr = world.open_pr(started(world))
+
+    result = world.run("ready", "7")
+
+    assert result == {"ok": True, "issue": 7, "pr": pr.number, "status": "In Review"}
+    assert (pr.draft, pr.labels, world.gh.status[7]) == (False, {"pr:ai-reviewed"}, "In Review")
+    assert world.gh.calls[-2:] == [f"reviewed {pr.number} True", f"draft {pr.number} False"]
+
+
+def test_ready_twice_leaves_the_pr_as_the_first_did(world: World) -> None:
+    pr = world.open_pr(started(world))
+    first = world.run("ready", "7")
+
+    assert world.run("ready", "7") == first
+    assert (pr.draft, pr.labels, world.gh.status[7]) == (False, {"pr:ai-reviewed"}, "In Review")
+
+
+def test_draft_undoes_ready(world: World) -> None:
+    pr = world.open_pr(started(world))
+    assert world.run("ready", "7")["ok"]
+
+    result = world.run("draft", "7")
+
+    assert result == {"ok": True, "issue": 7, "pr": pr.number, "status": "In Progress"}
+    assert (pr.draft, pr.labels, world.gh.status[7]) == (True, set(), "In Progress")
+    assert world.run("draft", "7") == result  # a second draft is harmless
+
+
+@pytest.mark.parametrize("command", ["ready", "draft"])
+def test_ready_and_draft_refuse_an_issue_with_no_open_pr(world: World, command: str) -> None:
+    started(world)
+
+    result = world.run(command, "7")
+
+    assert result["error"] == "no_open_pr"
+    assert world.gh.status[7] == "In Progress"
+
+
+@pytest.mark.parametrize("command", ["ready", "draft"])
+def test_ready_and_draft_refuse_an_issue_with_several_open_prs(world: World, command: str) -> None:
+    pr = world.open_pr(started(world))
+    world.gh.prs.append(FakePR(pr.number + 1, "7-other", "OPEN", pr.head, 7))
+
+    result = world.run(command, "7")
+
+    assert result["error"] == "open_pr"
+    assert f"#{pr.number}, #{pr.number + 1}" in result["message"]
+    assert world.gh.calls == ["develop 7 7-work"]
+
+
+@pytest.mark.parametrize(("runs", "state"), [(["completed", "in_progress"], "not finished"), ([], "not started")])
+def test_ready_refuses_while_the_labels_run_on_the_head_is_unfinished(
+    world: World, runs: list[str], state: str
+) -> None:
+    pr = world.open_pr(started(world))
+    world.gh.runs[pr.head] = runs
+
+    result = world.run("ready", "7")
+
+    assert result["error"] == "labels_run_unfinished"
+    assert state in result["message"]
+    assert f"--commit {pr.head}" in result["hint"]
+    assert (pr.draft, pr.labels, world.gh.status[7]) == (True, set(), "In Progress")
+
+
+def test_draft_does_not_wait_for_the_labels_run(world: World) -> None:
+    pr = world.open_pr(started(world))
+    world.gh.runs[pr.head] = ["in_progress"]
+
+    assert world.run("draft", "7")["ok"]
+
+
+@pytest.mark.parametrize("command", ["ready", "draft"])
+def test_ready_and_draft_refuse_an_issue_another_session_holds(
+    world: World, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    pr = world.open_pr(started(world))
+    as_session(monkeypatch, "s-2")
+
+    result = world.run(command, "7")
+
+    assert result["error"] == "claimed"
+    assert (pr.draft, pr.labels, world.gh.status[7]) == (True, set(), "In Progress")
+
+
+@pytest.mark.parametrize("command", ["ready", "draft"])
+def test_ready_and_draft_refuse_a_closed_issue(world: World, command: str) -> None:
+    world.open_pr(started(world))
+    world.gh.issues[7] = ("CLOSED", "COMPLETED")
+
+    assert world.run(command, "7")["error"] == "issue_not_open"
+
+
+def test_a_failure_marking_the_pr_ready_leaves_the_issue_in_progress(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pr = world.open_pr(started(world))
+
+    def fail(pr: int, *, draft: bool) -> None:
+        raise CommandFailedError(["gh", "pr", "ready"], "HTTP 502")
+
+    with monkeypatch.context() as m:
+        m.setattr(world.gh, "set_draft", fail)
+        assert world.run("ready", "7")["error"] == "command_failed"
+    assert world.gh.status[7] == "In Progress"
+
+    assert world.run("ready", "7")["ok"]  # a rerun finishes it
+    assert (pr.draft, world.gh.status[7]) == (False, "In Review")
+
+
 # interface
 
 
@@ -1271,6 +1385,12 @@ def test_finish_with_main_not_checked_out_leaves_it(world: World) -> None:
         (["claim", "x"], "n"),
         (["next", "extra"], None),
         (["next", "7"], None),
+        (["ready"], None),
+        (["ready", "x"], "n"),
+        (["ready", "7", "extra"], None),
+        (["draft"], None),
+        (["draft", "x"], "n"),
+        (["draft", "7", "extra"], None),
     ],
 )
 def test_usage_errors(world: World, argv: list[str], field: str | None) -> None:
@@ -1368,6 +1488,31 @@ def recorded_gh(monkeypatch: pytest.MonkeyPatch, outputs: dict[str, str]) -> lis
 
     monkeypatch.setattr(issue, "run", fake_run)
     return calls
+
+
+def test_github_marks_a_pr_reviewed_and_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(
+        monkeypatch,
+        {
+            "pr view": '{"headRefOid": "f39d0b8"}',
+            "run list": '[{"status": "completed"}, {"status": "in_progress"}]',
+        },
+    )
+    gh = GitHub(Path())
+
+    assert gh.pr_head(12) == "f39d0b8"
+    assert gh.labels_runs("f39d0b8") == ["completed", "in_progress"]
+    gh.set_reviewed(12, reviewed=True)
+    gh.set_reviewed(12, reviewed=False)
+    gh.set_draft(12, draft=False)
+    gh.set_draft(12, draft=True)
+    assert calls[1:] == [
+        ["gh", "run", "list", "--workflow", "pr-labels.yml", "--commit", "f39d0b8", "--json", "status"],
+        ["gh", "pr", "edit", "12", "--add-label", "pr:ai-reviewed"],
+        ["gh", "pr", "edit", "12", "--remove-label", "pr:ai-reviewed"],
+        ["gh", "pr", "ready", "12"],
+        ["gh", "pr", "ready", "12", "--undo"],
+    ]
 
 
 def ref(n: int) -> str:

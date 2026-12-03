@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from issue import PR, GitHub, Issue
+from issue import PR, REVIEWED, GitHub, Issue
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -28,6 +28,8 @@ class FakePR:
     closes: int
     title: str = ""
     body: str = ""
+    draft: bool = True
+    labels: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -43,6 +45,7 @@ class FakeGitHub(GitHub):
     titles: dict[int, str] = field(default_factory=dict)
     subs: dict[int, list[int]] = field(default_factory=dict)  # each parent's sub-issues, in order
     blocked_by: dict[int, list[int]] = field(default_factory=dict)
+    runs: dict[str, list[str]] = field(default_factory=dict)  # a head's labels runs, when not one finished run
 
     def issue_state(self, n: int) -> tuple[str, str]:
         return self.issues[n]
@@ -52,6 +55,23 @@ class FakeGitHub(GitHub):
 
     def prs_of_branch(self, branch: str) -> list[PR]:
         return [PR(p.number, p.state, p.head) for p in self.prs if p.branch == branch]
+
+    def pr(self, number: int) -> FakePR:
+        return next(p for p in self.prs if p.number == number)
+
+    def pr_head(self, pr: int) -> str:
+        return self.pr(pr).head
+
+    def labels_runs(self, sha: str) -> list[str]:
+        return self.runs.get(sha, ["completed"])
+
+    def set_reviewed(self, pr: int, *, reviewed: bool) -> None:
+        self.calls.append(f"reviewed {pr} {reviewed}")
+        (self.pr(pr).labels.add if reviewed else self.pr(pr).labels.discard)(REVIEWED)
+
+    def set_draft(self, pr: int, *, draft: bool) -> None:
+        self.calls.append(f"draft {pr} {draft}")
+        self.pr(pr).draft = draft
 
     def develop(self, n: int, branch: str) -> None:
         self.calls.append(f"develop {n} {branch}")

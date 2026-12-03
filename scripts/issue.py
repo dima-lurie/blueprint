@@ -2,12 +2,14 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Start or finish work on an issue (agent-contracts/env.md E4).
+"""Start or finish work on an issue (agent-contracts/env.md E4), and hand its PR to the user (E5).
 
     uv run scripts/issue.py start <n> <slug>
     uv run scripts/issue.py status <n>
     uv run scripts/issue.py claim <n>
     uv run scripts/issue.py next
+    uv run scripts/issue.py ready <n>
+    uv run scripts/issue.py draft <n>
     uv run scripts/issue.py finish <n> [--not-planned]
 
 An issue split into sub-issues is worked through them: start refuses it, next steps into it,
@@ -30,12 +32,16 @@ from typing import Any
 
 OWNER = "dima-lurie"
 PROJECT = "3"
+REVIEWED = "pr:ai-reviewed"
+LABELS_WORKFLOW = "pr-labels.yml"  # removes REVIEWED when a PR gets new commits
 
 
 class ErrorCode(StrEnum):
     USAGE = "usage"
     ISSUE_NOT_OPEN = "issue_not_open"
     OPEN_PR = "open_pr"
+    NO_OPEN_PR = "no_open_pr"
+    LABELS_RUN_UNFINISHED = "labels_run_unfinished"
     BRANCH_WITHOUT_PR = "branch_without_pr"
     BRANCH_MOVED = "branch_moved"
     PATH_EXISTS = "path_exists"
@@ -130,6 +136,20 @@ class GitHub:
             "number,state,headRefOid",
         )
         return [PR(p["number"], p["state"], p["headRefOid"]) for p in prs]
+
+    def pr_head(self, pr: int) -> str:
+        return self._json("pr", "view", str(pr), "--json", "headRefOid")["headRefOid"]
+
+    def labels_runs(self, sha: str) -> list[str]:
+        """The status of each run of the labels workflow on the commit."""
+        runs = self._json("run", "list", "--workflow", LABELS_WORKFLOW, "--commit", sha, "--json", "status")
+        return [r["status"] for r in runs]
+
+    def set_reviewed(self, pr: int, *, reviewed: bool) -> None:
+        self._gh("pr", "edit", str(pr), "--add-label" if reviewed else "--remove-label", REVIEWED)
+
+    def set_draft(self, pr: int, *, draft: bool) -> None:
+        self._gh("pr", "ready", str(pr), *(["--undo"] if draft else []))
 
     def develop(self, n: int, branch: str) -> None:
         self._gh("issue", "develop", str(n), "--name", branch, "--base", "main")
@@ -483,15 +503,12 @@ def issue_is_not_split(c: Context) -> None:
 
 
 @dataclass
-class StartContext(Context):
-    branch: str
-    path: Path
-    found: tuple[int, Claim] | None = None
-    holder: Claim | None = None
-    stale: list[tuple[str, PR]] = field(default_factory=list)
+class HeldContext(Context):
+    found: tuple[int, Claim] | None = field(default=None, kw_only=True)
+    holder: Claim | None = field(default=None, kw_only=True)
 
 
-def no_other_session_holds_it(c: StartContext) -> None:
+def no_other_session_holds_it(c: HeldContext) -> None:
     c.found = find_claim(c.gh, c.n)
     c.holder = held(c.found)
     if c.holder is not None and c.holder.session != this_session():
@@ -502,6 +519,13 @@ def no_other_session_holds_it(c: StartContext) -> None:
             f"issue #{c.n} is held by {who} since {c.holder.since}",
             hint=f"{ask}if the user agrees, uv run scripts/issue.py claim {c.n}",
         )
+
+
+@dataclass
+class StartContext(HeldContext):
+    branch: str
+    path: Path
+    stale: list[tuple[str, PR]] = field(default_factory=list)
 
 
 def no_open_pr(c: StartContext) -> None:
@@ -565,8 +589,9 @@ def point_git_at_hooks(c: StartContext) -> None:
     c.repo.git("config", "core.hooksPath", ".githooks")
 
 
-def set_in_progress(c: StartContext) -> None:
+def set_in_progress(c: Context) -> None:
     c.gh.set_status(c.n, "In Progress")
+    c.result["status"] = "In Progress"
 
 
 START: list[Step[StartContext]] = [
@@ -591,9 +616,94 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
         "issue": n,
         "branch": branch,
         "worktree": str(c.path),
-        "status": "In Progress",
+        "status": c.result["status"],
         "claim": c.result["claim"],
     }
+
+
+@dataclass
+class ReviewContext(HeldContext):
+    pr: int = 0
+
+
+def has_one_open_pr(c: ReviewContext) -> None:
+    prs = c.gh.open_prs_linked(c.n)
+    if not prs:
+        raise RefusalError(
+            ErrorCode.NO_OPEN_PR,
+            f"issue #{c.n} has no open PR",
+            hint="open its PR as a draft first (gh pr create --draft)",
+        )
+    if len(prs) > 1:
+        raise RefusalError(
+            ErrorCode.OPEN_PR,
+            f"issue #{c.n} has several open PRs: {', '.join(f'#{p}' for p in prs)}",
+            hint="close all but one (E1), then rerun",
+        )
+    c.pr = prs[0]
+    c.result["pr"] = c.pr
+
+
+def labels_run_is_finished(c: ReviewContext) -> None:
+    # A run still going would remove the label this command is about to add.
+    head = c.gh.pr_head(c.pr)
+    runs = c.gh.labels_runs(head)
+    if not runs or any(status != "completed" for status in runs):
+        state = "has not finished" if runs else "has not started"
+        raise RefusalError(
+            ErrorCode.LABELS_RUN_UNFINISHED,
+            f"the run of {LABELS_WORKFLOW} on {head[:7]}, the head of PR #{c.pr}, {state}",
+            hint=f"wait for it (gh run list --workflow {LABELS_WORKFLOW} --commit {head}, then gh run watch <id>) "
+            f"and rerun",
+        )
+
+
+def add_reviewed_label(c: ReviewContext) -> None:
+    c.gh.set_reviewed(c.pr, reviewed=True)
+
+
+def remove_reviewed_label(c: ReviewContext) -> None:
+    c.gh.set_reviewed(c.pr, reviewed=False)
+
+
+def mark_ready(c: ReviewContext) -> None:
+    c.gh.set_draft(c.pr, draft=False)
+
+
+def mark_draft(c: ReviewContext) -> None:
+    c.gh.set_draft(c.pr, draft=True)
+
+
+def set_in_review(c: ReviewContext) -> None:
+    c.gh.set_status(c.n, "In Review")
+    c.result["status"] = "In Review"
+
+
+# In Review means the AI review is done and the PR waits on the user (E5): it is ready and labelled.
+READY: list[Step[ReviewContext]] = [
+    Step("the issue is open", check=issue_is_open),
+    Step("no other session holds it", check=no_other_session_holds_it),
+    Step("pull request", check=has_one_open_pr),
+    Step("labels run", check=labels_run_is_finished),
+    Step("label", apply=add_reviewed_label),
+    Step("ready", apply=mark_ready),
+    Step("status", apply=set_in_review),
+]
+
+DRAFT: list[Step[ReviewContext]] = [
+    Step("the issue is open", check=issue_is_open),
+    Step("no other session holds it", check=no_other_session_holds_it),
+    Step("pull request", check=has_one_open_pr),
+    Step("draft", apply=mark_draft),
+    Step("label", apply=remove_reviewed_label),
+    Step("status", apply=set_in_progress),
+]
+
+
+def review(steps: list[Step[ReviewContext]], repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
+    c = ReviewContext(repo, gh, n)
+    run_steps(steps, c)
+    return {"issue": n, **c.result}
 
 
 def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
@@ -725,9 +835,8 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
 
 
 @dataclass
-class ClaimContext(Context):
-    found: tuple[int, Claim] | None = None
-    holder: Claim | None = None
+class ClaimContext(HeldContext):
+    pass
 
 
 def has_a_branch_or_a_claim(c: ClaimContext) -> None:
@@ -942,7 +1051,7 @@ def parse_issue_number(arg: str) -> int:
     return int(arg)
 
 
-USAGE = "issue.py start <n> <slug> | status <n> | claim <n> | next | finish <n> [--not-planned]"
+USAGE = "issue.py start <n> <slug> | status <n> | claim <n> | next | ready <n> | draft <n> | finish <n> [--not-planned]"
 
 
 def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
@@ -961,6 +1070,10 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
             return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
         case ["next"]:
             return next_issue(repo, gh or GitHub(repo.main_dir))
+        case ["ready", n]:
+            return review(READY, repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+        case ["draft", n]:
+            return review(DRAFT, repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
         case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
             reason = "not planned" if rest else "completed"
             return finish(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason)
