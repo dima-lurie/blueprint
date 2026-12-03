@@ -1,0 +1,7 @@
+{
+  "id": "D107.01",
+  "title": "When every record is checked, a record is a folder with a record.json",
+  "statement": "When every record is checked, a record is a folder under `blueprint/` that has a `record.json`. One whose name is not a short name is listed as invalid, and a folder without `record.json` is ignored.",
+  "why": "Like `kubectl get` before `describe`, the summary has to say which records there are before one is looked at.",
+  "of": "D106"
+}

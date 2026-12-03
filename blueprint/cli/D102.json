@@ -1,0 +1,7 @@
+{
+  "id": "D102.01",
+  "title": "A coverage issue has no file",
+  "statement": "An issue of the kind `coverage` has no `file`; it names the topic or section in its text. A faulty unit covers nothing, as in `record show`.",
+  "why": "A place nobody covers has no file to name.",
+  "of": "D101"
+}

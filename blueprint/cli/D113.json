@@ -1,0 +1,8 @@
+{
+  "id": "D113.01",
+  "title": "The check of a pull request validates the result",
+  "statement": "A check on every pull request reruns, on the record as it stands, everything code can verify: schema, length limits, required topics, references, numbers and revisions. It reads `valid`, never the exit status. A unit written by hand that passes is accepted.",
+  "why": "The session folder is git-ignored, so nothing in it can be checked on the pull request, and strictness there guards a folder anyone can delete.",
+  "topic": "interface",
+  "section": "validate"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "D097.01",
+  "title": "An issue carries its own fix",
+  "statement": "The `fix` of an issue of `record validate` stays with the issue, as the fix of a misplaced unit does in `record show`.",
+  "why": "Each fix differs, so one hint for the reply could not hold them.",
+  "of": "D095"
+}
