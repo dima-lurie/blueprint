@@ -1,8 +1,8 @@
 {
   "id": "D051.01",
-  "title": "A faulty record.json is a failure",
-  "statement": "When `record.json` cannot be used, a command on that record answers `failed`, not `partial`.",
-  "why": "Nothing of a record can be read without the file that says what the record is.",
+  "title": "A reply that returns a record names its folder by full path",
+  "statement": "A reply that returns a record names the record's folder by its full path, and so does a refusal about a record's files.",
+  "why": "A call made in the wrong repository then shows in the reply.",
   "topic": "interface",
-  "section": "failure"
+  "section": "reply"
 }

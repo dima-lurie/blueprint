@@ -1,7 +1,7 @@
 {
   "id": "D028.01",
   "title": "record.json holds the record's metadata",
-  "statement": "`record.json` holds the record's name, short name, schema version, types, status, parent and, for a system, its components, and the next free number for each kind of unit.",
+  "statement": "`record.json` holds the record's name, short name, schema version, types, status, parent and, for a system, its components.",
   "why": "It is a snapshot of who the record is, and its format changes by migration.",
   "topic": "data"
 }

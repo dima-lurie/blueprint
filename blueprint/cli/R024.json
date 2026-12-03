@@ -1,7 +1,7 @@
 {
   "id": "R024.01",
-  "title": "Passing a broken file on as it is",
-  "statement": "A unit file that does not fit the model would be returned with the others, as it stands.",
-  "why": "The agent acts on fields that are not there.",
-  "of": "D044"
+  "title": "Repairing a unit only when no other file is faulty",
+  "statement": "`unit revise` would repair a faulty unit only while every other file of the record is sound.",
+  "why": "A lowered limit breaks several units at once, and each repair would be blocked by the others.",
+  "of": "D045"
 }

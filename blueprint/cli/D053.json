@@ -1,8 +1,8 @@
 {
   "id": "D053.01",
-  "title": "A command renumbers a unit on a branch",
-  "statement": "A command gives a unit on a branch a new number and rewrites every reference to it. The branch that merges second runs it.",
-  "why": "Two branches that add the same number meet as a conflict in git when the second merges.",
+  "title": "Retiring a unit needs a reason, kept in the commit",
+  "statement": "Any kind of unit can be retired. The commit that retires one carries a fixed line, `Retired: auth:D003 \u2014 <reason>`, in a message the CLI composes, and the list of retired units reads the line back from git.",
+  "why": "Something has to force the explanation when one is needed, and a list kept in the record would only grow.",
   "topic": "interface",
   "section": "units"
 }

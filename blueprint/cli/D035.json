@@ -1,8 +1,8 @@
 {
   "id": "D035.01",
-  "title": "A unit stores no commit hash",
-  "statement": "A revised unit stores nothing about its past. A unit made by merging or splitting units stores `supersedes`, with the old ids only.",
-  "why": "A revised unit keeps its number and its file, so the git log of the file is its history, and the commit that last holds the old form on main is not known at build time.",
+  "title": "The revision is set by the CLI, once per change that reaches main",
+  "statement": "The revision is zero-padded and starts at `.01`. The CLI sets it at build, once for each change of the unit that reaches main.",
+  "why": "A check can then require each changed unit to be exactly one revision higher than on main, so two branches that revise one unit cannot both merge.",
   "topic": "data",
   "section": "ids"
 }

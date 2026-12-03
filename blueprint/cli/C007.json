@@ -3,5 +3,5 @@
   "title": "A unit is not retired while it is referenced",
   "statement": "The CLI refuses to retire a unit while another unit names it in `of`, or another record in the repository refers to it.",
   "why": "A reference would otherwise point at a unit that is gone.",
-  "of": "D052"
+  "of": "D053"
 }

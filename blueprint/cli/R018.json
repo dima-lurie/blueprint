@@ -1,7 +1,7 @@
 {
   "id": "R018.01",
-  "title": "The kind as a field in the JSON",
-  "statement": "The kind would be sent with the unit's fields on standard input.",
-  "why": "`unit revise` reads the kind from the id, so its input would differ from that of `unit create` or repeat the kind.",
-  "of": "D040"
+  "title": "The kind as a full word",
+  "statement": "The flag would take the kind's name as a word.",
+  "why": "The third kind could be spelled `rejected`, `rejection` or `rejected-approach`, and only one spelling may be accepted.",
+  "of": "D041"
 }

@@ -1,7 +1,7 @@
 {
   "id": "R020.01",
-  "title": "Refusing only when title, statement and why all match",
-  "statement": "A new unit would be refused only when all its written fields equal those of an existing unit.",
-  "why": "Two units may then share a title, which is confusing in any case.",
-  "of": "C006"
+  "title": "A command per kind",
+  "statement": "Each kind of unit would have its own command.",
+  "why": "It makes three verbs for one action.",
+  "of": "D041"
 }

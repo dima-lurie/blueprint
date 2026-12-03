@@ -1,8 +1,8 @@
 {
   "id": "D033.01",
-  "title": "Each kind has its own counter",
-  "statement": "Decisions, constraints and rejected approaches are numbered apart, so `D003`, `C003` and `R003` can exist together.",
-  "why": "Ids stay small.",
+  "title": "The next free number of each kind is kept in record.json",
+  "statement": "`record.json` stores the next free number for each kind of unit, and the CLI hands out a unit's number from it.",
+  "why": "A retired number is then never handed out again.",
   "topic": "data",
   "section": "ids"
 }

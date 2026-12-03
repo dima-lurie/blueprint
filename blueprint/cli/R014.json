@@ -1,7 +1,7 @@
 {
   "id": "R014.01",
-  "title": "A hash of the commit the branch started from",
-  "statement": "A revised unit would store the hash of the commit its branch started from.",
-  "why": "It duplicates git and needs explaining.",
-  "of": "D035"
+  "title": "Numbers assigned at merge",
+  "statement": "A unit would get its number when its branch merges.",
+  "why": "The record on the branch then differs from what lands, and it needs a bot that writes to main.",
+  "of": "D033"
 }

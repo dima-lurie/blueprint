@@ -1,7 +1,7 @@
 {
   "id": "R013.01",
-  "title": "Numbers assigned at merge",
-  "statement": "A unit would get its number when its branch merges.",
-  "why": "The record on the branch then differs from what lands, and it needs a bot that writes to main.",
-  "of": "C002"
+  "title": "Ids without counters",
+  "statement": "A unit's id would be made without a counter kept in the record.",
+  "why": "It loses short, ordered ids such as `D003`.",
+  "of": "D033"
 }

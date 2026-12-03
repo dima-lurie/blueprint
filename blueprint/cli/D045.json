@@ -1,7 +1,8 @@
 {
   "id": "D045.01",
-  "title": "What a faulty file holds is returned only when the unit is asked for",
-  "statement": "The content of a faulty file is returned only when its unit is asked for by name, with `--unit`.",
-  "why": "A file can be large, and the agent needs it only to repair that unit.",
-  "of": "D044"
+  "title": "A faulty unit file never blocks the record",
+  "statement": "`record show` returns the units that fit the model and names each faulty one beside them, with what is wrong. `unit create` and `unit revise` work while a file is faulty and name the faulty ones the same way.",
+  "why": "After a limit is lowered several units are faulty at once. If a faulty file refused the show, the agent could not read the text it has to shorten; if it refused a write, the repair could not go through the CLI and its checks.",
+  "topic": "interface",
+  "section": "units"
 }

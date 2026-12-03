@@ -1,7 +1,7 @@
 {
   "id": "D048.01",
-  "title": "A faulty unit still counts for the title rule and for of",
-  "statement": "The title rule uses whatever title a faulty file has, and `of` may name a faulty unit.",
-  "why": "The unit is there, though its file does not fit.",
-  "of": "D044"
+  "title": "The hint is in the order of repair",
+  "statement": "The hint says once what each kind of repair means, and in the order of repair: that a write happened and was checked only against the files that could be read, then the outline, then the units repaired through the CLI, then those repaired by hand.",
+  "why": "A faulty outline comes first because a unit placed in a section it declares is refused until the outline is repaired. A write's hint gives that reason; the hint of `record show` says that what is missing or misplaced may change.",
+  "of": "D045"
 }

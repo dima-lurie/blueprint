@@ -1,7 +1,7 @@
 {
   "id": "R017.01",
-  "title": "The kind as a full word",
-  "statement": "The flag would take the kind's name as a word.",
-  "why": "The third kind could be spelled `rejected`, `rejection` or `rejected-approach`, and only one spelling may be accepted.",
-  "of": "D040"
+  "title": "The parent inside the id, as in D003.02.01",
+  "statement": "A unit that belongs to another would carry that unit's id at the front of its own.",
+  "why": "A rejected approach under a decision cannot carry the decision's letter, `D003.02` would read both as a revision and as a subunit, and each parent would need its own counter.",
+  "of": "D037"
 }
