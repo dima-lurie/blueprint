@@ -1,0 +1,8 @@
+{
+  "id": "C003.01",
+  "title": "of names a unit in the same record",
+  "statement": "`of` takes the number alone and names a unit of the same record. A reference from outside the record is prefixed with the record's short name, as in `auth:D003`; no field takes one yet.",
+  "why": "No case is known of a unit that belongs to a unit of another record, since parent and components already tie records together. Allowing one later breaks nothing that is valid now.",
+  "topic": "data",
+  "section": "ids"
+}

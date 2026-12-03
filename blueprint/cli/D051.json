@@ -1,0 +1,8 @@
+{
+  "id": "D051.01",
+  "title": "A faulty record.json is a failure",
+  "statement": "When `record.json` cannot be used, a command on that record answers `failed`, not `partial`.",
+  "why": "Nothing of a record can be read without the file that says what the record is.",
+  "topic": "interface",
+  "section": "failure"
+}

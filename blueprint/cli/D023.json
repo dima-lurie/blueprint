@@ -1,0 +1,7 @@
+{
+  "id": "D023.01",
+  "title": "A record is a schema'd data file, written by the CLI",
+  "statement": "A record is stored as JSON with a schema. The agent passes the content of fields, and the CLI owns the structure of the document.",
+  "why": "The CLI owns the structure, the validation and the migrations of the record.",
+  "topic": "data"
+}

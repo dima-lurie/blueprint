@@ -1,0 +1,7 @@
+{
+  "id": "D047.01",
+  "title": "The hint is in the order of repair",
+  "statement": "The hint says first that a write happened and was checked only against the files that could be read, then how the outline is repaired, then the units repaired through the CLI, then those repaired by hand.",
+  "why": "A faulty outline comes first because a unit placed in a section it declares is refused until the outline is repaired.",
+  "of": "D044"
+}

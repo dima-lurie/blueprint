@@ -1,0 +1,7 @@
+{
+  "id": "R010.01",
+  "title": "A hidden folder, .blueprint/",
+  "statement": "The records would live in a hidden folder named `.blueprint/`.",
+  "why": "A hidden folder reads as tool state, and it is the natural name for the git-ignored session folder.",
+  "of": "D025"
+}

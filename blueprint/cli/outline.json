@@ -9,6 +9,16 @@
       "topic": "interface",
       "section": "reply",
       "description": "What every reply holds: the status, the cause of a partial reply, the hint, and what can be done next."
+    },
+    {
+      "topic": "interface",
+      "section": "units",
+      "description": "The commands that write and read a record's units: what each takes, what it checks and what it refuses."
+    },
+    {
+      "topic": "data",
+      "section": "ids",
+      "description": "How a unit is identified: its id, its number and revision, the counters, and how units refer to each other."
     }
   ],
   "not_applicable": []
