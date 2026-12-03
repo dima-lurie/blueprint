@@ -1,0 +1,8 @@
+{
+  "id": "C001.01",
+  "title": "The build is refused while the design is unfinished or the record has moved",
+  "statement": "The build is refused while an open question remains, a unit has a failed verdict that is neither fixed nor overruled, the record has moved since the design started, or a required topic or section of a record that is not planned has neither a unit nor a not-applicable mark.",
+  "why": "Build only places units. What is unsettled is settled in design, with the user.",
+  "topic": "interface",
+  "section": "trigger"
+}
