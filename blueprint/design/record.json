@@ -1,0 +1,16 @@
+{
+  "name": "The design skill",
+  "short_name": "design",
+  "types": [
+    "skill"
+  ],
+  "status": "planned",
+  "parent": "blueprint",
+  "components": [],
+  "schema_version": 1,
+  "next_number": {
+    "D": 15,
+    "C": 1,
+    "R": 7
+  }
+}

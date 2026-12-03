@@ -1,0 +1,7 @@
+{
+  "id": "D010.01",
+  "title": "Units get their final form during design",
+  "statement": "When something settles, the agent says it is settling a unit, writes it to the brief and shows it, and the user confirms the meaning then.",
+  "why": "Design owns the meaning of a unit, and the user is there to confirm it. The short interruption is accepted as long as it is communicated clearly.",
+  "topic": "flow"
+}

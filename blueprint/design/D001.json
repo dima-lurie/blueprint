@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "The design step owns the meaning of the units",
+  "statement": "A design session defines the intent. It works with the user, and ends when every unit is confirmed and no open question remains.",
+  "why": "The build step only places units and never invents or resolves, so what a unit means is settled in design.",
+  "topic": "purpose"
+}

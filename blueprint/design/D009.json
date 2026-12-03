@@ -1,0 +1,7 @@
+{
+  "id": "D009.01",
+  "title": "The design session keeps a brief",
+  "statement": "During the design session the agent maintains a brief: a dedicated working file that holds the units.",
+  "why": "A hand-off goes through files: the brief is what design leaves, so the next step can run in a fresh session.",
+  "topic": "flow"
+}

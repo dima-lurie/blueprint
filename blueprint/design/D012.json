@@ -1,0 +1,7 @@
+{
+  "id": "D012.01",
+  "title": "A failed verdict is fixed by the agent or overruled by the user",
+  "statement": "After a failed verdict the agent fixes the unit, or takes the verdict to the user, who may overrule it with a reason. The agent cannot overrule it alone.",
+  "why": "A writer judging its own work tends to approve it.",
+  "topic": "flow"
+}

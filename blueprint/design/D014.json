@@ -1,0 +1,7 @@
+{
+  "id": "D014.01",
+  "title": "Design runs build straight after the user's approval",
+  "statement": "When the user approves the set of units at close, the design skill runs the build step itself.",
+  "why": "That approval is the go-ahead, and build is one CLI action and one reviewer.",
+  "topic": "flow"
+}

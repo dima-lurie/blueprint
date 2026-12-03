@@ -1,0 +1,7 @@
+{
+  "id": "D011.01",
+  "title": "The judge runs on every unit write, before the unit is shown to the user",
+  "statement": "The design skill starts the judge on every unit write, before the unit is shown. The user sees only units that passed.",
+  "why": "The wording of a unit then never changes after the user has seen it. The cost, a judge run per write, is accepted: slowing down is acceptable at the moment a unit is pinned down.",
+  "topic": "flow"
+}
