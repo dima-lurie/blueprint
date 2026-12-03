@@ -115,9 +115,9 @@ An independent review of decisions 12–48. Its findings are settled by #45, #49
 
 - The weight of a small change, such as revising one unit: left to [issue 39](https://github.com/dima-lurie/blueprint/issues/39), to decide after real use. Every change takes the same path for now (`blueprint/build`); #52 held that the weight of a small change is in the design session's beats.
 - How the `Retired:` line (#57) survives a squash merge, where the branch's commit messages may be dropped.
-- The implement step: what the implementer is given and may not touch, proofs, generated targets, its flow. Left out of [issue 28](https://github.com/dima-lurie/blueprint/issues/28); its own issue ([issue 43](https://github.com/dima-lurie/blueprint/issues/43)). What is decided for it so far is in the implement skill's record (`blueprint/implement`) and in #54 and #55.
+- The implement step: what the implementer is given and may not touch, proofs, generated targets, its flow. Left out of [issue 28](https://github.com/dima-lurie/blueprint/issues/28); its own issue ([issue 43](https://github.com/dima-lurie/blueprint/issues/43)). What is decided for it so far is in the implement skill's record (`blueprint/implement`) and, for the links files, in the CLI's (`blueprint/cli`).
 - The check step: what it compares in each direction, which checks need judgement, what a failure is, when it runs. Left out of [issue 28](https://github.com/dima-lurie/blueprint/issues/28); its own issue ([issue 44](https://github.com/dima-lurie/blueprint/issues/44)), after [issue 43](https://github.com/dima-lurie/blueprint/issues/43).
-- How far skipping a step can be prevented: the CLI cannot check that exploring was real, or that the user approved (#45).
+- How far skipping a step can be prevented: the CLI cannot check that exploring was real, or that the user approved (`blueprint/design`, `blueprint/cli`).
 - A shared sentence shape for units, to revisit ([issue 38](https://github.com/dima-lurie/blueprint/issues/38)).
 - Adopting Blueprint on code that has no records ([issue 40](https://github.com/dima-lurie/blueprint/issues/40)).
 - Relationships between records other than parent and component, which #34 and #53 settle ([issue 32](https://github.com/dima-lurie/blueprint/issues/32)).

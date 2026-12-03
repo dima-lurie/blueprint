@@ -1,7 +1,7 @@
 {
   "id": "D136.01",
   "title": "The log guides and does not enforce",
-  "statement": "A file of the session that was changed outside the CLI is validated again, and the session carries on. It is not refused for no longer matching its fingerprint.",
+  "statement": "The log guides and does not enforce: a file of the session that was changed outside the CLI is validated again, and the session carries on. It is not refused for no longer matching its fingerprint.",
   "why": "The session folder is git-ignored, so strictness there guards a folder anyone can delete.",
   "of": "D135"
 }
