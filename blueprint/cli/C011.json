@@ -1,0 +1,7 @@
+{
+  "id": "C011.01",
+  "title": "The check of the brief against the record cannot be rerun on the pull request",
+  "statement": "The check of the brief against the record runs locally at build. It cannot be run again on the pull request.",
+  "why": "The brief never reaches main. This cost is accepted.",
+  "of": "D133"
+}

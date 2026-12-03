@@ -1,0 +1,8 @@
+{
+  "id": "D144.01",
+  "title": "A link goes stale when the code, a proof or the unit changes",
+  "statement": "The unit is tracked by its revision and the code by its hash. A link goes stale when an anchored range or a proof changes, or when the unit's revision is no longer the one that was verified.",
+  "why": "A hash of the unit's content would duplicate the revision, which already changes whenever the content does.",
+  "topic": "data",
+  "section": "links"
+}
