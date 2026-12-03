@@ -1,7 +1,7 @@
 {
   "id": "D002.01",
   "title": "The implement step writes the links files through the CLI",
-  "statement": "The implement step writes the links file of each unit, and it writes it through the CLI.",
-  "why": "The links files are owned by the CLI, which joins them with the unit files when a combined view is asked for.",
+  "statement": "The implement step writes each unit's links file through the CLI.",
+  "why": "A links file carries the exact ranges and hashes of a unit's anchors and proofs, and its state. It is owned by the CLI.",
   "topic": "scope"
 }
