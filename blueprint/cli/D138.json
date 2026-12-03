@@ -1,7 +1,8 @@
 {
   "id": "D138.01",
-  "title": "An implementer given the units sees nothing about how it was done before",
-  "statement": "The units can be given to an implementer without their links.",
-  "why": "The implementer then sees what must be true, and nothing about how it was done before.",
-  "of": "D137"
+  "title": "What a links file holds",
+  "statement": "A links file holds a list of anchors, each a file, a start line, an end line, a hash of the range and an optional name; a list of proofs in the same shape; the unit's state, from open to verified or stale; and the revision the unit was verified against. A unit may have several anchors and proofs.",
+  "why": "Each fact about the implementation of a unit then has one home.",
+  "topic": "data",
+  "section": "links"
 }

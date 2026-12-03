@@ -1,8 +1,7 @@
 {
   "id": "D141.01",
-  "title": "An anchor is a pointer and a fingerprint",
-  "statement": "An anchor is a file, a line range and a hash of the range. The hash is taken on content with its whitespace normalised.",
-  "why": "The pointer says where the code is, and the fingerprint says whether it is still the same code.",
-  "topic": "data",
-  "section": "links"
+  "title": "An anchor is followed through the diff since its baseline",
+  "statement": "The diff since the baseline classifies each changed block: one above the range shifts it, one below is ignored, and one that overlaps or directly adjoins it marks it touched, and it is hashed again. Renames are followed, and moved code is found by its hash; otherwise the anchor is lost.",
+  "why": "An anchor then survives changes elsewhere in its file, and a move of the code, without being attached again.",
+  "of": "D140"
 }
