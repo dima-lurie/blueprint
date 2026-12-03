@@ -1,0 +1,7 @@
+{
+  "id": "D078.01",
+  "title": "A unit with no topic and no of is allowed",
+  "statement": "A unit may have neither a topic nor `of`. It is shown apart from the outline, after the units that are placed.",
+  "why": "Not every decision answers one of the questions a type asks.",
+  "of": "D076"
+}

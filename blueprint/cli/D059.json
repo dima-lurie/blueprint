@@ -1,0 +1,8 @@
+{
+  "id": "D059.01",
+  "title": "Seven topics; the narrower questions are required sections",
+  "statement": "The topics are purpose, scope, components, conventions, interface, flow and data, and a record is shown in that order. A topic is a broad question that stands on its own. A section is part of the answer to a topic and makes no sense without it.",
+  "why": "A required section is reported as missing just as a topic is, so a narrower question loses nothing by being a section, and the list of topics stays short.",
+  "topic": "interface",
+  "section": "types"
+}

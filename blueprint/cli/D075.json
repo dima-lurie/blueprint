@@ -1,0 +1,8 @@
+{
+  "id": "D075.01",
+  "title": "A mark on a topic covers its sections",
+  "statement": "A not-applicable mark points at a required topic or at a required section. A mark on a topic covers the sections of that topic too.",
+  "why": "A section makes no sense without its topic.",
+  "topic": "interface",
+  "section": "outline"
+}
