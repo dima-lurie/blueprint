@@ -50,17 +50,6 @@ def locked(folder: Path) -> Generator[None]:
         os.close(handle)
 
 
-def read_json(path: Path) -> object:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (ValueError, RecursionError):  # not JSON, not text, or nested too deeply to read
-        raise RefusalError(
-            ErrorCode.INVALID_INPUT,
-            f"{path} is not valid JSON.",
-            f"Tell the user that {path} was changed outside Blueprint and has to be repaired by hand.",
-        ) from None
-
-
 def write_json(path: Path, data: object) -> None:
     temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:

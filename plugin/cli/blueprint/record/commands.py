@@ -1,3 +1,4 @@
+from collections import Counter
 from enum import StrEnum
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from blueprint.record import store
 from blueprint.record.coverage import cover
 from blueprint.record.model import NewRecord
 from blueprint.record.text import flat_text, outline_text
+from blueprint.record.validation import issues_of
 from blueprint.shared import repo
 from blueprint.topics.model import TYPES, TypeName
 from blueprint.unit.store import Faulty, Units, check_numbers, read_units, unit_numbers
@@ -31,6 +33,11 @@ SHOW = Usage(
     positional="short_name",
     lists=frozenset({"unit"}),
     singles=frozenset({"format"}),
+)
+VALIDATE = Usage(
+    "blueprint record validate [<short_name>]",
+    positional="short_name",
+    positional_optional=True,
 )
 
 
@@ -135,6 +142,39 @@ def show(args: list[str]) -> dict[str, object]:
     )
 
 
+def validate_all(root: Path) -> dict[str, object]:
+    # Only what is broken, and only how much of what kind: the detail is asked for one record at a time.
+    names = store.existing_records(root)
+    invalid: dict[str, object] = {}
+    for name in names:
+        found = issues_of(root, name)
+        if found:
+            invalid[name] = {"issues": len(found), "kinds": dict(Counter(issue.kind.value for issue in found))}
+    return {
+        "valid": not invalid,
+        "checked": len(names),
+        "invalid": invalid,
+        "detail": "`blueprint record validate <short_name>` returns a record's issues, each with its fix.",
+    }
+
+
+def validate(args: list[str]) -> dict[str, object]:
+    short_name = parse(args, VALIDATE).positional
+    if short_name:
+        store.check_short_name(short_name)
+    root = repo.repo_root()
+    with repo.file_errors_refused():
+        if not short_name:
+            return validate_all(root)
+        store.check_exists(root, short_name)
+        found = issues_of(root, short_name)
+    return {
+        "folder": str(store.record_folder(root, short_name)),
+        "valid": not found,
+        "issues": [issue.stored() for issue in found],
+    }
+
+
 COMMANDS = [
     Command(
         "record",
@@ -145,5 +185,11 @@ COMMANDS = [
     Command("record", "create", "Create a record from JSON on standard input.", create),
     Command(
         "record", "show", "Return a record: all its units, or the ones named with --unit, as JSON or as text.", show
+    ),
+    Command(
+        "record",
+        "validate",
+        "Check a record as it stands on disk and return its issues; without a name, every record as a summary.",
+        validate,
     ),
 ]

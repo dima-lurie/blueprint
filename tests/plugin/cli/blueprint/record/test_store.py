@@ -84,6 +84,16 @@ def test_a_record_file_that_is_not_a_json_object_is_refused(repo, cli, text):
     assert "blueprint/auth/record.json" in reply["message"]
 
 
+@pytest.mark.parametrize("encoded", [lambda text: b"\xef\xbb\xbf" + text.encode(), lambda text: text.encode("utf-16")])
+def test_a_record_file_is_utf8_without_a_byte_order_mark(repo, cli, encoded):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, schema_version=2)
+    record_file(repo).write_bytes(encoded(record_file(repo).read_text()))
+    code, reply = cli("record", "show", "auth")
+    assert (code, reply["error"]) == (1, "invalid_input")
+    assert "is not valid JSON" in reply["message"]
+
+
 def test_a_record_from_a_newer_blueprint_asks_for_an_update(repo, cli):
     cli("record", "create", stdin=AUTH)
     edit_record(repo, schema_version=2, something_new=True)
