@@ -1,0 +1,8 @@
+{
+  "id": "D005.01",
+  "title": "A skill calls the CLI as a command on the path",
+  "statement": "The plugin ships an executable named `blueprint` in its `bin` folder: a thin launcher that runs the bundled Python program with uv, which fetches the one dependency, pydantic, on first run. A skill calls it as `blueprint <noun> <verb>`, as in `blueprint status show`.",
+  "why": "Skill text stays short, the user can run the same commands in a terminal, and one permission rule for the command covers the dozens of calls a session makes.",
+  "topic": "interface",
+  "section": "command-line"
+}
