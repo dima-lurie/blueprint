@@ -2,6 +2,6 @@
   "id": "D004.01",
   "title": "A built component is checked against its parent's units",
   "statement": "The check step checks each built component against the units of its parent, the system record.",
-  "why": "A system record's units are implemented by no code directly: they constrain its components.",
+  "why": "A system record's units constrain its component records, and a convention the components share is implemented by component code.",
   "topic": "scope"
 }

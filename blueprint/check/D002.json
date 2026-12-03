@@ -1,7 +1,7 @@
 {
   "id": "D002.01",
   "title": "On main, any mismatch is a failure",
-  "statement": "The check step treats any mismatch on main between a built record and its implementation as a failure. It has no state for a unit that is not built yet.",
-  "why": "A record change and its implementation land in one pull request, so main never holds a unit the code does not match, and there is no such state to tell apart from broken.",
+  "statement": "The check step treats any mismatch on main between a built record and its implementation as a failure.",
+  "why": "A record change and its implementation land in one pull request, so main never holds a built record that its code does not match.",
   "topic": "scope"
 }
