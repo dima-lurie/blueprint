@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "The check step compares the implementation with the record, both ways",
+  "statement": "The check step checks in both directions: that the implementation meets the record, and that everything implemented is in the record.",
+  "why": "A difference between the code and the record is drift, and it takes judgement to say whether it is a bug or an intended change.",
+  "topic": "purpose"
+}

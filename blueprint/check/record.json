@@ -1,0 +1,16 @@
+{
+  "name": "The check skill",
+  "short_name": "check",
+  "types": [
+    "skill"
+  ],
+  "status": "planned",
+  "parent": "blueprint",
+  "components": [],
+  "schema_version": 1,
+  "next_number": {
+    "D": 6,
+    "C": 1,
+    "R": 1
+  }
+}

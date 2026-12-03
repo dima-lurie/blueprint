@@ -1,0 +1,7 @@
+{
+  "id": "D005.01",
+  "title": "A component with no record is reported as not designed yet",
+  "statement": "When a system names a component that has no record yet, the check step reports the component as not designed yet.",
+  "why": "It is a missing record, not mismatched code.",
+  "topic": "scope"
+}
