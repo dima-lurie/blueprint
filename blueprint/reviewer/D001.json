@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "One reviewer reads every change to a record",
+  "statement": "After the units of a design are placed in the record, one reviewer reads the result and reports what it finds.",
+  "why": "Nothing else independent checks the result: placing the units is mechanical, and the judge sees one unit at a time.",
+  "topic": "purpose"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "D003.01",
+  "title": "The reviewer fixes nothing",
+  "statement": "The reviewer only reports. It does not change a unit, and it does not resolve a conflict it finds: a finding goes back to design.",
+  "why": "The meaning of a unit is settled in design, with the user. Nothing after design invents or resolves.",
+  "topic": "scope"
+}

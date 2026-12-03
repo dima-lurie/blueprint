@@ -1,0 +1,16 @@
+{
+  "name": "The reviewer",
+  "short_name": "reviewer",
+  "types": [
+    "agent"
+  ],
+  "status": "planned",
+  "parent": "blueprint",
+  "components": [],
+  "schema_version": 1,
+  "next_number": {
+    "D": 7,
+    "C": 1,
+    "R": 3
+  }
+}

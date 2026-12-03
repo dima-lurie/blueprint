@@ -1,0 +1,8 @@
+{
+  "id": "D006.01",
+  "title": "The reviewer is a subagent, apart from the session that wrote the units",
+  "statement": "The reviewer runs as a subagent with its own context. It is not the agent that wrote or placed the units it reads.",
+  "why": "A writer judging its own work tends to approve it.",
+  "topic": "interface",
+  "section": "trigger"
+}
