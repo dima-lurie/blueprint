@@ -1,7 +1,7 @@
 {
   "id": "D008.01",
   "title": "The build step does not start the implement step",
-  "statement": "Nothing after the build step starts on its own. Build to implement is a stop, and the user starts the implement step.",
+  "statement": "The build step does not start the implement step: build to implement is a stop.",
   "why": "The draft pull request is where the design is reviewed before code is written.",
   "topic": "flow"
 }
