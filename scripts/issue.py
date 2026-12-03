@@ -137,8 +137,10 @@ class GitHub:
         )
         return [PR(p["number"], p["state"], p["headRefOid"]) for p in prs]
 
-    def pr_head(self, pr: int) -> str:
-        return self._json("pr", "view", str(pr), "--json", "headRefOid")["headRefOid"]
+    def pr_head(self, pr: int) -> tuple[str, str]:
+        """The PR's branch and its head commit, as GitHub has them."""
+        data = self._json("pr", "view", str(pr), "--json", "headRefName,headRefOid")
+        return data["headRefName"], data["headRefOid"]
 
     def labels_runs(self, sha: str) -> list[str]:
         """The status of each run of the labels workflow on the commit."""
@@ -624,6 +626,8 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
 @dataclass
 class ReviewContext(HeldContext):
     pr: int = 0
+    branch: str = ""
+    head: str = ""
 
 
 def has_one_open_pr(c: ReviewContext) -> None:
@@ -638,22 +642,44 @@ def has_one_open_pr(c: ReviewContext) -> None:
         raise RefusalError(
             ErrorCode.OPEN_PR,
             f"issue #{c.n} has several open PRs: {', '.join(f'#{p}' for p in prs)}",
-            hint="close all but one (E1), then rerun",
+            hint=f"close all but one, or take the closing link to #{c.n} out of the others (E1), then rerun",
         )
     c.pr = prs[0]
+    c.branch, c.head = c.gh.pr_head(c.pr)
+    # A PR can link more issues than its own (E1 checks only the one its branch names).
+    if not c.branch.startswith(f"{c.n}-"):
+        raise RefusalError(
+            ErrorCode.NO_OPEN_PR,
+            f"PR #{c.pr} closes issue #{c.n} but is on branch {c.branch}, which is not a branch of that issue",
+            hint=f"run this for the issue the branch names, or take the closing link to #{c.n} out of PR #{c.pr}",
+        )
     c.result["pr"] = c.pr
 
 
 def labels_run_is_finished(c: ReviewContext) -> None:
     # A run still going would remove the label this command is about to add.
-    head = c.gh.pr_head(c.pr)
-    runs = c.gh.labels_runs(head)
-    if not runs or any(status != "completed" for status in runs):
-        state = "has not finished" if runs else "has not started"
+    # GitHub moves a PR's head a moment after a push; until then the run to wait for cannot be found.
+    c.repo.git("fetch", "-q", "--prune", "origin")
+    tip = c.repo.oid(f"refs/remotes/origin/{c.branch}")
+    if tip != c.head:
         raise RefusalError(
             ErrorCode.LABELS_RUN_UNFINISHED,
-            f"the run of {LABELS_WORKFLOW} on {head[:7]}, the head of PR #{c.pr}, {state}",
-            hint=f"wait for it (gh run list --workflow {LABELS_WORKFLOW} --commit {head}, then gh run watch <id>) "
+            f"PR #{c.pr} is at {c.head[:7]} on GitHub, but its branch {c.branch} is at "
+            f"{tip[:7] if tip else 'no commit'}: the last push has not reached the PR",
+            hint="rerun in a few seconds",
+        )
+    runs = c.gh.labels_runs(c.head)
+    if not runs:
+        raise RefusalError(
+            ErrorCode.LABELS_RUN_UNFINISHED,
+            f"no run of {LABELS_WORKFLOW} on {c.head[:7]}, the head of PR #{c.pr}, has started",
+            hint="rerun in a few seconds; a head that conflicts with main gets no run until main is merged into it",
+        )
+    if any(status != "completed" for status in runs):
+        raise RefusalError(
+            ErrorCode.LABELS_RUN_UNFINISHED,
+            f"the run of {LABELS_WORKFLOW} on {c.head[:7]}, the head of PR #{c.pr}, has not finished",
+            hint=f"wait for it (gh run list --workflow {LABELS_WORKFLOW} --commit {c.head}, then gh run watch <id>) "
             f"and rerun",
         )
 

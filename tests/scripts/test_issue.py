@@ -1284,6 +1284,7 @@ def test_draft_undoes_ready(world: World) -> None:
 
     assert result == {"ok": True, "issue": 7, "pr": pr.number, "status": "In Progress"}
     assert (pr.draft, pr.labels, world.gh.status[7]) == (True, set(), "In Progress")
+    assert world.gh.calls[-2:] == [f"draft {pr.number} True", f"reviewed {pr.number} False"]
     assert world.run("draft", "7") == result  # a second draft is harmless
 
 
@@ -1309,9 +1310,29 @@ def test_ready_and_draft_refuse_an_issue_with_several_open_prs(world: World, com
     assert world.gh.calls == ["develop 7 7-work"]
 
 
-@pytest.mark.parametrize(("runs", "state"), [(["completed", "in_progress"], "not finished"), ([], "not started")])
+@pytest.mark.parametrize("command", ["ready", "draft"])
+def test_ready_and_draft_refuse_a_pr_of_another_issue_that_also_closes_this_one(world: World, command: str) -> None:
+    started(world)
+    assert world.run("start", "8", "other")["ok"]
+    pr = world.open_pr("8-other")
+    pr.closes = 7  # its body links issue 7 as well
+
+    result = world.run(command, "7")
+
+    assert result["error"] == "no_open_pr"
+    assert "8-other" in result["message"]
+    assert (pr.draft, pr.labels, world.gh.status[7]) == (True, set(), "In Progress")
+
+
+@pytest.mark.parametrize(
+    ("runs", "message", "hint"),
+    [
+        (["completed", "in_progress"], "has not finished", "gh run watch"),
+        ([], "has started", "conflicts with main"),
+    ],
+)
 def test_ready_refuses_while_the_labels_run_on_the_head_is_unfinished(
-    world: World, runs: list[str], state: str
+    world: World, runs: list[str], message: str, hint: str
 ) -> None:
     pr = world.open_pr(started(world))
     world.gh.runs[pr.head] = runs
@@ -1319,9 +1340,23 @@ def test_ready_refuses_while_the_labels_run_on_the_head_is_unfinished(
     result = world.run("ready", "7")
 
     assert result["error"] == "labels_run_unfinished"
-    assert state in result["message"]
-    assert f"--commit {pr.head}" in result["hint"]
+    assert message in result["message"]
+    assert hint in result["hint"]
     assert (pr.draft, pr.labels, world.gh.status[7]) == (True, set(), "In Progress")
+
+
+def test_ready_refuses_until_a_push_has_reached_the_pr(world: World) -> None:
+    pr = world.open_pr(started(world))
+    pushed = world.push_commit("7-work")  # GitHub still shows the PR at its old head
+
+    result = world.run("ready", "7")
+
+    assert result["error"] == "labels_run_unfinished"
+    assert "has not reached the PR" in result["message"]
+    assert (pr.draft, pr.labels) == (True, set())
+
+    pr.head = pushed
+    assert world.run("ready", "7")["ok"]
 
 
 def test_draft_does_not_wait_for_the_labels_run(world: World) -> None:
@@ -1494,19 +1529,20 @@ def test_github_marks_a_pr_reviewed_and_ready(monkeypatch: pytest.MonkeyPatch) -
     calls = recorded_gh(
         monkeypatch,
         {
-            "pr view": '{"headRefOid": "f39d0b8"}',
+            "pr view": '{"headRefName": "12-work", "headRefOid": "f39d0b8"}',
             "run list": '[{"status": "completed"}, {"status": "in_progress"}]',
         },
     )
     gh = GitHub(Path())
 
-    assert gh.pr_head(12) == "f39d0b8"
+    assert gh.pr_head(12) == ("12-work", "f39d0b8")
     assert gh.labels_runs("f39d0b8") == ["completed", "in_progress"]
     gh.set_reviewed(12, reviewed=True)
     gh.set_reviewed(12, reviewed=False)
     gh.set_draft(12, draft=False)
     gh.set_draft(12, draft=True)
-    assert calls[1:] == [
+    assert calls == [
+        ["gh", "pr", "view", "12", "--json", "headRefName,headRefOid"],
         ["gh", "run", "list", "--workflow", "pr-labels.yml", "--commit", "f39d0b8", "--json", "status"],
         ["gh", "pr", "edit", "12", "--add-label", "pr:ai-reviewed"],
         ["gh", "pr", "edit", "12", "--remove-label", "pr:ai-reviewed"],

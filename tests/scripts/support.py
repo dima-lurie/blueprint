@@ -59,8 +59,8 @@ class FakeGitHub(GitHub):
     def pr(self, number: int) -> FakePR:
         return next(p for p in self.prs if p.number == number)
 
-    def pr_head(self, pr: int) -> str:
-        return self.pr(pr).head
+    def pr_head(self, pr: int) -> tuple[str, str]:
+        return self.pr(pr).branch, self.pr(pr).head
 
     def labels_runs(self, sha: str) -> list[str]:
         return self.runs.get(sha, ["completed"])
@@ -87,6 +87,7 @@ class FakeGitHub(GitHub):
         self.issues[n] = ("OPEN", "REOPENED")
 
     def set_status(self, n: int, status: str) -> None:
+        assert status in {"Todo", "In Progress", "In Review", "Done"}  # the project's options
         self.status[n] = status
 
     def comments(self, n: int) -> list[tuple[int, str]]:
