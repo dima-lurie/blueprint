@@ -13,13 +13,14 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 
 ## C2. Every reply of the CLI is one JSON object in the envelope
 
-- A reply has `ok` and `next`; a failure adds `error`, `message` and `hint`. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for ok and 1 for a failure.
-- A command returns its fields or raises `RefusalError` with a code, a message and a hint that says what to do instead. It never prints and never exits.
+- A reply's first name is `status`: `ok`, `partial` or `failed`. Every reply has `next`; a failure adds `error`, `message` and `hint`; a partial reply adds `hint` to the command's fields. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for `ok` and `partial` and 1 for `failed`.
+- A reply is `partial` when, after the command, a unit file or `outline.json` it was computed from still cannot be used as written. It names each such file in `faulty` or `faulty_outline`, and its hint says how each is repaired; an `ok` reply names none. On a write, `partial` means written: a write that did not happen is always `failed`. What `record validate` finds is its answer, in an `ok` reply.
+- A command returns its fields, or `Partial` with its fields and a hint, or raises `RefusalError` with a code, a message and a hint that says what to do instead. It never prints and never exits.
 - A crash becomes `internal`: no traceback is printed, and the details go to a file the hint names.
 - When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
 - pydantic validates what comes in from outside; replies and internal values are dataclasses; a closed set of names is a `StrEnum`.
-- **Why:** the caller is an agent, which acts on a code and a hint and is thrown off by free text or a traceback (`notes/design-log.md`, decisions 17, 28 and 29).
-- **Enforced by:** `test_main.py`, `test_reply.py` and `test_crash.py` in `tests/plugin/cli/blueprint/cli/`, and `tests/plugin/bin/test_blueprint.py`, for the envelope, the error codes, a crash and a missing reply. That a command never prints or exits — nothing (judgement).
+- **Why:** the caller is an agent, which acts on a code and a hint and is thrown off by free text or a traceback (`notes/design-log.md`, decisions 17, 28, 29 and 97). A faulty file named in a field of an `ok` reply is what an agent overlooks.
+- **Enforced by:** `test_main.py`, `test_reply.py` and `test_crash.py` in `tests/plugin/cli/blueprint/cli/`, and `tests/plugin/bin/test_blueprint.py`, for the envelope, the statuses, the error codes, a crash and a missing reply; `test_reply.py` also for an `ok` reply that names a faulty file and a partial one that names none. That a command answers `partial` when it should — the tests of the commands that can (`record show`, `unit create`, `unit revise`, `outline revise`). That a command never prints or exits — nothing (judgement).
 
 ## C3. Behaviour is tested through the command
 
