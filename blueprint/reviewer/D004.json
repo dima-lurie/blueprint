@@ -1,7 +1,7 @@
 {
   "id": "D004.01",
-  "title": "The reviewer looks at every unit that holds a number",
-  "statement": "The reviewer judges, for each unit that contains a digit, whether the number is required of the system or was measured. It is given the list of those units.",
-  "why": "A program cannot tell a required number from a measured one. The list is something to look at, not an error.",
+  "title": "The reviewer judges whether a number is required or measured",
+  "statement": "The reviewer judges, for a number in a unit, whether it is required of the system or was measured.",
+  "why": "A program cannot tell a required number from a measured one.",
   "topic": "scope"
 }
