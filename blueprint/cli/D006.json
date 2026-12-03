@@ -1,0 +1,8 @@
+{
+  "id": "D006.01",
+  "title": "Every command is a noun and a verb",
+  "statement": "Every command is a noun and a verb, as in `status show`. The record is the one positional argument, and what else addresses a command is a flag.",
+  "why": "A thing has one spelling: a second way to name what a command acts on is a second spelling.",
+  "topic": "interface",
+  "section": "command-line"
+}

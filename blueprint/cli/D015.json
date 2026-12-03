@@ -1,0 +1,8 @@
+{
+  "id": "D015.01",
+  "title": "A partial reply has one hint",
+  "statement": "A partial reply has one `hint` for all its faulty files. What is wrong with each file stays with its item, in `problems`.",
+  "why": "Several faulty units then do not repeat one sentence.",
+  "topic": "interface",
+  "section": "reply"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "D022.01",
+  "title": "An internal error asks the user to report it",
+  "statement": "After a crash no traceback is printed. The CLI saves the details to a local file, and the hint tells the agent to tell the user and offer to file a bug on the Blueprint repo. The agent does not file it unasked.",
+  "why": "The report leaves the user's project.",
+  "topic": "interface",
+  "section": "failure"
+}

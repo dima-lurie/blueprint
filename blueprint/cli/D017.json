@@ -1,0 +1,8 @@
+{
+  "id": "D017.01",
+  "title": "ok and status are reserved names",
+  "statement": "No command has a field named `ok` or `status` in its reply. A record's own status sits inside `record`.",
+  "why": "`status` is the first name of every reply, and `ok` is the name it replaced, which no reply carries any more.",
+  "topic": "interface",
+  "section": "reply"
+}

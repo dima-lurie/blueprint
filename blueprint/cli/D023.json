@@ -1,0 +1,8 @@
+{
+  "id": "D023.01",
+  "title": "The launcher's own answer is failed",
+  "statement": "When the launcher has to answer itself, its answer is `failed`. It passes the exit status of the CLI through.",
+  "why": "The caller then reads one envelope, whoever answers.",
+  "topic": "interface",
+  "section": "failure"
+}

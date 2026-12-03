@@ -1,0 +1,16 @@
+{
+  "name": "The CLI",
+  "short_name": "cli",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "parent": "blueprint",
+  "components": [],
+  "schema_version": 1,
+  "next_number": {
+    "D": 24,
+    "C": 1,
+    "R": 9
+  }
+}

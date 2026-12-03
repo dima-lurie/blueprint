@@ -1,0 +1,8 @@
+{
+  "id": "D013.01",
+  "title": "On a write, partial means written",
+  "statement": "A write that did not happen is always `failed`, so `partial` on a write means written. A write that repairs the last faulty file answers `ok`.",
+  "why": "The status of a write then says whether it is to be sent again.",
+  "topic": "interface",
+  "section": "reply"
+}

@@ -1,0 +1,15 @@
+{
+  "declared_sections": [
+    {
+      "topic": "interface",
+      "section": "command-line",
+      "description": "How the CLI is called: the command, its arguments, what goes in on standard input, the schema calls and the formats."
+    },
+    {
+      "topic": "interface",
+      "section": "reply",
+      "description": "What every reply holds: the status, the cause of a partial reply, the hint, and what can be done next."
+    }
+  ],
+  "not_applicable": []
+}
