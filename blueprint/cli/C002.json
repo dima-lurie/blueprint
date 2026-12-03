@@ -1,0 +1,8 @@
+{
+  "id": "C002.01",
+  "title": "A number is never reused",
+  "statement": "A unit keeps its number through every revision, and the number is never handed out again after the unit is retired.",
+  "why": "A reference to a retired unit must never come to mean another unit.",
+  "topic": "data",
+  "section": "ids"
+}
