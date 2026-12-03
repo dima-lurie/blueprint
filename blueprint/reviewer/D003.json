@@ -1,0 +1,7 @@
+{
+  "id": "D003.01",
+  "title": "The reviewer fixes nothing",
+  "statement": "The reviewer only reports. It does not change a unit, and it does not resolve a conflict it finds.",
+  "why": "Design owns the meaning of a unit, with the user. The build step never invents or resolves.",
+  "topic": "scope"
+}

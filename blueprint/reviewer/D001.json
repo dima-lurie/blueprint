@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "One reviewer reads a record change after its units are placed",
+  "statement": "After the units of a design are placed in the record, one reviewer reads the result and reports what it finds.",
+  "why": "Placing the units is the work of the CLI, and judging one unit is the work of the judge. Finding a conflict between units is what is left, and it is the reviewer's.",
+  "topic": "purpose"
+}
