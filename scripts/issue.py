@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -444,36 +445,82 @@ def refuse_split(gh: GitHub, n: int) -> None:
     )
 
 
-def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
-    branch = f"{n}-{slug}"
-    path = repo.worktree_path(branch)
-    if gh.issue_state(n)[0] != "OPEN":
-        raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
-    refuse_split(gh, n)
-    found = find_claim(gh, n)
-    holder = held(found)
-    if holder is not None and holder.session != this_session():
-        who = f"session {holder.session}" if holder.session else "a run without a session id"
-        ask = f"ask it with claude --resume {holder.session}; or, " if holder.session else ""
+@dataclass(frozen=True)
+class Step[C]:
+    name: str
+    check: Callable[[C], None] | None = None  # only reads, and may refuse
+    apply: Callable[[C], None] | None = None  # writes
+
+
+def run_steps[C](steps: list[Step[C]], c: C) -> None:
+    # A command is a list of steps. Every check runs before the first apply, so a refusal writes
+    # nothing. A check and a write that belong at different places in the order are two steps.
+    for step in steps:
+        if step.check is not None:
+            step.check(c)
+    for step in steps:
+        if step.apply is not None:
+            step.apply(c)
+
+
+@dataclass
+class Context:
+    """What the steps of one command share: its arguments, what its checks found, and its reply."""
+
+    repo: Repo
+    gh: GitHub
+    n: int
+    result: dict[str, Any] = field(default_factory=dict, kw_only=True)
+
+
+def issue_is_open(c: Context) -> None:
+    if c.gh.issue_state(c.n)[0] != "OPEN":
+        raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{c.n} is not open")
+
+
+def issue_is_not_split(c: Context) -> None:
+    refuse_split(c.gh, c.n)
+
+
+@dataclass
+class StartContext(Context):
+    branch: str
+    path: Path
+    found: tuple[int, Claim] | None = None
+    holder: Claim | None = None
+    stale: list[tuple[str, PR]] = field(default_factory=list)
+
+
+def no_other_session_holds_it(c: StartContext) -> None:
+    c.found = find_claim(c.gh, c.n)
+    c.holder = held(c.found)
+    if c.holder is not None and c.holder.session != this_session():
+        who = f"session {c.holder.session}" if c.holder.session else "a run without a session id"
+        ask = f"ask it with claude --resume {c.holder.session}; or, " if c.holder.session else ""
         raise RefusalError(
             ErrorCode.CLAIMED,
-            f"issue #{n} is held by {who} since {holder.since}",
-            hint=f"{ask}if the user agrees, uv run scripts/issue.py claim {n}",
+            f"issue #{c.n} is held by {who} since {c.holder.since}",
+            hint=f"{ask}if the user agrees, uv run scripts/issue.py claim {c.n}",
         )
-    if open_prs := gh.open_prs_linked(n):
+
+
+def no_open_pr(c: StartContext) -> None:
+    if open_prs := c.gh.open_prs_linked(c.n):
         raise RefusalError(
             ErrorCode.OPEN_PR,
-            f"issue #{n} already has open PR {', '.join(f'#{p}' for p in open_prs)}",
+            f"issue #{c.n} already has open PR {', '.join(f'#{p}' for p in open_prs)}",
             hint="continue in its worktree",
         )
-    stale = []
-    for b in repo.issue_branches(n):
-        pr = repo.pr_of(gh, b)
+
+
+def stale_branches_are_removable(c: StartContext) -> None:
+    for b in c.repo.issue_branches(c.n):
+        pr = c.repo.pr_of(c.gh, b)
         if pr is None:
             raise RefusalError(
                 ErrorCode.BRANCH_WITHOUT_PR,
                 f"branch {b} has no PR yet",
-                hint=f"continue in it (run issue.py claim {n} if it has no claim), or delete it by hand",
+                hint=f"continue in it (run issue.py claim {c.n} if it has no claim), or delete it by hand",
             )
         if pr.state == "OPEN":
             raise RefusalError(
@@ -481,34 +528,71 @@ def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
                 f"branch {b} has open PR #{pr.number}",
                 hint="continue in its worktree",
             )
-        repo.check_removable(b, pr)
-        stale.append((b, pr))
-    reused = {wt.resolve() for b, _ in stale if (wt := repo.worktree_of(b)) is not None}
-    if path.exists() and path.resolve() not in reused:
-        raise RefusalError(ErrorCode.PATH_EXISTS, f"{path} already exists")
+        c.repo.check_removable(b, pr)
+        c.stale.append((b, pr))
 
-    for b, pr in stale:
-        repo.remove_branch(b, pr)
-    gh.develop(n, branch)
-    repo.git("fetch", "-q", "origin", branch)
-    repo.worktrees_dir.mkdir(exist_ok=True)
-    repo.git("worktree", "add", "-q", str(path), branch)
-    # Written as soon as the worktree exists, so a later failure leaves the work claimed; a claim
-    # this session already holds is rewritten rather than left open beside a new one.
+
+def remove_stale_branches(c: StartContext) -> None:
+    for b, pr in c.stale:
+        c.repo.remove_branch(b, pr)
+
+
+def path_is_free(c: StartContext) -> None:
+    reused = {wt.resolve() for b, _ in c.stale if (wt := c.repo.worktree_of(b)) is not None}
+    if c.path.exists() and c.path.resolve() not in reused:
+        raise RefusalError(ErrorCode.PATH_EXISTS, f"{c.path} already exists")
+
+
+def create_worktree(c: StartContext) -> None:
+    c.gh.develop(c.n, c.branch)
+    c.repo.git("fetch", "-q", "origin", c.branch)
+    c.repo.worktrees_dir.mkdir(exist_ok=True)
+    c.repo.git("worktree", "add", "-q", str(c.path), c.branch)
+
+
+def leave_claim(c: StartContext) -> None:
+    # A claim this session already holds is rewritten rather than left open beside a new one.
     claim = Claim(this_session(), now())
-    if found is not None and holder is not None:
-        gh.edit_comment(found[0], claim.render())
+    if c.found is not None and c.holder is not None:
+        c.gh.edit_comment(c.found[0], claim.render())
     else:
-        gh.add_comment(n, claim.render())
+        c.gh.add_comment(c.n, claim.render())
+    c.result["claim"] = asdict(claim)
+
+
+def point_git_at_hooks(c: StartContext) -> None:
     # Shared by every worktree of the clone; the path is relative to each worktree's root.
-    repo.git("config", "core.hooksPath", ".githooks")
-    gh.set_status(n, "In Progress")
+    c.repo.git("config", "core.hooksPath", ".githooks")
+
+
+def set_in_progress(c: StartContext) -> None:
+    c.gh.set_status(c.n, "In Progress")
+
+
+START: list[Step[StartContext]] = [
+    Step("the issue is open", check=issue_is_open),
+    Step("the issue is not split", check=issue_is_not_split),
+    Step("no other session holds it", check=no_other_session_holds_it),
+    Step("no open PR", check=no_open_pr),
+    Step("stale branches", check=stale_branches_are_removable, apply=remove_stale_branches),
+    Step("worktree", check=path_is_free, apply=create_worktree),
+    # Written as soon as the worktree exists, so a later failure leaves the work claimed.
+    Step("claim", apply=leave_claim),
+    Step("hooks", apply=point_git_at_hooks),
+    Step("status", apply=set_in_progress),
+]
+
+
+def start(repo: Repo, gh: GitHub, n: int, slug: str) -> dict[str, Any]:
+    branch = f"{n}-{slug}"
+    c = StartContext(repo, gh, n, branch, repo.worktree_path(branch))
+    run_steps(START, c)
     return {
         "issue": n,
         "branch": branch,
-        "worktree": str(path),
+        "worktree": str(c.path),
         "status": "In Progress",
-        "claim": asdict(claim),
+        "claim": c.result["claim"],
     }
 
 
@@ -640,27 +724,47 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
     return result
 
 
-def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
-    if gh.issue_state(n)[0] != "OPEN":
-        raise RefusalError(ErrorCode.ISSUE_NOT_OPEN, f"issue #{n} is not open")
-    refuse_split(gh, n)
-    found = find_claim(gh, n)
-    holder = held(found)
+@dataclass
+class ClaimContext(Context):
+    found: tuple[int, Claim] | None = None
+    holder: Claim | None = None
+
+
+def has_a_branch_or_a_claim(c: ClaimContext) -> None:
+    c.found = find_claim(c.gh, c.n)
+    c.holder = held(c.found)
     # A held claim can be taken over even when its branch is gone: start refuses it, so claim must not.
-    if holder is None and not repo.issue_branches(n):
+    if c.holder is None and not c.repo.issue_branches(c.n):
         raise RefusalError(
             ErrorCode.NOT_STARTED,
-            f"issue #{n} has no branch and no claim to take over",
-            hint=f"uv run scripts/issue.py start {n} <slug>",
+            f"issue #{c.n} has no branch and no claim to take over",
+            hint=f"uv run scripts/issue.py start {c.n} <slug>",
         )
-    if found is not None and holder is not None and holder.session == this_session():
-        return {"issue": n, "claim": asdict(holder), "previous": None}
+
+
+def move_claim(c: ClaimContext) -> None:
+    if c.found is not None and c.holder is not None and c.holder.session == this_session():
+        c.result.update(claim=asdict(c.holder), previous=None)
+        return
     new = Claim(this_session(), now())
-    if found is not None and holder is not None:
-        gh.edit_comment(found[0], new.render())
+    if c.found is not None and c.holder is not None:
+        c.gh.edit_comment(c.found[0], new.render())
     else:
-        gh.add_comment(n, new.render())
-    return {"issue": n, "claim": asdict(new), "previous": asdict(holder) if holder else None}
+        c.gh.add_comment(c.n, new.render())
+    c.result.update(claim=asdict(new), previous=asdict(c.holder) if c.holder else None)
+
+
+CLAIM: list[Step[ClaimContext]] = [
+    Step("the issue is open", check=issue_is_open),
+    Step("the issue is not split", check=issue_is_not_split),
+    Step("claim", check=has_a_branch_or_a_claim, apply=move_claim),
+]
+
+
+def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
+    c = ClaimContext(repo, gh, n)
+    run_steps(CLAIM, c)
+    return {"issue": n, **c.result}
 
 
 SCRIPT = Path(__file__).resolve()
@@ -684,71 +788,117 @@ def finish(repo: Repo, gh: GitHub, n: int, reason: str) -> dict[str, Any]:
             rest = [] if reason == "completed" else ["--not-planned"]
             argv = [sys.executable, str(SCRIPT), "finish", str(n), *rest]
             os.execve(sys.executable, argv, {**os.environ, RERUN: "1"})
-    # Every branch, of this issue and of the parents it closes, and the close reason are checked
-    # before anything is deleted.
-    subs = gh.sub_issues(n)
-    if still := [s for s in subs if s.state == "OPEN"]:
+    c = FinishContext(repo, gh, n, reason)
+    run_steps(FINISH, c)
+    if warnings:
+        c.result["warnings"] = warnings
+    return c.result
+
+
+@dataclass
+class FinishContext(Context):
+    reason: str
+    subs: list[Issue] = field(default_factory=list)
+    branches: list[tuple[str, PR | None]] = field(default_factory=list)
+    found: tuple[int, Claim] | None = None
+    state: str = ""
+    state_reason: str = ""
+    # Each parent this finish closes, with its branches and its claim.
+    parents: list[tuple[Issue, list[tuple[str, PR | None]], tuple[int, Claim] | None]] = field(default_factory=list)
+
+
+def sub_issues_are_closed(c: FinishContext) -> None:
+    c.subs = c.gh.sub_issues(c.n)
+    if still := [s for s in c.subs if s.state == "OPEN"]:
         raise RefusalError(
             ErrorCode.OPEN_SUB_ISSUES,
-            f"issue #{n} has open sub-issues {numbers(still)}",
+            f"issue #{c.n} has open sub-issues {numbers(still)}",
             hint="finish them; the finish of the last one closes this issue too",
         )
-    branches = removable_branches(repo, gh, n, split=bool(subs))
-    merged = sum(pr is not None and pr.state == "MERGED" for _, pr in branches)
-    state, state_reason = gh.issue_state(n)
-    found = find_claim(gh, n)
-    if subs and reason == "completed":
+
+
+def branches_are_removable(c: FinishContext) -> None:
+    c.branches = removable_branches(c.repo, c.gh, c.n, split=bool(c.subs))
+
+
+def remove_branches(c: FinishContext) -> None:
+    for b, pr in c.branches:
+        c.repo.remove_branch(b, pr)
+
+
+def claim_is_readable(c: FinishContext) -> None:
+    c.found = find_claim(c.gh, c.n)
+
+
+def close_reason_is_known(c: FinishContext) -> None:
+    merged = sum(pr is not None and pr.state == "MERGED" for _, pr in c.branches)
+    c.state, c.state_reason = c.gh.issue_state(c.n)
+    if c.subs and c.reason == "completed":
         # Only an open issue takes its reason from its sub-issues; a close set by hand is kept.
-        if state == "OPEN":
-            reason = reason_from(gh, subs)
-    elif state == "OPEN" and reason == "completed" and merged == 0:
+        if c.state == "OPEN":
+            c.reason = reason_from(c.gh, c.subs)
+    elif c.state == "OPEN" and c.reason == "completed" and merged == 0:
         raise RefusalError(
             ErrorCode.NO_MERGED_PR,
-            f"issue #{n} has no merged branch",
+            f"issue #{c.n} has no merged branch",
             hint="pass --not-planned to close it unmerged",
         )
+
+
+def close_issue(c: FinishContext) -> None:
+    # Merging a linked branch closes its issue as completed, whatever was intended;
+    # that is the one closed state rewritten. Other close reasons set by hand are kept.
+    if c.state == "OPEN":
+        c.gh.close(c.n, c.reason)
+    elif c.state_reason == "COMPLETED" and c.reason == "not planned":
+        c.gh.reopen(c.n)
+        c.gh.close(c.n, c.reason)
+    state, state_reason = c.gh.issue_state(c.n)
+    c.result.update(issue=c.n, state=state, state_reason=state_reason)
+
+
+def mark_claim_finished(c: FinishContext) -> None:
+    finish_claim(c.gh, c.found)
+
+
+def parents_are_removable(c: FinishContext) -> None:
     # A parent closes with its last open sub-issue, and so on up: a piece, the issue it was split
     # from, that issue's phase. A parent already closed is passed through, and what it left behind
     # is removed: a rerun after a failure, or a close by hand, still reaches the top.
-    parents = []
-    child = n
-    while (p := gh.parent(child)) is not None:
-        if any(s.state == "OPEN" and s.number != child for s in gh.sub_issues(p.number)):
+    child = c.n
+    while (p := c.gh.parent(child)) is not None:
+        if any(s.state == "OPEN" and s.number != child for s in c.gh.sub_issues(p.number)):
             break
-        parents.append((p, removable_branches(repo, gh, p.number, split=True), find_claim(gh, p.number)))
+        c.parents.append((p, removable_branches(c.repo, c.gh, p.number, split=True), find_claim(c.gh, p.number)))
         child = p.number
 
-    for b, pr in branches:
-        repo.remove_branch(b, pr)
 
-    # Merging a linked branch closes its issue as completed, whatever was intended;
-    # that is the one closed state rewritten. Other close reasons set by hand are kept.
-    if state == "OPEN":
-        gh.close(n, reason)
-    elif state_reason == "COMPLETED" and reason == "not planned":
-        gh.reopen(n)
-        gh.close(n, reason)
-    state, state_reason = gh.issue_state(n)
-    result: dict[str, Any] = {"issue": n, "state": state, "state_reason": state_reason}
-    finish_claim(gh, found)
-
+def close_parents(c: FinishContext) -> None:
     closed = []
-    for parent, its_branches, its_claim in parents:
+    for parent, its_branches, its_claim in c.parents:
         # Read before its branch is removed; a close reason it already has is kept.
-        its_reason = reason_from(gh, gh.sub_issues(parent.number)) if parent.state == "OPEN" else None
+        its_reason = reason_from(c.gh, c.gh.sub_issues(parent.number)) if parent.state == "OPEN" else None
         for b, pr in its_branches:
-            repo.remove_branch(b, pr)
+            c.repo.remove_branch(b, pr)
         if its_reason is not None:
-            gh.close(parent.number, its_reason)
-        finish_claim(gh, its_claim)
-        state, state_reason = gh.issue_state(parent.number)
+            c.gh.close(parent.number, its_reason)
+        finish_claim(c.gh, its_claim)
+        state, state_reason = c.gh.issue_state(parent.number)
         closed.append({"issue": parent.number, "state": state, "state_reason": state_reason})
     if closed:
-        result["parents"] = closed
+        c.result["parents"] = closed
 
-    if warnings:
-        result["warnings"] = warnings
-    return result
+
+# Every branch, of this issue and of the parents it closes, and the close reason are checked
+# before anything is deleted.
+FINISH: list[Step[FinishContext]] = [
+    Step("sub-issues are closed", check=sub_issues_are_closed),
+    Step("branches", check=branches_are_removable, apply=remove_branches),
+    Step("the claim is readable", check=claim_is_readable),
+    Step("close", check=close_reason_is_known, apply=close_issue),
+    Step("claim", apply=mark_claim_finished),
+    Step("parents", check=parents_are_removable, apply=close_parents),
+]
 
 
 def removable_branches(repo: Repo, gh: GitHub, n: int, *, split: bool) -> list[tuple[str, PR | None]]:
