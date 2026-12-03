@@ -20,7 +20,10 @@ def test_the_statuses_are_the_fixed_list():
 
 def test_status_is_the_first_name_of_every_reply(capsys, monkeypatch):
     register(monkeypatch, Command("test", "fine", "answers", lambda args: {"value": 1}))
-    register(monkeypatch, Command("test", "part", "answers in part", lambda args: Partial({"faulty": {}}, "Repair.")))
+    register(
+        monkeypatch,
+        Command("test", "part", "answers in part", lambda args: Partial({"faulty": {"D001": {}}}, "Repair.")),
+    )
     register(monkeypatch, refusing(ErrorCode.CONFLICT))
     for verb, status, code in (("fine", "ok", 0), ("part", "partial", 0), ("refuse", "failed", 1)):
         exit_code, reply = run(capsys, "test", verb)
@@ -48,8 +51,9 @@ def test_a_partial_reply_is_the_fields_with_a_hint_and_exits_zero(capsys, monkey
         lambda args: {"faulty_outline": {}},
         # A partial reply says what is faulty and what to do about it.
         lambda args: Partial({"value": 1}, "Repair."),
-        lambda args: Partial({"faulty": {}}, ""),
-        lambda args: Partial({"faulty": {}, "hint": "x"}, "Repair."),
+        lambda args: Partial({"faulty": {}, "faulty_outline": {}}, "Repair."),
+        lambda args: Partial({"faulty": {"D001": {}}}, ""),
+        lambda args: Partial({"faulty": {"D001": {}}, "hint": "x"}, "Repair."),
     ],
 )
 def test_a_reply_whose_status_and_fields_disagree_is_an_internal_error(capsys, monkeypatch, tmp_path, answer):

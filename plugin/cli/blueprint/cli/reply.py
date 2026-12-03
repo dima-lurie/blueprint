@@ -70,7 +70,7 @@ class Partial:
 
     def __post_init__(self) -> None:
         check_fields(self.fields)
-        if not CAUSE_KEYS & self.fields.keys() or not self.hint:
+        if not any(self.fields.get(key) for key in CAUSE_KEYS) or not self.hint:
             msg = "a partial reply names a faulty file and has a hint"
             raise ValueError(msg)
 
