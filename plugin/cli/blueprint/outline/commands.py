@@ -8,8 +8,8 @@ from blueprint.outline import store
 from blueprint.outline.model import Outline, place_name
 from blueprint.outline.places import applied, problems, required_places
 from blueprint.record import store as records
-from blueprint.record.faults import answered
 from blueprint.shared import repo
+from blueprint.shared.faults import answered
 from blueprint.topics.model import Topic, TypeName
 from blueprint.unit.model import kind_order
 from blueprint.unit.store import Faulty, read_units, unit_numbers

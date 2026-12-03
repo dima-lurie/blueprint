@@ -9,9 +9,9 @@ from blueprint.cli.stdin import read_input
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store as records
-from blueprint.record.faults import answered
 from blueprint.record.model import RecordFile
 from blueprint.shared import repo
+from blueprint.shared.faults import answered
 from blueprint.unit import store
 from blueprint.unit.model import FIRST_REVISION, Kind, NewUnit, UnitFile, unit_id
 from blueprint.unit.store import Faulty, Units

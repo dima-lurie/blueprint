@@ -12,11 +12,11 @@ from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store
 from blueprint.record.coverage import cover
-from blueprint.record.faults import answered
 from blueprint.record.model import NewRecord
 from blueprint.record.text import flat_text, outline_text
 from blueprint.record.validation import issues_of
 from blueprint.shared import repo
+from blueprint.shared.faults import answered
 from blueprint.topics.model import TYPES, TypeName
 from blueprint.unit.store import Faulty, check_numbers, read_units, unit_numbers
 
