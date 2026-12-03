@@ -1,0 +1,16 @@
+{
+  "name": "The judge",
+  "short_name": "judge",
+  "types": [
+    "agent"
+  ],
+  "status": "planned",
+  "parent": "blueprint",
+  "components": [],
+  "schema_version": 1,
+  "next_number": {
+    "D": 8,
+    "C": 2,
+    "R": 3
+  }
+}

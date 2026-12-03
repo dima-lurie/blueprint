@@ -1,0 +1,8 @@
+{
+  "id": "D007.01",
+  "title": "The judge runs on Haiku",
+  "statement": "The model the judge runs on is Haiku, the small model.",
+  "why": "Its questions are yes/no questions about one unit, which a small model can answer.",
+  "topic": "interface",
+  "section": "trigger"
+}
