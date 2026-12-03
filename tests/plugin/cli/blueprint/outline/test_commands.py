@@ -295,3 +295,14 @@ def test_revise_that_repairs_a_faulty_outline_answers_ok(repo, auth, cli):
     assert (code, reply["status"]) == (0, "ok")
     assert "faulty_outline" not in reply
     assert "hint" not in reply
+
+
+def test_revise_that_repairs_a_faulty_outline_beside_a_faulty_unit_names_only_the_unit(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="x" * 100)
+    outline_file(repo).write_text("{")
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    assert (code, reply["status"]) == (0, "partial")
+    assert list(reply["faulty"]) == ["D001"]
+    assert "faulty_outline" not in reply
+    assert "outline.json is faulty" not in reply["hint"]

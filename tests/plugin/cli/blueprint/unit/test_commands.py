@@ -515,3 +515,14 @@ def test_the_hint_of_a_partial_reply_is_in_the_order_of_repair(repo, auth, cli):
     order = [hint.index(part) for part in ("D003 was created.", "outline.json is faulty", "`revise`:", "`by_hand`:")]
     assert order == sorted(order)
     assert set(reply) == {"status", "unit", "folder", "faulty_outline", "faulty", "hint", "next"}
+
+
+def test_revise_that_repairs_the_only_faulty_unit_over_a_faulty_outline_names_only_the_outline(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="x" * 100)
+    outline_file(repo).write_text("{")
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("short"))
+    assert (code, reply["status"]) == (0, "partial")
+    assert "faulty" not in reply
+    assert list(reply["faulty_outline"]) == ["problems"]
+    assert "A unit in `faulty`" not in reply["hint"]
