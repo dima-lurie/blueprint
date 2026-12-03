@@ -1,7 +1,7 @@
 {
   "id": "R008.01",
-  "title": "The system record grows as its components land",
-  "statement": "A system's units would be written only when the component that implements them lands.",
-  "why": "The overall design would have no home in the repository until the code exists.",
+  "title": "The system and all its components in one pull request",
+  "statement": "A system record would land together with every component it names.",
+  "why": "Nothing ships until everything is built.",
   "of": "D026"
 }

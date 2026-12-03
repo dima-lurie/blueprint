@@ -1,8 +1,8 @@
 {
   "id": "D011.01",
-  "title": "A decision lives at the highest level it applies to",
-  "statement": "A decision is in the system record when it binds more than one component, and otherwise in the component's. A component's record names the system as its parent.",
-  "why": "One fact has one home, and a component is designed from the units of its parent.",
-  "topic": "components",
-  "section": "responsibilities"
+  "title": "A record is made of units",
+  "statement": "A unit is a decision, a constraint or a rejected approach. Each unit is standalone, is numbered, and carries its justification.",
+  "why": "A unit that stands alone can be read, referenced and revised without the rest of the record.",
+  "topic": "conventions",
+  "section": "records"
 }

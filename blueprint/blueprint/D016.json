@@ -1,8 +1,7 @@
 {
   "id": "D016.01",
-  "title": "A required number stays in a unit; a measured number does not",
-  "statement": "A number that states what the system must do belongs in the unit, such as a reply that must arrive within 200 ms. A number that reports what was observed goes in the session's notes and the pull request description, which never reach the record.",
-  "why": "A required number is still true after a rebuild, and a measured one is not.",
-  "topic": "conventions",
-  "section": "records"
+  "title": "The lesson of a retired decision is a rejected approach",
+  "statement": "When a decision is retired because it was wrong, a rejected approach is still the place for the lesson.",
+  "why": "The record then says why not, without keeping the old decision.",
+  "of": "D015"
 }

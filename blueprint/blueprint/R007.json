@@ -1,7 +1,7 @@
 {
   "id": "R007.01",
-  "title": "Either order, with a state on each unit",
-  "statement": "A record change and its code could land in either order, and a state on each unit would tell a unit not built yet from a broken one.",
-  "why": "The check step would depend on that state being right.",
-  "of": "D025"
+  "title": "The system record grows as its components land",
+  "statement": "A system's units would be written only when the component that implements them lands.",
+  "why": "The overall design would have no home in the repository until the code exists.",
+  "of": "D026"
 }

@@ -1,8 +1,8 @@
 {
   "id": "D029.01",
   "title": "The life of a unit's implementation: open, claimed, verified, stale",
-  "statement": "A unit is open until an implementer claims it, by attaching anchors, proofs and a justification. It is verified when an independent verifier confirms it. It is stale when the anchored code or a proof changes, and is then claimed again.",
-  "why": "A change to the code or to a test puts the unit back in question, so a verified unit is never out of date without saying so.",
+  "statement": "A unit is open until an implementer claims it, by attaching anchors, proofs and a justification. It is verified when an independent verifier confirms it. It is stale when the anchored code or a proof changes, or when the unit is revised, and is then claimed again.",
+  "why": "A change to the code, to a test or to the unit puts the implementation back in question, so a verified unit is never out of date without saying so.",
   "topic": "conventions",
   "section": "proofs"
 }

@@ -2,6 +2,6 @@
   "id": "C002.01",
   "title": "Large designs make large pull requests",
   "statement": "A large design and its implementation are one large pull request. This cost is accepted.",
-  "why": "Splitting them would put a record on main that its code does not match.",
+  "why": "A built record and its code cannot land apart, so the size of the design is the size of the pull request.",
   "of": "D025"
 }

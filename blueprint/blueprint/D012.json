@@ -1,7 +1,8 @@
 {
   "id": "D012.01",
-  "title": "A component is held to its parent's units",
-  "statement": "The build step checks a component's units against the units of its parent, and the check step checks each built component against them.",
-  "why": "A system's units are implemented by no code directly: they constrain its components.",
-  "of": "D011"
+  "title": "Pure means decisions stay and descriptions do not",
+  "statement": "A record may hold an implementation decision: a choice among alternatives that binds whoever builds it. It may not hold an implementation description: function names, file paths, how the current code is arranged, measured numbers.",
+  "why": "A rebuild is bound by what was decided, not by how it was done last time, and a record that describes the code would bias the next implementation.",
+  "topic": "conventions",
+  "section": "records"
 }

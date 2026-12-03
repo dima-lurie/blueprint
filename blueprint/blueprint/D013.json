@@ -1,8 +1,7 @@
 {
   "id": "D013.01",
-  "title": "A record is made of units",
-  "statement": "A unit is a decision, a constraint or a rejected approach. Each unit is standalone, is numbered, and carries its justification.",
-  "why": "Units are written through the CLI, which enforces length limits, so no unit grows into prose.",
-  "topic": "conventions",
-  "section": "records"
+  "title": "The test for pure: would it still be true after a rebuild",
+  "statement": "The test for a sentence in a unit is whether it would still be true if the implementation were thrown away and rebuilt. It is the one question the judge asks for purity, and the same test as for a number.",
+  "why": "A decision survives a rebuild, and a description of the code does not.",
+  "of": "D012"
 }

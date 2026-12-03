@@ -1,7 +1,8 @@
 {
   "id": "D015.01",
-  "title": "The test for pure: would it still be true after a rebuild",
-  "statement": "The test for a sentence in a unit is whether it would still be true if the implementation were thrown away and rebuilt. It is the one question the judge asks for purity, and the same test as for a number.",
-  "why": "A decision survives a rebuild, and a description of the code does not.",
-  "of": "D014"
+  "title": "The record holds the current state; git holds the history",
+  "statement": "A unit that is replaced is deleted from the record. How a decision changed is read from git.",
+  "why": "Superseded entries kept in the record bloat it.",
+  "topic": "conventions",
+  "section": "records"
 }

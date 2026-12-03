@@ -2,7 +2,7 @@
   "id": "D025.01",
   "title": "A record change and its implementation land in one pull request",
   "statement": "Main never holds a built record that its code does not match. The design can still be reviewed first: the record change is committed first, and the pull request stays a draft until the implementation is added.",
-  "why": "The check step can then treat any mismatch on main as a failure, with no state for not built yet to tell apart from broken.",
+  "why": "The check step can then treat any mismatch on main between a built record and its code as a failure, with no state on a unit to tell one that is not built yet from one that is broken.",
   "topic": "conventions",
   "section": "lifecycle"
 }

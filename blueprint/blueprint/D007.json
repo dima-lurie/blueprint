@@ -1,7 +1,7 @@
 {
   "id": "D007.01",
-  "title": "A knowledge base of the code links to records for the why",
-  "statement": "A second brain is a cache derived from the code. Where it differs from the code it is stale, and is regenerated. Where it restates a why it is a second home, and it links to the record.",
+  "title": "A second brain is a cache of the code, and links to records for the why",
+  "statement": "A second brain is a cache derived from the code. Where it differs from the code it is stale, and is regenerated. Where it would restate a why, it links to the record instead: a restated why is a second home.",
   "why": "One fact has one home: the code for what the system does, and the record for why.",
   "topic": "scope",
   "section": "context"
