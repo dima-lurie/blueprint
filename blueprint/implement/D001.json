@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "The implement step writes the code, or generates a generated target's file",
+  "statement": "The implement step writes the code. For a generated target, it generates the file.",
+  "why": "A target is implemented or generated: an implemented one is written and then proven against the record, and a generated one is compiled from the record and never edited by hand.",
+  "topic": "purpose"
+}

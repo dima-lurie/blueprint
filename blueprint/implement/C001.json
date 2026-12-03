@@ -1,0 +1,8 @@
+{
+  "id": "C001.01",
+  "title": "A record is not implemented while a required place is empty",
+  "statement": "The implement step does not run on a record while a required topic or a required section has neither a unit nor a not-applicable mark.",
+  "why": "A component record seeded by a system session may be incomplete.",
+  "topic": "interface",
+  "section": "trigger"
+}
