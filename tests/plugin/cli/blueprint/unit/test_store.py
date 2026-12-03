@@ -87,7 +87,7 @@ def test_a_faulty_unit_comes_with_what_its_file_holds_and_how_to_repair_it(repo,
     assert "`blueprint record show auth --unit <number>`" in revise
     assert "`blueprint unit revise auth --unit <number>`" in revise
     assert by_hand.startswith("`by_hand`: Tell the user")
-    # D002 holds no id and D003 holds one that is not D003's: the sentence is true of both.
+    # D002 holds no id and D003 one without a revision; the sentence also covers an id of another unit.
     assert "its id cannot be read or names another unit" in by_hand
     assert "unit revise" not in by_hand
     # What a file holds comes only for a unit asked for by name.
