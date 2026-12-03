@@ -1,8 +1,8 @@
 {
   "id": "D020.01",
-  "title": "The error codes are a fixed list",
-  "statement": "The error codes are `invalid_input`, `unknown_command`, `not_allowed_now`, `not_found`, `conflict`, `environment` and `internal`.",
-  "why": "A closed list lets a skill say what to do for each code.",
+  "title": "An error lists every failing field at once",
+  "statement": "When what was sent does not fit, the error lists every failing field at once, each with the limit and the actual count.",
+  "why": "One reply then tells the model everything it has to fix, which keeps the session context small.",
   "topic": "interface",
   "section": "failure"
 }

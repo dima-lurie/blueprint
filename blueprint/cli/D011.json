@@ -1,8 +1,8 @@
 {
   "id": "D011.01",
-  "title": "A partial reply may be used but not relied on",
-  "statement": "A reply is `partial` when, after the command, a unit file or `outline.json` it was computed from still cannot be used as written. The agent may use it, but must not rely on it until it has done what its `hint` says.",
-  "why": "A faulty file named in a field of an `ok` reply is what an agent overlooks.",
+  "title": "A finding is not a fault: it sits in an ok reply",
+  "statement": "A rule the record breaks while every file was used, such as a misplaced unit or an empty required place, sits in an `ok` reply. So does all that `record validate` reports.",
+  "why": "Every file was used, so the reply can be relied on, and the list of faults is the answer of `record validate`.",
   "topic": "interface",
   "section": "reply"
 }

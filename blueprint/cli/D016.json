@@ -1,8 +1,8 @@
 {
   "id": "D016.01",
-  "title": "Every reply says what can be done next",
-  "statement": "Every reply carries `next`, what can be done now, and `status show` returns the same on demand.",
-  "why": "Nothing about where things stand is stored, so each reply says it.",
+  "title": "ok and status are reserved names",
+  "statement": "No command has a field named `ok` or `status` in its reply. A record's own status sits inside `record`.",
+  "why": "`status` is the first name of every reply, and `ok` is the name it replaced, which no reply carries any more.",
   "topic": "interface",
   "section": "reply"
 }

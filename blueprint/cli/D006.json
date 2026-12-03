@@ -1,8 +1,8 @@
 {
   "id": "D006.01",
-  "title": "Every command is a noun and a verb",
-  "statement": "Every command is a noun and a verb, as in `status show`.",
-  "why": "A command then has one spelling, and an agent that guesses another fails loudly and does not act on the wrong thing.",
+  "title": "Everything between the agent and the CLI is JSON",
+  "statement": "Values go in as JSON on standard input, and the reply is always one JSON envelope.",
+  "why": "The agent acts on fields and should not parse sentences.",
   "topic": "interface",
   "section": "command-line"
 }

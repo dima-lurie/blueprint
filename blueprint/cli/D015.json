@@ -1,8 +1,8 @@
 {
   "id": "D015.01",
-  "title": "A partial reply has one hint",
-  "statement": "A partial reply has one `hint` for all its faulty files. What is wrong with each file stays with its item, in `problems`.",
-  "why": "Several faulty units then do not repeat one sentence.",
+  "title": "Every reply says what can be done next",
+  "statement": "Every reply carries `next`, what can be done now, and `status show` returns the same on demand.",
+  "why": "Nothing about where things stand is stored, so each reply says it.",
   "topic": "interface",
   "section": "reply"
 }
