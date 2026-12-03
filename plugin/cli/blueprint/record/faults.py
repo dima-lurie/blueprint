@@ -21,9 +21,15 @@ def answered(
         cause["faulty_outline"] = {"problems": outline.problems} | (
             {"content": outline.content} if outline_content else {}
         )
+        # Each reply gives the reason that is true of it: only `record show` returns what is missing or misplaced.
+        why = (
+            "what is missing or misplaced may change"
+            if wrote is None
+            else "a unit placed in a section it declares is refused until then"
+        )
         hint.append(
             f"{outlines.OUTLINE_FILE} is faulty, so the outline is the one the record's types give. Repair it "
-            f"first, since what is missing or misplaced may change: {outlines.fix(short_name)}"
+            f"first, since {why}: {outlines.fix(short_name)}"
         )
     if units.faulty:
         cause["faulty"] = {

@@ -3,7 +3,16 @@ import json
 import pytest
 
 from blueprint.unit.model import UNIT_NUMBER_SHAPE
-from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, UNIT, add_unit, edit_record, record_file, unit_file
+from tests.plugin.cli.blueprint.support import (
+    AUTH,
+    COUNTERS,
+    UNIT,
+    add_unit,
+    edit_record,
+    outline_file,
+    record_file,
+    unit_file,
+)
 
 
 def test_a_created_record_is_returned_by_show(repo, cli):
@@ -114,16 +123,22 @@ def test_an_unknown_format_is_refused_with_the_list(repo, cli, shape):
     assert "json, text" in reply["hint"]
 
 
-def test_a_faulty_unit_that_was_not_asked_for_is_still_named_without_what_its_file_holds(repo, cli):
+@pytest.mark.parametrize("shape", ["json", "text"])
+def test_only_the_files_of_the_units_asked_for_make_the_reply_partial(repo, cli, shape):
     cli("record", "create", stdin=AUTH)
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001")
     unit_file(repo, "D002").write_text("{}")
-    # The coverage that comes with D001 leaves D002 out, so the reply is partial for D002 as well.
-    code, reply = cli("record", "show", "auth", "--unit", "D001")
+    outline_file(repo).write_text("{")
+    # Nothing in the reply was computed from D002 or the outline: the unit asked for came back whole.
+    code, reply = cli("record", "show", "auth", "--unit", "D001", "--format", shape)
+    assert (code, reply["status"]) == (0, "ok")
+    assert "faulty" not in reply
+    assert "faulty_outline" not in reply
+    code, reply = cli("record", "show", "auth", "--unit", "D002", "--format", shape)
     assert (code, reply["status"]) == (0, "partial")
-    assert list(reply["units"]) == ["D001"]
-    assert reply["faulty"] == {"D002": {"problems": reply["faulty"]["D002"]["problems"], "repair": "by_hand"}}
+    assert list(reply["faulty"]) == ["D002"]
+    assert "faulty_outline" not in reply
     code, reply = cli("record", "show", "auth")
     assert (code, reply["status"]) == (0, "partial")
     assert list(reply["faulty"]) == ["D002"]

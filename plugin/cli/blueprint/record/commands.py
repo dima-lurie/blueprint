@@ -9,6 +9,7 @@ from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.outline import store as outlines
+from blueprint.outline.model import Outline
 from blueprint.record import store
 from blueprint.record.coverage import cover
 from blueprint.record.faults import answered
@@ -17,7 +18,7 @@ from blueprint.record.text import flat_text, outline_text
 from blueprint.record.validation import issues_of
 from blueprint.shared import repo
 from blueprint.topics.model import TYPES, TypeName
-from blueprint.unit.store import Faulty, Units, check_numbers, read_units, unit_numbers
+from blueprint.unit.store import Faulty, check_numbers, read_units, unit_numbers
 
 SCHEMA_COMMAND = "blueprint record schema"
 SCHEMA = Usage(f"{SCHEMA_COMMAND} [--type <name>]...", lists=frozenset({"type"}))
@@ -118,33 +119,29 @@ def show(args: list[str]) -> dict[str, object] | Partial:
         loaded = store.load(root, short_name)
         present = unit_numbers(folder)
         asked = wanted_units(parsed.lists["unit"], present, folder)
-        # Coverage counts every unit of the record, also when --unit narrows the units returned.
-        every = read_units(folder, present)
-        outline = outlines.read_outline(folder, loaded.types)
-    units = Units(
-        {number: every.sound[number] for number in asked if number in every.sound},
-        {number: every.faulty[number] for number in asked if number in every.faulty},
-    )
-    coverage = cover(outlines.places_of(outline, loaded.types), every.sound)
+        # With --unit the reply is about the units asked for: no other file is read, and none makes it partial.
+        units = read_units(folder, asked)
+        outline = Outline() if flat else outlines.read_outline(folder, loaded.types)
     shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
-    shown |= coverage.misplaced_fields(short_name, isinstance(outline, Faulty))
-    if shape is Format.TEXT:
-        faulty = list(units.faulty)
-        shown["text"] = (
-            flat_text(loaded, units.sound, faulty)
-            if flat
-            else outline_text(loaded, coverage, faulty, outline_faulty=isinstance(outline, Faulty))
-        )
+    stored = {"units": {number: unit.stored() for number, unit in units.sound.items()}}
+    faulty = list(units.faulty)
+    if flat:
+        shown |= {"text": flat_text(loaded, units.sound, faulty)} if shape is Format.TEXT else stored
     else:
-        shown |= {"units": {number: unit.stored() for number, unit in units.sound.items()}} | coverage.outline_fields()
-    # Every faulty unit is named, since the coverage leaves it out also when --unit narrows the units returned.
-    # What a file holds can be large, so it is returned only for a unit asked for by name; the outline is small.
+        coverage = cover(outlines.places_of(outline, loaded.types), units.sound)
+        shown |= coverage.misplaced_fields(short_name, isinstance(outline, Faulty))
+        shown |= (
+            {"text": outline_text(loaded, coverage, faulty, outline_faulty=isinstance(outline, Faulty))}
+            if shape is Format.TEXT
+            else stored | coverage.outline_fields()
+        )
+    # What a unit's file holds can be large, so it is returned only for a unit asked for by name; the outline is small.
     return answered(
         shown,
         short_name,
-        every,
+        units,
         outline,
-        content_of=frozenset(units.faulty) if flat else frozenset(),
+        content_of=frozenset(faulty) if flat else frozenset(),
         outline_content=True,
     )
 

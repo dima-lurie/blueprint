@@ -496,6 +496,9 @@ def test_a_write_while_the_outline_is_faulty_is_partial_whether_the_unit_is_plac
     assert "faulty" not in reply
     assert reply["hint"].startswith("D001 was created. ")
     assert "`blueprint outline revise auth`" in reply["hint"]
+    # The reason given is the one true of a write, which returns nothing that is missing or misplaced.
+    assert "a unit placed in a section it declares is refused until then" in reply["hint"]
+    assert "missing or misplaced" not in reply["hint"]
     code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("other") | place)
     assert (code, reply["status"]) == (0, "partial")
     assert reply["hint"].startswith("D001 was revised. ")
