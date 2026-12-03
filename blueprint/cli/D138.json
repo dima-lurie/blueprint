@@ -1,0 +1,7 @@
+{
+  "id": "D138.01",
+  "title": "An implementer given the units sees nothing about how it was done before",
+  "statement": "The units can be given to an implementer without their links.",
+  "why": "The implementer then sees what must be true, and nothing about how it was done before.",
+  "of": "D137"
+}

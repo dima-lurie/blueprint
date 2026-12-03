@@ -1,0 +1,7 @@
+{
+  "id": "D127.01",
+  "title": "The past is built from git, and nothing of it is stored in the record",
+  "statement": "The CLI builds the list of past decisions from git, including the tree of units that were merged or split. Nothing of the past is stored in the record. It needs the full git history.",
+  "why": "The record holds the current state, and a unit's file keeps its name, so the git log of the file is its history.",
+  "of": "D126"
+}

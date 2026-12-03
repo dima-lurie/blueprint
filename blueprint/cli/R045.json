@@ -1,0 +1,7 @@
+{
+  "id": "R045.01",
+  "title": "LangGraph",
+  "statement": "The workflow would run on LangGraph, as the driver of the session or as a library.",
+  "why": "As the driver it would call the model itself, so Blueprint would stop being a Claude Code plugin and lose the interactive session. As a library it is a large dependency that would replace only the choice of the next step.",
+  "of": "D122"
+}

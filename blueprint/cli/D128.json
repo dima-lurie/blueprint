@@ -1,0 +1,8 @@
+{
+  "id": "D128.01",
+  "title": "The CLI hands out the rules and takes the verdict from the judge itself",
+  "statement": "The CLI hands the judge the list of rules and the unit, and takes the verdict from the judge itself. A failed verdict comes back to the agent as a hint.",
+  "why": "The main agent then never relays the verdict, and the rules have one home.",
+  "topic": "interface",
+  "section": "workflow"
+}

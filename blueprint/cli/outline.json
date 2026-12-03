@@ -34,6 +34,21 @@
       "topic": "interface",
       "section": "validate",
       "description": "Checking a record as it stands on disk: what record validate reports and how, and what the check of a pull request runs."
+    },
+    {
+      "topic": "interface",
+      "section": "workflow",
+      "description": "What the CLI does for a skill's session: the workflow graph and its beats, the calls of a session, the judge and the build."
+    },
+    {
+      "topic": "data",
+      "section": "session",
+      "description": "The session folder: the brief and the log, where they live and what they hold."
+    },
+    {
+      "topic": "data",
+      "section": "links",
+      "description": "The links from a unit to the code that implements it: links files, anchors and their states."
     }
   ],
   "not_applicable": []

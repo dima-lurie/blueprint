@@ -1,0 +1,8 @@
+{
+  "id": "D120.01",
+  "title": "A beat's definition of done lives in the graph",
+  "statement": "The CLI states a beat's definition of done in the reply that names the beat's file, and checks it before it names the next beat. The beat's file says how to do the work; the graph says when it is finished. The CLI enforces the order.",
+  "why": "A beat is then finished when its check passes, not when the agent says so.",
+  "topic": "interface",
+  "section": "workflow"
+}
