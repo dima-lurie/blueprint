@@ -1,0 +1,24 @@
+{
+  "name": "Blueprint",
+  "short_name": "blueprint",
+  "types": [
+    "system"
+  ],
+  "status": "planned",
+  "parent": null,
+  "components": [
+    "judge",
+    "reviewer",
+    "check",
+    "implement",
+    "build",
+    "design",
+    "cli"
+  ],
+  "schema_version": 1,
+  "next_number": {
+    "D": 1,
+    "C": 1,
+    "R": 1
+  }
+}

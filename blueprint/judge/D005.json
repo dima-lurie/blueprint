@@ -1,0 +1,7 @@
+{
+  "id": "D005.01",
+  "title": "The CLI hands the judge the rules and the unit",
+  "statement": "The judge asks the CLI for what it is to judge and gets the list of rules and the unit. It is given nothing else of the record or the session.",
+  "why": "The rules have one home, the CLI, and are not restated in the judge's instructions.",
+  "topic": "flow"
+}
