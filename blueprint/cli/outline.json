@@ -29,6 +29,11 @@
       "topic": "interface",
       "section": "outline",
       "description": "A record's outline: its own sections and not-applicable marks, where a unit sits, coverage, and how record show lays the record out."
+    },
+    {
+      "topic": "interface",
+      "section": "validate",
+      "description": "Checking a record as it stands on disk: what record validate reports and how, and what the check of a pull request runs."
     }
   ],
   "not_applicable": []

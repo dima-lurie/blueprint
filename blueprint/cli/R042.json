@@ -1,0 +1,7 @@
+{
+  "id": "R042.01",
+  "title": "A loop check between records now",
+  "statement": "Validation would report a record that is its own ancestor.",
+  "why": "It is a rule of a design still to come: the links between records are to be one graph, held in one place.",
+  "of": "D112"
+}

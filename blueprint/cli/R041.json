@@ -1,0 +1,7 @@
+{
+  "id": "R041.01",
+  "title": "Requiring both sides to agree now",
+  "statement": "Validation would report a parent and a component list that do not agree.",
+  "why": "The fault could not be repaired through the CLI.",
+  "of": "D112"
+}

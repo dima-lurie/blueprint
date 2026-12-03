@@ -1,0 +1,8 @@
+{
+  "id": "D113.01",
+  "title": "The verb is validate",
+  "statement": "The command is `record validate`. The word check is kept for the step that compares code with a record.",
+  "why": "Two things with one name would be confused.",
+  "topic": "interface",
+  "section": "validate"
+}
