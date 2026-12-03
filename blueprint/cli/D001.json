@@ -2,6 +2,6 @@
   "id": "D001.01",
   "title": "The CLI owns the bookkeeping of records; the skills do the judgement",
   "statement": "The CLI is a program bundled with the plugin. It owns the bookkeeping of records, their checks and their anchors. The skills that call it do the judgement work.",
-  "why": "Defining the document is the job of the CLI, and the model keeps the judgement.",
+  "why": "Bookkeeping is mechanical, so a deterministic program does it, the same way every time. Judgement is what a model is for.",
   "topic": "purpose"
 }

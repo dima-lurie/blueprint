@@ -1,7 +1,7 @@
 {
   "id": "R007.01",
-  "title": "Partial for record validate when a broken file hides other checks",
-  "statement": "`record validate` would answer `partial` when a file it cannot read keeps it from running other checks.",
-  "why": "It would say again what `valid` says.",
-  "of": "D012"
+  "title": "An exit number of its own for partial",
+  "statement": "A partial reply would have its own exit number, as rsync and `terraform plan -detailed-exitcode` have.",
+  "why": "They have no body to say it in. Here every caller reads the JSON.",
+  "of": "D018"
 }

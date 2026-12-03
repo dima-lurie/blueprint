@@ -1,7 +1,7 @@
 {
   "id": "R006.01",
-  "title": "An ok reply with the faulty files as a warning field",
-  "statement": "The reply would stay `ok` and name the faulty files in a field of their own, the common practice for a side observation.",
-  "why": "The agent has to notice the field, which is what the partial status replaces.",
-  "of": "D011"
+  "title": "Partial for record validate when a broken file hides other checks",
+  "statement": "`record validate` would answer `partial` when a file it cannot read keeps it from running other checks.",
+  "why": "It would say again what `valid` says.",
+  "of": "D012"
 }
