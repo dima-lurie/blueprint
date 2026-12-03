@@ -94,7 +94,7 @@ def misplaced_fix(short_name: str, number: str, problem: PlaceProblem, outline_f
         # Only the types' places count while the outline is faulty: the unit may sit in a section it declares.
         return (
             f"Its place may be right: {OUTLINE_FILE} is faulty, so only the places the record's types give count. "
-            f"Repair the outline first (`faulty_outline` says how); move {number} only if it is still listed here."
+            f"Repair the outline first (the hint says how); move {number} only if it is still listed here."
         )
     fix = (
         f"It covers nothing. Send all its fields, with a topic and a section the record allows or neither, "

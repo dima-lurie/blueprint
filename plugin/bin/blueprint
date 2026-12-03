@@ -11,7 +11,7 @@ done
 root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
 
 refuse() {
-  printf '{"ok": false, "error": "environment", "message": "%s", "hint": "%s", "next": []}\n' "$1" "$2"
+  printf '{"status": "failed", "error": "environment", "message": "%s", "hint": "%s", "next": []}\n' "$1" "$2"
   exit 1
 }
 

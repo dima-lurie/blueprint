@@ -29,7 +29,7 @@ def blueprint(
 def test_the_command_runs_by_name_from_any_folder(tmp_path):
     result = blueprint("status", "show", path=os.environ["PATH"], cwd=tmp_path)
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["ok"] is True
+    assert json.loads(result.stdout)["status"] == "ok"
 
 
 def test_standard_input_reaches_the_command(tmp_path):
@@ -51,7 +51,8 @@ def test_without_uv_the_reply_is_an_environment_error():
     result = blueprint("status", "show", path=SYSTEM_PATH)
     reply = json.loads(result.stdout)
     assert result.returncode == 1
-    assert set(reply) == {"ok", "error", "message", "hint", "next"}
+    assert set(reply) == {"status", "error", "message", "hint", "next"}
+    assert reply["status"] == "failed"
     assert reply["error"] == "environment"
     assert "install uv" in reply["hint"]
 
@@ -80,7 +81,7 @@ def test_the_command_runs_through_a_symlink(tmp_path):
         text=True,
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["ok"] is True
+    assert json.loads(result.stdout)["status"] == "ok"
 
 
 def test_a_lock_out_of_step_with_the_script_is_refused_not_rewritten(tmp_path):
@@ -127,4 +128,4 @@ def test_claude_code_puts_the_plugin_bin_folder_on_the_path(tmp_path):
         timeout=180,
     )
     assert result.returncode == 0, result.stderr
-    assert '"ok": true' in result.stdout
+    assert '"status": "ok"' in result.stdout

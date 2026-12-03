@@ -98,13 +98,17 @@ def test_a_mark_on_a_section_is_carried_by_the_section(auth, cli):
     assert missing(reply) == ["purpose", "scope", "interface", "data"]
 
 
-def test_coverage_counts_every_unit_when_unit_names_some(auth, cli):
+def test_units_named_with_unit_come_without_the_coverage(repo, auth, cli):
     made(cli, "D", "one", topic="purpose")
     made(cli, "D", "two")
-    reply = shown(cli, "--unit", "D002")
-    assert list(reply["units"]) == ["D002"]
-    assert places(reply)["purpose"] == ["D001"]
-    assert "purpose" not in missing(reply)
+    edit_record(repo, next_number={"D": 4, "C": 1, "R": 1})
+    add_unit(repo, "D003", topic="flow")
+    # The reply is about the units asked for: the outline, what is missing and what is misplaced are the record's.
+    reply = shown(cli, "--unit", "D002", "--unit", "D003")
+    assert set(reply) == {"status", "record", "folder", "units", "next"}
+    assert list(reply["units"]) == ["D002", "D003"]
+    assert reply["status"] == "ok"
+    assert list(shown(cli)["misplaced"]) == ["D003"]
 
 
 @pytest.mark.parametrize(
@@ -154,9 +158,13 @@ def test_a_faulty_outline_is_reported_and_the_outline_is_the_one_the_types_give(
     made(cli, "D", "two", topic="purpose")
     outline_file(repo).write_text(text)
     reply = shown(cli)
+    assert reply["status"] == "partial"
     faulty = reply["faulty_outline"]
     assert problem in faulty["problems"]
-    assert "outline revise auth" in faulty["fix"]
+    assert "fix" not in faulty
+    assert "outline.json is faulty" in reply["hint"]
+    assert "since what is missing or misplaced may change" in reply["hint"]
+    assert "`blueprint outline revise auth`" in reply["hint"]
     assert faulty["content"] == (text if text == "{" else json.loads(text))
     assert list(reply["units"]) == ["D001", "D002"]
     assert "interface / retries" not in places(reply)
@@ -171,7 +179,7 @@ def test_the_text_form_names_what_is_misplaced_and_a_faulty_outline_in_fields(re
     outline_file(repo).write_text("[]")
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "text", "misplaced", "faulty_outline", "next"}
+    assert set(reply) == {"status", "record", "folder", "text", "misplaced", "faulty_outline", "hint", "next"}
 
 
 @pytest.mark.parametrize(
@@ -198,19 +206,12 @@ def test_the_fix_of_a_misplaced_unit_while_the_outline_is_faulty_says_to_repair_
     cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
     made(cli, "D", "placed", topic="interface", section="retries")
     outline_file(repo).write_text(outline_file(repo).read_text().replace("{", '{"extra": 1, ', 1))
-    fix = shown(cli)["misplaced"]["D001"]["fix"]
-    assert fix.startswith("Its place may be right: outline.json is faulty")
-    assert "unit revise" not in fix
-
-
-@pytest.mark.parametrize("kind", ["folder", "dangling link"])
-def test_an_outline_file_that_is_not_a_file_is_a_faulty_outline(repo, auth, cli, kind):
-    if kind == "folder":
-        outline_file(repo).mkdir()
-    else:
-        outline_file(repo).symlink_to(repo / "nowhere.json")
     reply = shown(cli)
-    assert reply["faulty_outline"]["problems"] == f"{outline_file(repo)} is not a file"
+    fix = reply["misplaced"]["D001"]["fix"]
+    assert fix.startswith("Its place may be right: outline.json is faulty")
+    assert "the hint says how" in fix
+    assert "unit revise" not in fix
+    assert "`blueprint outline revise auth`" in reply["hint"]
 
 
 def test_the_units_of_one_place_are_listed_by_kind_and_number(auth, cli):

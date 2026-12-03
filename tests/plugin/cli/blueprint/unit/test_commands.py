@@ -232,10 +232,13 @@ def test_a_faulty_unit_file_does_not_block_a_write_and_is_named_in_its_reply(rep
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     unit_file(repo, "D001").write_text("{")
     code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("other"))
-    assert code == 0, reply
+    # Partial on a write means written: a write that did not happen is always failed.
+    assert (code, reply["status"]) == (0, "partial")
     assert reply["unit"]["id"] == "D002.01"
+    assert unit_file(repo, "D002").exists()
     assert list(reply["faulty"]) == ["D001"]
     assert "content" not in reply["faulty"]["D001"]
+    assert reply["hint"].startswith("D002 was created. ")
 
 
 def test_revise_repairs_each_of_several_faulty_units_and_keeps_its_id(repo, auth, cli):
@@ -243,11 +246,13 @@ def test_revise_repairs_each_of_several_faulty_units_and_keeps_its_id(repo, auth
     add_unit(repo, "D001", id="D001.04", title="x" * 100)
     add_unit(repo, "D002", why="")
     code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("short"))
-    assert code == 0, reply
+    assert (code, reply["status"]) == (0, "partial")
     assert reply["unit"]["id"] == "D001.04"
     assert list(reply["faulty"]) == ["D002"]
+    assert reply["hint"].startswith("D001 was revised. ")
+    # The repair of the last faulty file answers ok: nothing is faulty after it.
     code, reply = cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("also short"))
-    assert code == 0, reply
+    assert (code, reply["status"]) == (0, "ok")
     assert "faulty" not in reply
     _, shown = cli("record", "show", "auth")
     assert list(shown["units"]) == ["D001", "D002"]
@@ -321,7 +326,7 @@ def test_processes_creating_units_at_once_get_different_numbers(repo, auth):
     ]
     out = [process.communicate()[0] for process in running]
     replies = [parse_reply(line) for text in out for line in text.splitlines(keepends=True)]
-    assert all(reply["ok"] for reply in replies), replies
+    assert all(reply["status"] == "ok" for reply in replies), replies
     assert sorted(reply["unit"]["id"] for reply in replies) == [f"D{n:03}.01" for n in range(1, 31)]
     assert counters(repo)["D"] == 31
 
@@ -478,3 +483,46 @@ def test_a_unit_is_written_under_the_record_folders_lock(repo, auth, cli, monkey
     code, reply = cli("unit", verb, "auth", *flags, stdin=titled("placed", topic="data"))
     assert code == 0, reply
     assert seen == [True]
+
+
+@pytest.mark.parametrize("place", [{}, {"topic": "purpose"}])
+def test_a_write_while_the_outline_is_faulty_is_partial_whether_the_unit_is_placed_or_not(repo, auth, cli, place):
+    outline_file(repo).write_text("{")
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | place)
+    assert (code, reply["status"]) == (0, "partial")
+    assert unit_file(repo, "D001").exists()
+    # What the outline's file holds comes with `record show`, not with every write.
+    assert reply["faulty_outline"] == {"problems": reply["faulty_outline"]["problems"]}
+    assert "faulty" not in reply
+    assert reply["hint"].startswith("D001 was created. ")
+    assert "`blueprint outline revise auth`" in reply["hint"]
+    # The reason given is the one true of a write, which returns nothing that is missing or misplaced.
+    assert "a unit placed in a section it declares is refused until then" in reply["hint"]
+    assert "missing or misplaced" not in reply["hint"]
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("other") | place)
+    assert (code, reply["status"]) == (0, "partial")
+    assert reply["hint"].startswith("D001 was revised. ")
+
+
+def test_the_hint_of_a_partial_reply_is_in_the_order_of_repair(repo, auth, cli):
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="x" * 100)
+    unit_file(repo, "D002").write_text("{")
+    outline_file(repo).write_text("{")
+    _, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    hint = reply["hint"]
+    # A faulty outline refuses a unit placed in a section it declares, so it is repaired before the units.
+    order = [hint.index(part) for part in ("D003 was created.", "outline.json is faulty", "`revise`:", "`by_hand`:")]
+    assert order == sorted(order)
+    assert set(reply) == {"status", "unit", "folder", "faulty_outline", "faulty", "hint", "next"}
+
+
+def test_revise_that_repairs_the_only_faulty_unit_over_a_faulty_outline_names_only_the_outline(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="x" * 100)
+    outline_file(repo).write_text("{")
+    code, reply = cli("unit", "revise", "auth", "--unit", "D001", stdin=titled("short"))
+    assert (code, reply["status"]) == (0, "partial")
+    assert "faulty" not in reply
+    assert list(reply["faulty_outline"]) == ["problems"]
+    assert "A unit in `faulty`" not in reply["hint"]

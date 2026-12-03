@@ -3,7 +3,16 @@ import json
 import pytest
 
 from blueprint.unit.model import UNIT_NUMBER_SHAPE
-from tests.plugin.cli.blueprint.support import AUTH, COUNTERS, UNIT, add_unit, edit_record, record_file, unit_file
+from tests.plugin.cli.blueprint.support import (
+    AUTH,
+    COUNTERS,
+    UNIT,
+    add_unit,
+    edit_record,
+    outline_file,
+    record_file,
+    unit_file,
+)
 
 
 def test_a_created_record_is_returned_by_show(repo, cli):
@@ -93,7 +102,8 @@ def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     code, reply = cli("record", "show", "auth", *flags)
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "units", "outline", "missing", "next"}
+    assert set(reply) == {"status", "record", "folder", "units", "outline", "missing", "next"}
+    assert reply["status"] == "ok"
     assert reply["units"] == {"D001": {"id": "D001.01"} | UNIT}
 
 
@@ -101,7 +111,7 @@ def test_the_text_format_replaces_the_units_with_text(repo, cli):
     cli("record", "create", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"ok", "record", "folder", "text", "next"}
+    assert set(reply) == {"status", "record", "folder", "text", "next"}
     assert reply["text"] == "auth: Sign-in (planned)\n\nMissing: purpose, scope, interface, interface / failure, data"
 
 
@@ -113,16 +123,23 @@ def test_an_unknown_format_is_refused_with_the_list(repo, cli, shape):
     assert "json, text" in reply["hint"]
 
 
-def test_only_the_units_returned_are_checked(repo, cli):
+@pytest.mark.parametrize("shape", ["json", "text"])
+def test_only_the_files_of_the_units_asked_for_make_the_reply_partial(repo, cli, shape):
     cli("record", "create", stdin=AUTH)
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001")
     unit_file(repo, "D002").write_text("{}")
-    code, reply = cli("record", "show", "auth", "--unit", "D001")
-    assert code == 0, reply
-    assert "faulty" not in reply
+    outline_file(repo).write_text("{")
+    # Nothing in the reply was computed from D002 or the outline: the unit asked for came back whole.
+    code, reply = cli("record", "show", "auth", "--unit", "D001", "--format", shape)
+    assert (code, reply["status"]) == (0, "ok")
+    assert set(reply) == {"status", "record", "folder", "units" if shape == "json" else "text", "next"}
+    code, reply = cli("record", "show", "auth", "--unit", "D002", "--format", shape)
+    assert (code, reply["status"]) == (0, "partial")
+    assert list(reply["faulty"]) == ["D002"]
+    assert "faulty_outline" not in reply
     code, reply = cli("record", "show", "auth")
-    assert code == 0, reply
+    assert (code, reply["status"]) == (0, "partial")
     assert list(reply["faulty"]) == ["D002"]
 
 
@@ -179,3 +196,18 @@ def test_an_extra_argument_is_refused(repo, cli, argv):
     code, reply = cli(*argv, stdin=AUTH)
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "Unexpected argument" in reply["message"]
+
+
+@pytest.mark.parametrize("shape", ["json", "text"])
+def test_with_unit_no_file_but_those_of_the_units_asked_for_is_read(repo, cli, shape):
+    cli("record", "create", stdin=AUTH)
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001")
+    add_unit(repo, "D002")
+    # Neither can be read at all: a call that read them would be refused as environment.
+    unit_file(repo, "D002").chmod(0)
+    outline_file(repo).mkdir()
+    code, reply = cli("record", "show", "auth", "--unit", "D001", "--format", shape)
+    assert (code, reply["status"]) == (0, "ok")
+    code, reply = cli("record", "show", "auth", "--format", shape)
+    assert (code, reply["error"]) == (1, "environment")

@@ -1,11 +1,12 @@
 import sys
+from dataclasses import replace
 
 from blueprint.cli import crash
 from blueprint.cli.index import COMMANDS, next_actions
-from blueprint.cli.reply import ErrorCode, Failure, Ok, RefusalError, Reply, to_json
+from blueprint.cli.reply import ErrorCode, Failure, Ok, Partial, RefusalError, Reply, to_json
 
 
-def dispatch(argv: list[str]) -> Ok:
+def dispatch(argv: list[str]) -> Ok | Partial:
     # A command is its first two words, matched exactly; the arguments after them go to the command's parser.
     command = COMMANDS.get((argv[0], argv[1])) if len(argv) >= 2 else None
     if command is None:
@@ -15,7 +16,10 @@ def dispatch(argv: list[str]) -> Ok:
             f"There is no command named {given!r}." if argv else "No command was given.",
             f"Run one of: {', '.join(command.spelling for command in COMMANDS.values())}.",
         )
-    return Ok(command.run(argv[2:]), next_actions())
+    answer = command.run(argv[2:])
+    if isinstance(answer, Partial):
+        return replace(answer, next=next_actions())
+    return Ok(answer, next_actions())
 
 
 def internal_error(exc: Exception, argv: list[str]) -> Failure:
@@ -43,4 +47,5 @@ def main(argv: list[str]) -> int:
         reply = internal_error(exc, argv)
         text = to_json(reply)
     sys.stdout.write(text + "\n")
-    return 0 if isinstance(reply, Ok) else 1
+    # A partial reply is one the caller can use, so it does not stop a chain of commands.
+    return 1 if isinstance(reply, Failure) else 0

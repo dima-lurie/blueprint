@@ -25,10 +25,8 @@ def fix(short_name: str) -> str:
 
 def read_outline(folder: Path, types: list[TypeName]) -> Outline | Faulty:
     path = outline_file(folder)
-    if not path.exists() and not path.is_symlink():
+    if not path.exists():
         return Outline()
-    if not path.is_file():
-        return Faulty(f"{path} is not a file", None)
     data = path.read_bytes()
     try:
         # Strict, from the text, as for record.json and the units.
@@ -45,13 +43,6 @@ def read_outline(folder: Path, types: list[TypeName]) -> Outline | Faulty:
 def places_of(outline: Outline | Faulty, types: list[TypeName]) -> Places:
     # A faulty outline does not block the record: its places are then those its types give it.
     return required_places(types) if isinstance(outline, Faulty) else applied(types, outline)
-
-
-def faulty_fields(outline: Outline | Faulty, short_name: str) -> dict[str, object]:
-    # The file is small, and the agent needs what it holds to repair it.
-    if not isinstance(outline, Faulty):
-        return {}
-    return {"faulty_outline": {"problems": outline.problems, "fix": fix(short_name), "content": outline.content}}
 
 
 def write_outline(folder: Path, outline: Outline) -> None:

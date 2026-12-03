@@ -44,7 +44,7 @@ def test_a_unit_file_that_does_not_fit_the_model_is_named_as_faulty_when_read(re
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     unit_file(repo, "D001").write_text(text)
     code, reply = cli("record", "show", "auth")
-    assert code == 0, reply
+    assert (code, reply["status"]) == (0, "partial")
     assert reply["units"] == {}
     assert list(reply["faulty"]) == ["D001"]
     assert named in reply["faulty"]["D001"]["problems"]
@@ -75,11 +75,21 @@ def test_a_faulty_unit_comes_with_what_its_file_holds_and_how_to_repair_it(repo,
     add_unit(repo, "D003", id="D003")
     _, reply = cli("record", "show", "auth")
     faulty = reply["faulty"]
-    assert "`blueprint unit revise auth --unit D001`" in faulty["D001"]["fix"]
-    assert "`blueprint record show auth --unit D001`" in faulty["D001"]["fix"]
-    for number in ("D002", "D003"):
-        assert "by hand" in faulty[number]["fix"]
-        assert "unit revise" not in faulty[number]["fix"]
+    assert {number: unit["repair"] for number, unit in faulty.items()} == {
+        "D001": "revise",
+        "D002": "by_hand",
+        "D003": "by_hand",
+    }
+    assert all("fix" not in unit for unit in faulty.values())
+    # The hint says once what each kind of repair is, the one the agent does before the one it hands on.
+    revise, by_hand = reply["hint"].split("A unit in `faulty` with repair ")[1:]
+    assert revise.startswith("`revise`:")
+    assert "`blueprint record show auth --unit <number>`" in revise
+    assert "`blueprint unit revise auth --unit <number>`" in revise
+    assert by_hand.startswith("`by_hand`: Tell the user")
+    # D002 holds no id and D003 one without a revision; the sentence also covers an id of another unit.
+    assert "its id cannot be read or names another unit" in by_hand
+    assert "unit revise" not in by_hand
     # What a file holds comes only for a unit asked for by name.
     assert all("content" not in unit for unit in faulty.values())
     _, reply = cli("record", "show", "auth", "--unit", "D001", "--unit", "D002")
@@ -91,7 +101,9 @@ def test_a_record_with_no_faulty_unit_says_nothing_about_faulty_ones(repo, cli):
     cli("record", "create", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     _, reply = cli("record", "show", "auth")
+    assert reply["status"] == "ok"
     assert "faulty" not in reply
+    assert "hint" not in reply
 
 
 def test_a_hand_written_file_with_explicit_null_of_is_read_as_no_of(repo, cli):

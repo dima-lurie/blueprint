@@ -1,8 +1,14 @@
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 
 from pydantic import ValidationError
+
+
+class Status(StrEnum):
+    OK = "ok"
+    PARTIAL = "partial"
+    FAILED = "failed"
 
 
 class ErrorCode(StrEnum):
@@ -29,7 +35,17 @@ class RefusalError(Exception):
         self.hint = hint
 
 
-ENVELOPE_KEYS = frozenset({"ok", "error", "message", "hint", "next"})
+# "ok" was the envelope's first name; it stays reserved so that no command brings it back as a field.
+ENVELOPE_KEYS = frozenset({"status", "ok", "error", "message", "hint", "next"})
+# The fields that say why a reply is partial: a partial reply has one of them, and an ok reply has neither.
+CAUSE_KEYS = frozenset({"faulty", "faulty_outline"})
+
+
+def check_fields(fields: dict[str, object]) -> None:
+    clash = sorted(ENVELOPE_KEYS & fields.keys())
+    if clash:
+        msg = f"a command's fields use envelope names: {clash}"
+        raise ValueError(msg)
 
 
 @dataclass(frozen=True)
@@ -38,9 +54,24 @@ class Ok:
     next: list[NextAction]
 
     def __post_init__(self) -> None:
-        clash = sorted(ENVELOPE_KEYS & self.fields.keys())
-        if clash:
-            msg = f"a command's fields use envelope names: {clash}"
+        check_fields(self.fields)
+        cause = sorted(CAUSE_KEYS & self.fields.keys())
+        if cause:
+            msg = f"a reply that names a faulty file is partial, not ok: {cause}"
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True)
+class Partial:
+    # What a command returns, in place of its fields, when a file it used is still faulty.
+    fields: dict[str, object]
+    hint: str
+    next: list[NextAction] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        check_fields(self.fields)
+        if not any(self.fields.get(key) for key in CAUSE_KEYS) or not self.hint:
+            msg = "a partial reply names a faulty file and has a hint"
             raise ValueError(msg)
 
 
@@ -52,17 +83,19 @@ class Failure:
     next: list[NextAction]
 
 
-type Reply = Ok | Failure
+type Reply = Ok | Partial | Failure
 
 
 def to_json(reply: Reply) -> str:
     next_actions = [asdict(action) for action in reply.next]
     match reply:
         case Ok():
-            body = {"ok": True, **reply.fields, "next": next_actions}
+            body = {"status": Status.OK, **reply.fields, "next": next_actions}
+        case Partial():
+            body = {"status": Status.PARTIAL, **reply.fields, "hint": reply.hint, "next": next_actions}
         case Failure():
             body = {
-                "ok": False,
+                "status": Status.FAILED,
                 "error": reply.error,
                 "message": reply.message,
                 "hint": reply.hint,

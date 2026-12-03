@@ -2,13 +2,14 @@ from pydantic import ValidationError
 
 from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
-from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
+from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.outline import store
 from blueprint.outline.model import Outline, place_name
 from blueprint.outline.places import applied, problems, required_places
 from blueprint.record import store as records
 from blueprint.shared import repo
+from blueprint.shared.faults import answered
 from blueprint.topics.model import Topic, TypeName
 from blueprint.unit.model import kind_order
 from blueprint.unit.store import Faulty, read_units, unit_numbers
@@ -97,7 +98,7 @@ def held_sections(
     ]
 
 
-def revise(args: list[str]) -> dict[str, object]:
+def revise(args: list[str]) -> dict[str, object] | Partial:
     short_name = parse(args, REVISE).positional
     records.check_short_name(short_name)
     outline = written()
@@ -130,7 +131,9 @@ def revise(args: list[str]) -> dict[str, object]:
                     "that mark and with that section.",
                 )
             store.write_outline(folder, outline)
-    return {"outline": outline.stored(), "folder": str(folder)}
+    # The outline just written is sound, whatever its file held before.
+    fields: dict[str, object] = {"outline": outline.stored(), "folder": str(folder)}
+    return answered(fields, short_name, units, outline, wrote=f"{store.OUTLINE_FILE} was revised.")
 
 
 COMMANDS = [

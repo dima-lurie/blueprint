@@ -270,3 +270,39 @@ def test_a_faulty_unit_files_section_that_is_not_text_still_places_it_under_its_
     code, reply = cli("outline", "revise", "auth", stdin={"not_applicable": [NO_DATA]})
     assert (code, reply["error"]) == (1, "conflict")
     assert "data has units D001" in reply["message"]
+
+
+def test_revise_with_a_faulty_unit_file_is_written_and_answers_partial_naming_it(repo, auth, cli):
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="x" * 100)
+    unit_file(repo, "D002").write_text("{")
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    # Partial on a write means written: a write that did not happen is always failed.
+    assert (code, reply["status"]) == (0, "partial")
+    assert json.loads(outline_file(repo).read_text())["declared_sections"] == [RETRIES]
+    assert {number: unit["repair"] for number, unit in reply["faulty"].items()} == {
+        "D001": "revise",
+        "D002": "by_hand",
+    }
+    assert all("content" not in unit for unit in reply["faulty"].values())
+    assert "faulty_outline" not in reply
+    assert reply["hint"].startswith("outline.json was revised. It was checked only against the files")
+
+
+def test_revise_that_repairs_a_faulty_outline_answers_ok(repo, auth, cli):
+    outline_file(repo).write_text("{")
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    assert (code, reply["status"]) == (0, "ok")
+    assert "faulty_outline" not in reply
+    assert "hint" not in reply
+
+
+def test_revise_that_repairs_a_faulty_outline_beside_a_faulty_unit_names_only_the_unit(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001", title="x" * 100)
+    outline_file(repo).write_text("{")
+    code, reply = cli("outline", "revise", "auth", stdin={"declared_sections": [RETRIES]})
+    assert (code, reply["status"]) == (0, "partial")
+    assert list(reply["faulty"]) == ["D001"]
+    assert "faulty_outline" not in reply
+    assert "outline.json is faulty" not in reply["hint"]

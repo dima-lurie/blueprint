@@ -9,7 +9,7 @@ from blueprint.cli.command import Command
 from blueprint.cli.index import COMMANDS
 from blueprint.cli.main import main
 
-FAILURE_KEYS = {"ok", "error", "message", "hint", "next"}
+FAILURE_KEYS = {"status", "error", "message", "hint", "next"}
 
 
 def not_json(constant: str) -> object:

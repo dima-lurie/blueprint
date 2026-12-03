@@ -2,6 +2,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -15,6 +16,22 @@ from blueprint.unit.model import ID_PATTERN, UNIT_NUMBER, UNIT_NUMBER_SHAPE, Uni
 class Faulty:
     problems: str
     content: object
+
+
+class Repair(StrEnum):
+    REVISE = "revise"
+    BY_HAND = "by_hand"
+
+
+def revise_fix(short_name: str, number: str) -> str:
+    return (
+        f"`blueprint record show {short_name} --unit {number}` returns what its file holds. Send all its "
+        f"fields, corrected, to `blueprint unit revise {short_name} --unit {number}`."
+    )
+
+
+def by_hand_fix(number: str) -> str:
+    return f"Tell the user that {number}.json has to be repaired by hand: its id cannot be read or names another unit."
 
 
 @dataclass(frozen=True)
@@ -56,25 +73,12 @@ class Units:
             return found
         return None
 
-    def fix(self, short_name: str, number: str) -> str:
-        if self.id_of(number) is None:
-            return f"Tell the user that {number}.json has to be repaired by hand: its id cannot be read."
-        return (
-            f"`blueprint record show {short_name} --unit {number}` returns what its file holds. Send all its "
-            f"fields, corrected, to `blueprint unit revise {short_name} --unit {number}`."
-        )
+    def repair(self, number: str) -> Repair:
+        # unit revise keeps a unit's id, so a file whose id cannot be read, or is another unit's, is out of its reach.
+        return Repair.BY_HAND if self.id_of(number) is None else Repair.REVISE
 
-    def faulty_fields(self, short_name: str, with_content: bool = False) -> dict[str, object]:
-        # What a faulty file holds can be large, so it is returned only for a unit asked for by name.
-        if not self.faulty:
-            return {}
-        return {
-            "faulty": {
-                number: {"problems": unit.problems, "fix": self.fix(short_name, number)}
-                | ({"content": unit.content} if with_content else {})
-                for number, unit in self.faulty.items()
-            }
-        }
+    def fix(self, short_name: str, number: str) -> str:
+        return by_hand_fix(number) if self.repair(number) is Repair.BY_HAND else revise_fix(short_name, number)
 
 
 def unit_file(folder: Path, number: str) -> Path:
