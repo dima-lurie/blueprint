@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import issue
-from issue import PR, CommandFailedError, GitHub, Issue, RefusalError, branch_pr, execute
+from issue import PR, CommandFailedError, GitHub, Issue, RefusalError, Step, branch_pr, execute, run_steps
 from tests.scripts.support import FakeGitHub, FakePR, clear_git_variables, git
 
 
@@ -1530,3 +1530,56 @@ def test_github_refuses_a_list_gh_cut_short(monkeypatch: pytest.MonkeyPatch) -> 
 
     with pytest.raises(RuntimeError, match="51 blockedBy, more than gh returned"):
         GitHub(Path()).blockers(47)
+
+
+def logging_step(name: str, *, refuse: bool = False, fail: bool = False) -> Step[list[str]]:
+    def check(log: list[str]) -> None:
+        log.append(f"check {name}")
+        if refuse:
+            raise RefusalError(issue.ErrorCode.OPEN_PR, name)
+
+    def apply(log: list[str]) -> None:
+        log.append(f"apply {name}")
+        if fail:
+            raise CommandFailedError(["gh"], name)
+
+    return Step(name, check=check, apply=apply)
+
+
+def test_every_check_runs_before_the_first_apply() -> None:
+    log: list[str] = []
+
+    run_steps([logging_step("a"), logging_step("b")], log)
+
+    assert log == ["check a", "check b", "apply a", "apply b"]
+
+
+def test_a_refusal_in_a_later_check_applies_nothing() -> None:
+    log: list[str] = []
+
+    with pytest.raises(RefusalError):
+        run_steps([logging_step("a"), logging_step("b", refuse=True), logging_step("c")], log)
+
+    assert log == ["check a", "check b"]
+
+
+def test_a_failing_apply_stops_the_ones_after_it() -> None:
+    log: list[str] = []
+
+    with pytest.raises(CommandFailedError):
+        run_steps([logging_step("a", fail=True), logging_step("b")], log)
+
+    assert log == ["check a", "check b", "apply a"]
+
+
+def test_a_step_may_have_only_a_check_or_only_an_apply() -> None:
+    log: list[str] = []
+    steps: list[Step[list[str]]] = [
+        Step("checked early", check=lambda log: log.append("check")),
+        logging_step("a"),
+        Step("written late", apply=lambda log: log.append("apply")),
+    ]
+
+    run_steps(steps, log)
+
+    assert log == ["check", "check a", "apply a", "apply"]
