@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "The build step writes a design session's units into the record",
+  "statement": "The build step takes the brief of a design session as its input, not the conversation, and writes the record from it.",
+  "why": "Units get their final form during design, and the brief is where they are kept.",
+  "topic": "purpose"
+}

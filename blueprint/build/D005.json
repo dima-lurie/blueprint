@@ -1,0 +1,8 @@
+{
+  "id": "D005.01",
+  "title": "Build is a skill of its own",
+  "statement": "Build stays its own skill, and is not a part of the design skill.",
+  "why": "It can then be run alone, after a resumed session or a fixed reviewer finding.",
+  "topic": "interface",
+  "section": "trigger"
+}

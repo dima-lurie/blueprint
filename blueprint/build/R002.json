@@ -1,0 +1,7 @@
+{
+  "id": "R002.01",
+  "title": "A builder agent places the units, and a reviewer reads the result",
+  "statement": "The build step would run two agents: a builder that places the units, and a reviewer.",
+  "why": "It keeps an agent whose work the CLI can do.",
+  "of": "D006"
+}

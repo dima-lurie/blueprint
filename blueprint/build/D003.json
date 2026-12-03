@@ -1,0 +1,7 @@
+{
+  "id": "D003.01",
+  "title": "Every change takes the same path",
+  "statement": "Every change to a record goes through the same build step. There is no short path for a small change.",
+  "why": "A change that holds only revisions is not thereby small, since a revision can invert a decision.",
+  "topic": "scope"
+}
