@@ -1,0 +1,7 @@
+{
+  "id": "R002.01",
+  "title": "The judge runs in the build step only",
+  "statement": "The units would be judged after the session, when they are built into the record.",
+  "why": "A failure bounces back to design after the set was approved.",
+  "of": "D012"
+}

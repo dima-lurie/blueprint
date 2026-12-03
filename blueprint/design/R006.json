@@ -1,0 +1,7 @@
+{
+  "id": "R006.01",
+  "title": "The user starts the build step too",
+  "statement": "After approving the set of units, the user would start the build step with a command.",
+  "why": "It is a second command for what was just approved.",
+  "of": "D015"
+}

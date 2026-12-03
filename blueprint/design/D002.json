@@ -1,0 +1,7 @@
+{
+  "id": "D002.01",
+  "title": "Exploring is required",
+  "statement": "A design session must explore. It may draw on anything relevant: the code, online guidance and documentation, other records.",
+  "why": "A design that draws only on the conversation has nothing to check its options against.",
+  "topic": "scope"
+}
