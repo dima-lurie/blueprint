@@ -26,9 +26,14 @@ RESPONSIBILITIES = Section(name="responsibilities", description="Which part is r
 TRIGGER = Section(name="trigger", description="When it runs, and when it must not.")
 INPUT = Section(
     name="input",
-    description="What it takes: its argument, its flags and what it reads on standard input, each with its form.",
+    description="What it takes: its arguments, its flags, what it reads on standard input and the files it reads, "
+    "each with its form.",
 )
-OUTPUT = Section(name="output", description="What it returns, and the files it writes or changes.")
+OUTPUT = Section(
+    name="output",
+    description="What it returns, and the files it writes or changes; their format belongs to the record of what "
+    "is stored.",
+)
 HANDOFF = Section(
     name="handoff",
     description="What it leaves when it ends, and where: a file whose path is passed, not a message carrying "

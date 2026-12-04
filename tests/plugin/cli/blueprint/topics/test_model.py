@@ -72,8 +72,10 @@ SECTION_TEXTS = {
     "context": "What sits outside it, and what it talks to.",
     "responsibilities": "Which part is responsible for what.",
     "trigger": "When it runs, and when it must not.",
-    "input": "What it takes: its argument, its flags and what it reads on standard input, each with its form.",
-    "output": "What it returns, and the files it writes or changes.",
+    "input": "What it takes: its arguments, its flags, what it reads on standard input and the files it reads, "
+    "each with its form.",
+    "output": "What it returns, and the files it writes or changes; their format belongs to the record of what "
+    "is stored.",
     "handoff": "What it leaves when it ends, and where: a file whose path is passed, not a message carrying "
     "its content.",
     "failure": "How it behaves when something fails or is refused, as its caller sees it: what it leaves behind, "
