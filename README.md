@@ -68,4 +68,4 @@ Reading the design, trying the CLI, or thinking of using Blueprint on your own p
 - LinkedIn: [dima-lurie](https://www.linkedin.com/in/dima-lurie/)
 - X: [@DimaLurie](https://x.com/DimaLurie)
 
-If Blueprint is useful to you, you can [buy me a coffee](https://buymeacoffee.com/dimalurie).
+If you would like to support Blueprint, you can [buy me a coffee](https://buymeacoffee.com/dimalurie).
