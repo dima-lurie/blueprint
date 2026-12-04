@@ -1,0 +1,16 @@
+{
+  "name": "The plugin",
+  "short_name": "plugin",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "parent": "blueprint",
+  "components": [],
+  "schema_version": 1,
+  "next_number": {
+    "D": 3,
+    "C": 1,
+    "R": 2
+  }
+}
