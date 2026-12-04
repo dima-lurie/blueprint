@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 
@@ -65,12 +66,14 @@ def test_a_name_two_records_hold_refuses_the_command(twice, cli, command):
     assert "renamed" in reply["hint"]
 
 
-def test_validate_without_a_name_checks_both_records_of_a_duplicated_name(twice, cli):
+def test_validate_without_a_name_sums_the_issues_of_both_records_of_a_duplicated_name(twice, cli):
+    record = json.loads((twice[0] / "record.json").read_text())
+    (twice[0] / "record.json").write_text(json.dumps(record | {"next_number": {"D": 1, "C": 1, "R": 1}}))
     (twice[1] / "D001.json").write_text("not json")
     code, reply = cli("record", "validate")
     assert code == 0, reply
     assert reply["checked"] == 3
-    assert reply["invalid"] == {"auth": {"issues": 1, "kinds": {"unit_file": 1}}}
+    assert reply["invalid"] == {"auth": {"issues": 2, "kinds": {"counter": 1, "unit_file": 1}}}
 
 
 def test_create_refuses_a_name_a_nested_record_holds(nested, cli):
@@ -78,6 +81,30 @@ def test_create_refuses_a_name_a_nested_record_holds(nested, cli):
     assert code == 1
     assert reply["error"] == "conflict"
     assert str(nested) in reply["message"]
+
+
+def test_create_never_writes_over_a_record_file_behind_a_symlinked_folder(repo, cli):
+    # The walk skips the link, so only the file at the path says the name is taken.
+    cli("record", "create", stdin=SYSTEM)
+    before = (repo / "blueprint" / "blueprint" / "record.json").read_text()
+    (repo / "blueprint" / "auth").symlink_to(repo / "blueprint" / "blueprint", target_is_directory=True)
+    code, reply = cli("record", "create", stdin=AUTH)
+    assert code == 1
+    assert reply["error"] == "conflict"
+    assert (repo / "blueprint" / "blueprint" / "record.json").read_text() == before
+
+
+def test_create_never_writes_over_a_record_file_whose_folder_differs_in_case(repo, cli):
+    cli("record", "create", stdin=AUTH)
+    upper = repo / "blueprint" / "Auth"
+    (repo / "blueprint" / "auth").rename(upper)
+    if not (repo / "blueprint" / "auth").exists():
+        pytest.skip("this filesystem tells Auth from auth")
+    before = (upper / "record.json").read_text()
+    code, reply = cli("record", "create", stdin=AUTH)
+    assert code == 1
+    assert reply["error"] == "conflict"
+    assert (upper / "record.json").read_text() == before
 
 
 def test_an_unknown_name_lists_the_records_of_the_whole_tree(nested, cli):

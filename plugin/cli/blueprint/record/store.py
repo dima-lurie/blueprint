@@ -124,7 +124,11 @@ def create(root: Path, new: NewRecord) -> RecordFile:
         next_number=dict.fromkeys(Kind, 1),
     )
     with repo.locked(root):
-        taken = tree.records(root).get(new.short_name)
+        taken = tree.records(root).get(new.short_name, [])
+        # The walk skips a symlinked folder, and a filesystem that ignores case finds Auth/ for auth:
+        # a record file already at the path is never written over.
+        if not taken and (folder / RECORD_FILE).is_file():
+            taken = [folder]
         if taken:
             raise RefusalError(
                 ErrorCode.CONFLICT,
