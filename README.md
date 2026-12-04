@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banner.svg" alt="Blueprint: a grid with two decisions locked in" width="280"></p>
+
 # Blueprint
 
 **Design decisions, each with its why, kept next to the code and checked by a CLI.**
