@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Contributing
     url: https://github.com/dima-lurie/blueprint/blob/main/CONTRIBUTING.md
-    about: Issues are not open to outside contributors yet. How to report a problem or share an idea.
+    about: How to propose something, and why pull requests are not open.

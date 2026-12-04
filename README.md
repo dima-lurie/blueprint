@@ -58,7 +58,7 @@ The repo holds two things, kept together for now.
 
 ## Contributing
 
-Issues and pull requests are not open to outside contributors yet; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Proposals are welcome as issues, through the Proposal form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Get in touch
 

@@ -1,5 +1,7 @@
 # Contributing
 
-Issues and pull requests are not open to outside contributors yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author.
+Blueprint is still being built, and its design is still moving, so it has one contributor, its author. Pull requests are not open to others.
 
-To report a problem or share an idea, get in touch through the contact details in the README's [Get in touch](README.md#get-in-touch) section.
+Proposals are welcome: open an issue with the **Proposal** form, and say what you would like Blueprint to do and why. The author reads every proposal and decides whether it joins the plan. Only the repo's collaborators comment on the author's own issues and pull requests.
+
+To get in touch another way, use the contact details in the README's [Get in touch](README.md#get-in-touch) section.
