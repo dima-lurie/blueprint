@@ -2,7 +2,7 @@
 
 # Blueprint
 
-**Design decisions, each with its why, kept next to the code and checked by a CLI.**
+**Design decisions, each with its why, kept next to the code in a record a CLI checks.**
 
 > [!WARNING]
 > # 🚧 Work in progress
