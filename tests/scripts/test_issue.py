@@ -10,7 +10,19 @@ from typing import Any
 import pytest
 
 import issue
-from issue import PR, CommandFailedError, GitHub, Issue, RefusalError, Step, branch_pr, execute, run_steps
+from issue import (
+    PR,
+    CommandFailedError,
+    Comment,
+    GitHub,
+    Issue,
+    Phase,
+    RefusalError,
+    Step,
+    branch_pr,
+    execute,
+    run_steps,
+)
 from tests.scripts.support import FakeGitHub, FakePR, clear_git_variables, git
 
 
@@ -513,6 +525,46 @@ def test_a_comment_that_only_mentions_the_mark_is_not_a_claim(world: World) -> N
     world.gh.add_comment(7, "see <!-- issue.py claim {} --> in the docs")
 
     assert issue.find_claim(world.gh, 7) is None
+
+
+# what someone without write access writes: anyone can comment on an outsider's issue, a proposal
+
+OUTSIDER_CLAIMS = [
+    issue.Claim("s-9", "2026-12-01T00:00:00Z").render(),  # well-formed: it would hold the issue
+    f"{issue.CLAIM_MARK}{{}} -->",  # malformed: it would stop every command that reads claims
+]
+
+
+@pytest.mark.parametrize("association", ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR"])
+@pytest.mark.parametrize("body", OUTSIDER_CLAIMS)
+def test_an_outsiders_claim_comment_is_not_a_claim(world: World, body: str, association: str) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    world.gh.add_comment(7, body, association)
+
+    assert world.run("list") == {"ok": True, "issues": []}
+    assert world.run("status", "7")["claim"] is None
+    assert world.run("next")["next"] == {"number": 7, "title": "issue 7"}
+    assert world.run("start", "7", "work")["ok"]
+    assert world.run("status", "7")["claim"]["session"] == "s-1"
+
+
+@pytest.mark.parametrize("body", OUTSIDER_CLAIMS)
+def test_an_outsiders_claim_comment_leaves_the_owners_claim_in_force(
+    world: World, monkeypatch: pytest.MonkeyPatch, body: str
+) -> None:
+    plan(world, 30, "Phase 1: first", [7, 8])
+    held_by_s1(world, monkeypatch)  # this session is s-2
+    world.gh.add_comment(7, body, "NONE")
+
+    assert world.run("status", "7")["claim"]["session"] == "s-1"
+    assert [e["claim"]["session"] for e in world.run("list")["issues"]] == ["s-1"]
+    [skip] = world.run("next")["skipped"]
+    assert (skip["issue"], skip["claim"]["session"]) == (7, "s-1")
+    assert world.run("start", "7", "other")["error"] == "claimed"
+    assert world.run("claim", "7")["previous"]["session"] == "s-1"
+    world.merge(world.open_pr("7-work"))
+    assert world.run("finish", "7")["ok"]
+    assert world.gh.bodies(7)[-1] == body  # left as the outsider wrote it
 
 
 # the state of the session that holds a claim
@@ -1076,6 +1128,46 @@ def test_next_refuses_a_phase_titled_otherwise(world: World, title: str) -> None
     assert result["error"] == "bad_phase_title"
     assert "#40" in result["message"]
     assert "gh issue edit 40" in result["hint"]
+
+
+def outsiders_phase(world: World, n: int, title: str) -> None:
+    """An issue filed through the Phase form by someone without write access: it has the label, no sub-issues."""
+    plan(world, n, title, [])
+    world.gh.authors[n] = "NONE"
+
+
+def test_next_passes_over_a_phase_an_outsider_filed_and_reports_it(world: World) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    outsiders_phase(world, 40, "Phase 0: mine first")
+    outsiders_phase(world, 41, "Phase 1: a second phase 1")  # would be refused as two phases with one number
+    outsiders_phase(world, 42, "Make it faster")  # would be refused as titled otherwise
+
+    result = world.run("next")
+
+    assert (result["phase"]["number"], result["next"]["number"]) == (30, 7)
+    assert [(s["issue"], s["reason"], s["author_association"]) for s in result["skipped"]] == [
+        (40, "filed_by_outsider", "NONE"),
+        (41, "filed_by_outsider", "NONE"),
+        (42, "filed_by_outsider", "NONE"),
+    ]
+    assert result["skipped"][0]["hint"].endswith("gh issue edit 40 --remove-label phase")
+
+
+def test_next_with_only_an_outsiders_phase_has_no_phase(world: World) -> None:
+    outsiders_phase(world, 40, "Phase 1: mine")
+
+    result = world.run("next")
+
+    assert (result["phase"], result["next"]) == (None, None)
+    assert [s["issue"] for s in result["skipped"]] == [40]
+
+
+@pytest.mark.parametrize("association", ["OWNER", "COLLABORATOR", "MEMBER"])
+def test_a_phase_filed_by_someone_with_write_access_is_planned_from(world: World, association: str) -> None:
+    plan(world, 30, "Phase 1: first", [7])
+    world.gh.authors[30] = association
+
+    assert world.run("next")["next"]["number"] == 7
 
 
 # list
@@ -2023,15 +2115,21 @@ PROJECT_OUTPUTS = {
 def test_github_reads_and_writes_comments(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = recorded_gh(
         monkeypatch,
-        {"api --paginate": '{"body":"first\\nline","id":11}\n{"body":"x","id":12}\n'},
+        {
+            "api --paginate": '{"author_association":"OWNER","body":"first\\nline","id":11}\n'
+            '{"author_association":"NONE","body":"x","id":12}\n'
+        },
     )
     gh = GitHub(Path())
 
-    assert gh.comments(5) == [(11, "first\nline"), (12, "x")]
+    assert gh.comments(5) == [Comment(11, "first\nline", "OWNER"), Comment(12, "x", "NONE")]
     gh.add_comment(5, "hello")
     gh.edit_comment(12, "bye")
 
-    assert calls[0] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/5/comments", "--jq", ".[] | {id, body}"]
+    assert calls[0] == [
+        "gh", "api", "--paginate", "repos/{owner}/{repo}/issues/5/comments",
+        "--jq", ".[] | {id, body, author_association}",
+    ]  # fmt: skip
     assert calls[1] == ["gh", "api", "-X", "POST", "repos/{owner}/{repo}/issues/5/comments", "-f", "body=hello"]
     assert calls[2] == ["gh", "api", "-X", "PATCH", "repos/{owner}/{repo}/issues/comments/12", "-f", "body=bye"]
 
@@ -2068,24 +2166,27 @@ def test_github_set_status_names_a_missing_option(
         GitHub(Path()).set_status(10, "Blocked")
 
 
-def test_github_reads_open_phases(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_github_reads_open_phases_with_their_authors(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = recorded_gh(
         monkeypatch,
         {
-            "issue list": """[{"number":62,"state":"OPEN","title":"Phase 2: Bootstrap"},
-                {"number":61,"state":"OPEN","title":"Phase 1: Record core"}]"""
+            "api graphql": '{"authorAssociation":"OWNER","number":62,"title":"Phase 2: Bootstrap"}\n'
+            '{"authorAssociation":"NONE","number":61,"title":"Phase 1: Mine"}\n'
         },
     )
 
     assert GitHub(Path()).open_phases() == [
-        Issue(62, "OPEN", "Phase 2: Bootstrap"),
-        Issue(61, "OPEN", "Phase 1: Record core"),
+        Phase(Issue(62, "OPEN", "Phase 2: Bootstrap"), "OWNER"),
+        Phase(Issue(61, "OPEN", "Phase 1: Mine"), "NONE"),
     ]
-    assert calls[0][3:7] == ["--label", "phase", "--state", "open"]
+    [call] = calls
+    assert call[:4] == ["gh", "api", "graphql", "--paginate"]
+    assert 'labels: ["phase"]' in next(a for a in call if a.startswith("query="))
+    assert call[-2:] == ["--jq", ".data.repository.issues.nodes[]"]
 
 
 def issue_node(n: int, title: str, comments: list[tuple[int, str]], total: int | None = None) -> str:
-    nodes = [{"databaseId": i, "body": b} for i, b in comments]
+    nodes = [{"databaseId": i, "body": b, "authorAssociation": "OWNER"} for i, b in comments]
     count = len(comments) if total is None else total
     return json.dumps({"number": n, "title": title, "comments": {"totalCount": count, "nodes": nodes}})
 
@@ -2095,7 +2196,7 @@ def test_github_reads_open_issues_with_their_comments_in_one_query(monkeypatch: 
     calls = recorded_gh(monkeypatch, {"api graphql": "\n".join(lines) + "\n"})
 
     assert GitHub(Path()).open_issues_with_comments() == [
-        (Issue(51, "OPEN", "Bootstrap"), [(301, "a claim"), (302, "later")]),
+        (Issue(51, "OPEN", "Bootstrap"), [Comment(301, "a claim", "OWNER"), Comment(302, "later", "OWNER")]),
         (Issue(52, "OPEN", "Other"), []),
     ]
     [call] = calls
@@ -2109,12 +2210,13 @@ def test_github_reads_all_comments_of_an_issue_with_more_than_one_page(monkeypat
         monkeypatch,
         {
             "api graphql": issue_node(51, "Long", [(399, "the last")], total=150) + "\n",
-            "api --paginate": '{"id": 301, "body": "a claim"}\n{"id": 399, "body": "the last"}\n',
+            "api --paginate": '{"id": 301, "body": "a claim", "author_association": "OWNER"}\n'
+            '{"id": 399, "body": "the last", "author_association": "OWNER"}\n',
         },
     )
 
     assert GitHub(Path()).open_issues_with_comments() == [
-        (Issue(51, "OPEN", "Long"), [(301, "a claim"), (399, "the last")])
+        (Issue(51, "OPEN", "Long"), [Comment(301, "a claim", "OWNER"), Comment(399, "the last", "OWNER")])
     ]
     assert calls[1][:4] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/51/comments"]
 
