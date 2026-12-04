@@ -1078,6 +1078,123 @@ def test_next_refuses_a_phase_titled_otherwise(world: World, title: str) -> None
     assert "gh issue edit 40" in result["hint"]
 
 
+# list
+
+
+def test_list_reports_each_open_issue_with_a_claim_or_a_branch(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GitHub's order is not the issues' numbers: list sorts them.
+    world.gh.issues = {11: ("CLOSED", "COMPLETED"), 10: ("OPEN", ""), 9: ("OPEN", ""), **world.gh.issues}
+    world.gh.titles[8] = "branch only"
+    held_by_s1(world, monkeypatch, 9)  # held by s-1, which is dormant; this session is s-2
+    transcript("s-1")
+    as_session(monkeypatch, "s-1")
+    assert world.run("start", "7", "work")["ok"]
+    pr = world.open_pr("7-work")
+    as_session(monkeypatch, "s-2")
+    git(world.main, "branch", "8-before-claims")
+    git(world.main, "branch", "11-closed-issue")
+
+    result = world.run("list")
+
+    assert result == {
+        "ok": True,
+        "issues": [
+            {
+                "issue": 7,
+                "title": "issue 7",
+                "claim": result["issues"][0]["claim"],
+                "branches": [
+                    {
+                        "branch": "7-work",
+                        "worktree": str(world.worktree("7-work")),
+                        "pr": {"number": pr.number, "state": "OPEN"},
+                    }
+                ],
+            },
+            {
+                "issue": 8,
+                "title": "branch only",
+                "claim": None,
+                "branches": [{"branch": "8-before-claims", "worktree": None, "pr": None}],
+            },
+            {
+                "issue": 9,
+                "title": "issue 9",
+                "claim": result["issues"][2]["claim"],
+                "branches": [{"branch": "9-work", "worktree": str(world.worktree("9-work")), "pr": None}],
+            },
+        ],
+    }
+    for entry in (result["issues"][0], result["issues"][2]):
+        assert entry["claim"] == {
+            "session": "s-1",
+            "since": entry["claim"]["since"],
+            "finished": None,
+            "yours": False,
+            "state": "dormant",
+            "last_active": "2026-12-01T10:00:00Z",
+        }
+
+
+def test_an_issue_s_branches_are_named_its_number_a_dash_and_a_slug(world: World) -> None:
+    world.gh.issues[70] = ("OPEN", "")
+    for b in ("7-a", "7-b/c", "007-x", "70-x"):
+        git(world.main, "branch", b)
+
+    assert [b["branch"] for b in world.run("status", "7")["branches"]] == ["7-a"]
+    assert [(e["issue"], [b["branch"] for b in e["branches"]]) for e in world.run("list")["issues"]] == [
+        (7, ["7-a"]),
+        (70, ["70-x"]),
+    ]
+
+
+def test_list_reads_every_claim_in_one_call(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    held_by_s1(world, monkeypatch, 7)
+    held_by_s1(world, monkeypatch, 8)
+    world.gh.calls.clear()
+    world.gh.comment_reads.clear()
+
+    assert len(world.run("list")["issues"]) == 2
+    assert world.gh.calls == ["open issues with comments"]
+    assert world.gh.comment_reads == []
+
+
+@pytest.mark.parametrize("state", ["active", "dormant", "gone"])
+def test_list_gives_the_state_of_each_holder(world: World, monkeypatch: pytest.MonkeyPatch, state: str) -> None:
+    held_by_s1(world, monkeypatch)
+    if state == "active":
+        running("s-1")
+    if state == "dormant":
+        transcript("s-1")
+
+    [entry] = world.run("list")["issues"]
+
+    assert entry["claim"]["state"] == state
+
+
+def test_list_counts_a_claim_whose_branch_is_gone(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.gh.add_comment(7, issue.Claim("s-1", "2026-11-01T00:00:00Z").render())
+
+    [entry] = world.run("list")["issues"]
+
+    assert (entry["issue"], entry["claim"]["session"], entry["branches"]) == (7, "s-1", [])
+
+
+def test_list_leaves_out_an_issue_whose_claim_is_finished(world: World) -> None:
+    world.gh.add_comment(7, issue.Claim("s-1", "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z").render())
+
+    assert world.run("list") == {"ok": True, "issues": []}
+
+
+def test_list_refuses_a_claim_comment_it_cannot_read(world: World) -> None:
+    world.gh.add_comment(7, f"{issue.CLAIM_MARK}{{}} -->")
+
+    result = world.run("list")
+
+    assert result["error"] == "bad_claim"
+    assert "#7" in result["message"]
+
+
 # finish
 
 
@@ -1724,6 +1841,7 @@ def test_a_failure_marking_the_pr_ready_leaves_the_issue_in_progress(
         (["claim", "x"], "n"),
         (["next", "extra"], None),
         (["next", "7"], None),
+        (["list", "extra"], None),
         (["ready"], None),
         (["ready", "x"], "n"),
         (["ready", "7", "extra"], None),
@@ -1964,6 +2082,41 @@ def test_github_reads_open_phases(monkeypatch: pytest.MonkeyPatch) -> None:
         Issue(61, "OPEN", "Phase 1: Record core"),
     ]
     assert calls[0][3:7] == ["--label", "phase", "--state", "open"]
+
+
+def issue_node(n: int, title: str, comments: list[tuple[int, str]], total: int | None = None) -> str:
+    nodes = [{"databaseId": i, "body": b} for i, b in comments]
+    count = len(comments) if total is None else total
+    return json.dumps({"number": n, "title": title, "comments": {"totalCount": count, "nodes": nodes}})
+
+
+def test_github_reads_open_issues_with_their_comments_in_one_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    lines = [issue_node(51, "Bootstrap", [(301, "a claim"), (302, "later")]), issue_node(52, "Other", [])]
+    calls = recorded_gh(monkeypatch, {"api graphql": "\n".join(lines) + "\n"})
+
+    assert GitHub(Path()).open_issues_with_comments() == [
+        (Issue(51, "OPEN", "Bootstrap"), [(301, "a claim"), (302, "later")]),
+        (Issue(52, "OPEN", "Other"), []),
+    ]
+    [call] = calls
+    assert call[:4] == ["gh", "api", "graphql", "--paginate"]
+    assert "-F" in call and "owner={owner}" in call and "name={repo}" in call
+    assert call[-2:] == ["--jq", ".data.repository.issues.nodes[]"]
+
+
+def test_github_reads_all_comments_of_an_issue_with_more_than_one_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recorded_gh(
+        monkeypatch,
+        {
+            "api graphql": issue_node(51, "Long", [(399, "the last")], total=150) + "\n",
+            "api --paginate": '{"id": 301, "body": "a claim"}\n{"id": 399, "body": "the last"}\n',
+        },
+    )
+
+    assert GitHub(Path()).open_issues_with_comments() == [
+        (Issue(51, "OPEN", "Long"), [(301, "a claim"), (399, "the last")])
+    ]
+    assert calls[1][:4] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/51/comments"]
 
 
 def node(n: int, state: str, title: str) -> str:
