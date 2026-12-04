@@ -77,9 +77,9 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 ## E8. The plugin's version changes only in a release PR, made by `scripts/release.py`
 
 - `uv run scripts/release.py` computes the next version from the titles on `main` since the last release (`fix` patch, `feat` minor, `!` minor before `1.0.0` and major after), files the release's issue and opens its PR. The agent runs it only when the user asks for a release.
-- Merging that PR tags the commit `blueprint--v<version>`, moves the branch `release` to it and creates the GitHub release. Users install from `release`, never from `main`.
+- Merging that PR tags the commit `blueprint--v<version>`, moves the branch `release` to it and creates the GitHub release, once the `tests` run of that commit on `main` has passed. When that run fails or does not finish within 30 minutes, nothing is tagged or published: a rerun after the tests pass makes the release, and a version whose commit is broken is skipped by hand, with a PR titled `chore(release): <next version>`. Before `1.0.0` the GitHub release is a pre-release and never Latest. Users install from `release`, never from `main`.
 - **Why:** Claude Code offers an update only when the version changes, so one bump per release gives users one update, with a number that says how much changed.
-- **Enforced by:** the check `commit-format` refuses a version change outside a `chore(release):` PR; `release.yml` does the tagging. Running the script only on request — nothing (judgement).
+- **Enforced by:** the check `commit-format` refuses a version change outside a `chore(release):` PR; `release.yml` does the tagging, after `scripts/release.py publish` has waited for the tests; the wait, the refusals and the release's flags — `tests/scripts/test_release.py`. Running the script only on request — nothing (judgement).
 
 ## E9. Work that outgrows its issue is split into sub-issues, one PR each
 

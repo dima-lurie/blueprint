@@ -1,8 +1,9 @@
-# Publishes a release when the plugin's version changes on main (issue #91, under #77): tags the commit
+# Publishes a release when the plugin's version changes on main (issue #91, under #77): waits for the run of
+# tests.yml on the same commit and stops, writing nothing, unless it passes (#238); then tags the commit
 # blueprint--v<version>, fast-forwards the branch release to it (users install from release), and creates
 # the GitHub release, whose notes are the PR titles on main since the previous tag; while the version's major
-# is 0 it is a pre-release (#198). scripts/release.py does the checks, the tag and the branch and decides
-# whether it is a pre-release; this file adds the GitHub release. A rerun is harmless.
+# is 0 it is a pre-release and never Latest (#198, #238). scripts/release.py does the checks, the tag and the
+# branch and gives the release's flags; this file adds the GitHub release. A rerun is harmless.
 # The path filter fires on any change to plugin.json; the script compares the version before and after.
 name: Release
 
@@ -11,9 +12,10 @@ on:
     branches: [main]
     paths: [plugin/.claude-plugin/plugin.json]
 
-# Push the tag and the branch, and create the release. Nothing else.
+# Push the tag and the branch, and create the release; read the runs of the tests. Nothing else.
 permissions:
   contents: write
+  actions: read
 
 # One release at a time, in push order. queue: max keeps every waiting run; the default would cancel all but
 # the newest, and a cancelled version would get no tag.
@@ -28,6 +30,8 @@ defaults:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Above the script's own limit for the tests (TESTS_LIMIT, 30 minutes), so the script, not this, stops a wait.
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -38,7 +42,9 @@ jobs:
         with:
           fetch-depth: 0  # all of main's history and every tag: the notes and the checks read them
       # The runner's python3: no setup action runs in a job that holds a write token.
-      - name: check, tag, fast-forward release
+      # Waits for the tests first: once they fail or do not finish, it refuses before it writes, and a rerun
+      # of this workflow after they pass makes the release.
+      - name: wait for the tests, check, tag, fast-forward release
         run: python3 scripts/release.py publish "$AFTER" --before "$BEFORE" | tee "$RUNNER_TEMP/release.json"
       # Text from PR titles reaches gh only through a file and quoted variables, never as shell code.
       - name: create the GitHub release
@@ -55,8 +61,8 @@ jobs:
           fi
           title=$(jq -r .title "$reply")
           jq -r .notes "$reply" >"$RUNNER_TEMP/notes.md"
-          flags=()
-          if [[ $(jq -r .prerelease "$reply") == true ]]; then
-            flags+=(--prerelease)
-          fi
+          # The script decides them: before 1.0.0, a pre-release that is never Latest.
+          # Fail closed: without its flags a 0.x release would be published as Latest.
+          jq -e '.release_flags | type == "array"' "$reply" >/dev/null || { echo "the reply has no release_flags"; exit 1; }
+          mapfile -t flags < <(jq -r '.release_flags[]' "$reply")
           gh release create "$tag" --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
