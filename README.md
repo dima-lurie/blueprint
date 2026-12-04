@@ -37,3 +37,11 @@ The repo holds two things, kept together for now.
 ## Contributing
 
 Contributions are not accepted yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author.
+
+## Get in touch
+
+Reading the design, trying the CLI, or thinking of using Blueprint on your own project? I'd like to hear from you: what is clear, what is missing, and what you would need before you used it.
+
+- Email: [dimalurie@gmail.com](mailto:dimalurie@gmail.com)
+- LinkedIn: [dima-lurie](https://www.linkedin.com/in/dima-lurie/)
+- X: [@DimaLurie](https://x.com/DimaLurie)
