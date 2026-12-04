@@ -144,8 +144,9 @@ def structure_issues(root: Path) -> dict[Path, list[Issue]]:
         found, records = folder_issues(folder)
         issues[folder] += found
         if records:
-            record = store.read_record(folder)
-            # A record file that cannot be read is an issue of its own, which names no type.
+            # A record file that cannot be read is an issue of its own, which names no type; one from a newer
+            # Blueprint is refused when that record is validated, not when another one is.
+            record = store.read_record(folder, newer_refused=False)
             if isinstance(record, RecordFile) and SYSTEM not in record.types:
                 issues[folder].append(not_a_system(folder.name, records))
     for top in tops(folders):

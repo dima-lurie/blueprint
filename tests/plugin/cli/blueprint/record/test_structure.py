@@ -1,3 +1,4 @@
+import json
 import shutil
 
 import pytest
@@ -143,3 +144,14 @@ def test_structure_issues_come_last_in_a_records_list(repo, auth, cli):
     add_unit(repo, "D001", title="")
     (repo / "blueprint" / "auth" / "notes.md").write_text("")
     assert kinds(issues(cli)) == ["counter", "unit_file", "structure"]
+
+
+def test_a_record_from_a_newer_blueprint_refuses_only_its_own_validation(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    cli("record", "create", "--under", "blueprint", stdin=SYSTEM | {"short_name": "billing"})
+    cli("record", "create", "--under", "billing", stdin=AUTH)
+    billing = repo / "blueprint" / "blueprint" / "billing" / "record.json"
+    billing.write_text(json.dumps(json.loads(billing.read_text()) | {"schema_version": 99}))
+    assert validated(cli, "auth")["valid"] is True
+    code, refused = cli("record", "validate", "billing")
+    assert (code, refused["error"]) == (1, "environment")
