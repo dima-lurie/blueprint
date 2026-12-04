@@ -268,8 +268,9 @@ def wait_for_tests(gh: "GitHub", commit: str, clock: Clock) -> WorkflowRun:
                 f"The tests of {commit[:12]} on main ended `{run.conclusion}` ({run.url}), so nothing was tagged "
                 "or published.",
                 f"If the cause is not in the code (a flaky test, a runner that failed, a cancel), rerun them with "
-                f"`gh run rerun {run.id}`, and once they pass, {rerun}. If main is broken at this commit, tell the "
-                "user: this version cannot be released from it.",
+                f"`gh run rerun {run.id}`, and once they pass, {rerun}. If main is broken at this commit, this version "
+                "cannot be released from it: tell the user, who fixes main and then skips the version with a PR "
+                "titled `chore(release): <next version>` that sets the next version by hand.",
             )
         if clock.now() >= deadline:
             minutes = TESTS_LIMIT // 60
@@ -469,7 +470,9 @@ def make_plan(repo: Repo, main: str, chosen: Level | None) -> Plan:
             f"main is at version {current}, set by the release commit `{setter}`, but has no tag {tag}: the "
             f"release of {current} was merged and not published.",
             "Rerun the failed run of the Release workflow for that merge "
-            "(`gh run list --workflow release.yml`, then `gh run rerun <id>`), then run this again.",
+            "(`gh run list --workflow release.yml`, then `gh run rerun <id>`), then run this again. If that run "
+            "refused `tests_failed` because main was broken at the release commit, a rerun cannot help: tell the "
+            "user, who skips the version with a PR titled `chore(release): <next version>` that sets it by hand.",
         )
     if not plugin_changed(repo, previous, main):
         raise RefusalError(
