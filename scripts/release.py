@@ -513,12 +513,9 @@ def start_issue(starter: issue.Repo, gh: GitHub, n: int, slug: str) -> Path:
     # the steps of start after the worktree are done again, as they may not have been.
     holder = issue.held(issue.find_claim(gh, n))
     if holder is not None and holder.session != issue.this_session():
-        raise issue.RefusalError(
-            issue.ErrorCode.CLAIMED,
-            f"issue #{n} is held by session {holder.session} since {holder.since}",
-            hint=f"ask it with claude --resume {holder.session}; or, if the user agrees, "
-            f"uv run scripts/issue.py claim {n}, then run this again",
-        )
+        refusal = issue.held_refusal(n, holder, issue.liveness(holder))
+        refusal.hint = f"{refusal.hint}, then run this again"
+        raise refusal
     if holder is None:
         issue.claim(starter, gh, n)
     starter.git("config", "core.hooksPath", ".githooks")
@@ -551,6 +548,12 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
             ErrorCode.IN_WORKFLOW,
             "This runs in a GitHub workflow; a PR opened with a workflow's token starts no checks.",
             "Run `uv run scripts/release.py` on the user's machine, logged in to gh as the user.",
+        )
+    if issue.this_session() is None:  # the release's issue is claimed for this session, after it is filed
+        raise issue.RefusalError(
+            issue.ErrorCode.NO_SESSION,
+            "CLAUDE_CODE_SESSION_ID is not set: the release's issue is claimed for the session running this.",
+            hint="Run `uv run scripts/release.py` from a Claude Code session.",
         )
     starter = issue.Repo.at(cwd)
     repo = Repo(starter.main_dir)

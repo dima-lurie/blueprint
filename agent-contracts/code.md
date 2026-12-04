@@ -57,3 +57,11 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - The rule is temporary: it is revisited when the milestone "Retire the design log" closes.
 - **Why:** Blueprint's records describe Blueprint, and are what it will be built from. The CLI's record was written after its code (#182, #184–#186), so its design was reviewed after it was built; a PR that skips the record, or a decision written to the log, widens that gap again.
 - **Enforced by:** nothing (judgement); the PR's review is where a missing unit is caught.
+
+## C7. A time is ISO-8601, to the second, with its zone; English is the only language
+
+- A time the code writes, stores or compares is ISO-8601, to the second, in UTC (`2026-12-04T09:13:51Z`). A time read in another form is converted to it first, never compared as text.
+- The code sets the form itself: a tool whose output depends on the locale or the time zone runs under `LC_ALL=C` and `TZ=UTC`.
+- English is the only language supported. That is an assumption, and it is not tested.
+- **Why:** in the review of PR 206, `ps` printed a process's start in the caller's language, so a running session read as dormant and could be taken over without `--force` (#98). One form, set by the code, leaves nothing to the machine it runs on.
+- **Enforced by:** nothing (judgement).
