@@ -1,6 +1,6 @@
 # The tests of the repo's scripts (agent-contracts/env.md E2) and of the plugin's CLI, required by the ruleset protect-main.
 # Runs on every PR, not only ones touching Python: a required check that never runs blocks the merge.
-# Runs on main too, for the README's badge: with no run on main, it would show the latest PR's run (issue #192).
+# Runs on main too, for the README's badge, which shows the latest push run on main and has none without it (issue #192).
 name: Tests
 
 on:
