@@ -14,6 +14,7 @@ from blueprint.record import store
 from blueprint.record.coverage import cover
 from blueprint.record.model import SYSTEM, NewRecord
 from blueprint.record.text import flat_text, outline_text
+from blueprint.record.structure import structure_issues
 from blueprint.record.validation import issues_of
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
@@ -172,9 +173,10 @@ def show(args: list[str]) -> dict[str, object] | Partial:
 def validate_all(root: Path) -> dict[str, object]:
     # Only what is broken, and only how much of what kind: the detail is asked for one record at a time.
     folders = [folder for named in tree.records(root).values() for folder in named]
+    structure = structure_issues(root)
     counted: dict[str, Counter[str]] = {}
     for folder in folders:
-        found = issues_of(folder)
+        found = issues_of(folder) + structure[folder]
         if found:
             # A name two folders hold sums their issues: the summary is by name, and a name is meant to be unique.
             counted.setdefault(folder.name, Counter()).update(issue.kind.value for issue in found)
@@ -196,7 +198,8 @@ def validate(args: list[str]) -> dict[str, object]:
         if not short_name:
             return validate_all(root)
         folder = tree.find(root, short_name)
-        found = issues_of(folder)
+        # The whole tree is looked at: what sits beside the top record is the top record's fault.
+        found = issues_of(folder) + structure_issues(root)[folder]
     return {
         "folder": str(folder),
         "valid": not found,

@@ -70,7 +70,11 @@ def test_validate_without_a_name_sums_the_issues_of_both_records_of_a_duplicated
     code, reply = cli("record", "validate")
     assert code == 0, reply
     assert reply["checked"] == 3
-    assert reply["invalid"] == {"auth": {"issues": 2, "kinds": {"counter": 1, "unit_file": 1}}}
+    # The copy is also beside the top record, and the top record beside it.
+    assert reply["invalid"] == {
+        "auth": {"issues": 5, "kinds": {"counter": 1, "unit_file": 1, "structure": 3}},
+        "blueprint": {"issues": 1, "kinds": {"structure": 1}},
+    }
 
 
 def test_create_refuses_a_name_a_nested_record_holds(nested, cli):

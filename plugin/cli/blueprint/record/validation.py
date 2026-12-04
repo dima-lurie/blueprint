@@ -25,6 +25,7 @@ class IssueKind(StrEnum):
     REFERENCE = "reference"
     PLACE = "place"
     COVERAGE = "coverage"
+    STRUCTURE = "structure"
 
 
 @dataclass(frozen=True, kw_only=True)
