@@ -492,6 +492,9 @@ def branch_pr(prs: list[PR]) -> PR | None:
     return next((p for p in prs if p.state == "OPEN"), None) or max(prs, key=lambda p: p.number, default=None)
 
 
+ISSUE_BRANCH = re.compile(r"([1-9][0-9]*)-[^/]*")
+
+
 @dataclass
 class Repo:
     main_dir: Path
@@ -554,13 +557,13 @@ class Repo:
         return self.branches_by_issue().get(n, [])
 
     def branches_by_issue(self) -> dict[int, list[str]]:
-        """Each issue's branches, here or on origin: a branch <n>-<slug> is issue n's."""
+        """Each issue's branches, here or on origin: a branch <n>-<slug> is issue n's, with no / in the slug."""
         self.git("fetch", "-q", "--prune", "origin")
         local = self.git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
         remote = self.git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin")
         by_issue: dict[int, list[str]] = {}
         for b in sorted(set(local.split()) | set(remote.split())):
-            if (m := re.match(r"([0-9]+)-", b)) is not None:
+            if (m := ISSUE_BRANCH.fullmatch(b)) is not None:
                 by_issue.setdefault(int(m.group(1)), []).append(b)
         return by_issue
 

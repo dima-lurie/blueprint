@@ -1135,6 +1135,18 @@ def test_list_reports_each_open_issue_with_a_claim_or_a_branch(world: World, mon
         }
 
 
+def test_an_issue_s_branches_are_named_its_number_a_dash_and_a_slug(world: World) -> None:
+    world.gh.issues[70] = ("OPEN", "")
+    for b in ("7-a", "7-b/c", "007-x", "70-x"):
+        git(world.main, "branch", b)
+
+    assert [b["branch"] for b in world.run("status", "7")["branches"]] == ["7-a"]
+    assert [(e["issue"], [b["branch"] for b in e["branches"]]) for e in world.run("list")["issues"]] == [
+        (7, ["7-a"]),
+        (70, ["70-x"]),
+    ]
+
+
 def test_list_reads_every_claim_in_one_call(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     held_by_s1(world, monkeypatch, 7)
     held_by_s1(world, monkeypatch, 8)
