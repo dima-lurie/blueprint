@@ -7,12 +7,12 @@ def test_the_repository_is_found_from_a_folder_inside_it(repo, cli, monkeypatch)
     inside = repo / "src" / "deep"
     inside.mkdir(parents=True)
     monkeypatch.chdir(inside)
-    code, _ = cli("record", "create", stdin=AUTH)
+    code, _ = cli("tree", "init", stdin=AUTH)
     assert code == 0
     assert record_file(repo).is_file()
 
 
-@pytest.mark.parametrize("argv", [["record", "create"], ["record", "show", "auth"]])
+@pytest.mark.parametrize("argv", [["tree", "init"], ["record", "show", "auth"]])
 def test_outside_a_git_repository_is_an_environment_error(tmp_path, monkeypatch, cli, argv):
     monkeypatch.chdir(tmp_path)
     code, reply = cli(*argv, stdin=AUTH)
@@ -23,14 +23,14 @@ def test_outside_a_git_repository_is_an_environment_error(tmp_path, monkeypatch,
 
 def test_a_file_state_blueprint_cannot_use_is_not_reported_as_a_bug(repo, cli):
     (repo / "blueprint").write_text("a file where the records folder goes")
-    code, reply = cli("record", "create", stdin=AUTH)
+    code, reply = cli("tree", "init", stdin=AUTH)
     assert code == 1
     assert reply["error"] == "environment"
     assert str(repo / "blueprint") in reply["message"]
 
 
 def test_a_created_record_file_can_be_read_like_any_other_file(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     plain = repo / "plain"
     plain.write_text("")
     assert record_file(repo).stat().st_mode == plain.stat().st_mode

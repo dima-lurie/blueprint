@@ -58,7 +58,7 @@ The repo holds two things, kept together for now.
 
 ## Contributing
 
-Issues and pull requests are not open to outside contributors yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author. To report a problem or share an idea, [get in touch](#get-in-touch). To report a security vulnerability, follow [SECURITY.md](SECURITY.md) instead.
+Proposals are welcome as issues, through the Proposal form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security vulnerability, follow [SECURITY.md](SECURITY.md), never in an issue.
 
 ## Get in touch
 

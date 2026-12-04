@@ -7,7 +7,7 @@ from tests.plugin.cli.blueprint.support import AUTH, NO_DATA, RETRIES, outline_f
 
 @pytest.fixture
 def auth(repo, cli) -> None:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
 
 
 def revised(cli, outline: object) -> tuple[int, dict]:

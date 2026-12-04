@@ -18,23 +18,20 @@ COMMANDS = {
 
 @pytest.fixture
 def nested(repo, cli) -> Path:
-    # Moved by hand, as `git mv` would: no command places a record under another yet.
-    cli("record", "create", stdin=SYSTEM)
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=SYSTEM)
+    cli("record", "create", "--under", "blueprint", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
-    folder = repo / "blueprint" / "blueprint" / "auth"
-    (repo / "blueprint" / "auth").rename(folder)
-    return folder
+    return repo / "blueprint" / "blueprint" / "auth"
 
 
 @pytest.fixture
 def twice(repo, cli) -> list[Path]:
-    cli("record", "create", stdin=SYSTEM)
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=SYSTEM)
+    cli("record", "create", "--under", "blueprint", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
-    copy = repo / "blueprint" / "blueprint" / "auth"
-    shutil.copytree(repo / "blueprint" / "auth", copy)
-    return [repo / "blueprint" / "auth", copy]
+    copy = repo / "blueprint" / "auth"
+    shutil.copytree(repo / "blueprint" / "blueprint" / "auth", copy)
+    return [repo / "blueprint" / "blueprint" / "auth", copy]
 
 
 @pytest.mark.parametrize("command", COMMANDS)
@@ -73,11 +70,15 @@ def test_validate_without_a_name_sums_the_issues_of_both_records_of_a_duplicated
     code, reply = cli("record", "validate")
     assert code == 0, reply
     assert reply["checked"] == 3
-    assert reply["invalid"] == {"auth": {"issues": 2, "kinds": {"counter": 1, "unit_file": 1}}}
+    # The copy is also beside the top record, and the top record beside it.
+    assert reply["invalid"] == {
+        "auth": {"issues": 5, "kinds": {"counter": 1, "unit_file": 1, "structure": 3}},
+        "blueprint": {"issues": 1, "kinds": {"structure": 1}},
+    }
 
 
 def test_create_refuses_a_name_a_nested_record_holds(nested, cli):
-    code, reply = cli("record", "create", stdin=AUTH)
+    code, reply = cli("record", "create", "--under", "blueprint", stdin=AUTH)
     assert code == 1
     assert reply["error"] == "conflict"
     assert str(nested) in reply["message"]
@@ -85,23 +86,24 @@ def test_create_refuses_a_name_a_nested_record_holds(nested, cli):
 
 def test_create_never_writes_over_a_record_file_behind_a_symlinked_folder(repo, cli):
     # The walk skips the link, so only the file at the path says the name is taken.
-    cli("record", "create", stdin=SYSTEM)
+    cli("tree", "init", stdin=SYSTEM)
     before = (repo / "blueprint" / "blueprint" / "record.json").read_text()
-    (repo / "blueprint" / "auth").symlink_to(repo / "blueprint" / "blueprint", target_is_directory=True)
-    code, reply = cli("record", "create", stdin=AUTH)
+    (repo / "blueprint" / "blueprint" / "auth").symlink_to(repo / "blueprint" / "blueprint", target_is_directory=True)
+    code, reply = cli("record", "create", "--under", "blueprint", stdin=AUTH)
     assert code == 1
     assert reply["error"] == "conflict"
     assert (repo / "blueprint" / "blueprint" / "record.json").read_text() == before
 
 
 def test_create_never_writes_over_a_record_file_whose_folder_differs_in_case(repo, cli):
-    cli("record", "create", stdin=AUTH)
-    upper = repo / "blueprint" / "Auth"
-    (repo / "blueprint" / "auth").rename(upper)
-    if not (repo / "blueprint" / "auth").exists():
+    cli("tree", "init", stdin=SYSTEM)
+    cli("record", "create", "--under", "blueprint", stdin=AUTH)
+    upper = repo / "blueprint" / "blueprint" / "Auth"
+    (repo / "blueprint" / "blueprint" / "auth").rename(upper)
+    if not (repo / "blueprint" / "blueprint" / "auth").exists():
         pytest.skip("this filesystem tells Auth from auth")
     before = (upper / "record.json").read_text()
-    code, reply = cli("record", "create", stdin=AUTH)
+    code, reply = cli("record", "create", "--under", "blueprint", stdin=AUTH)
     assert code == 1
     assert reply["error"] == "conflict"
     assert (upper / "record.json").read_text() == before
