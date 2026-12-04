@@ -50,52 +50,126 @@ This installs the latest release, from the `release` branch. Today that is 0.3.0
 
 ## How it compares
 
-Blueprint is one of several tools that have an agent write down what to build before it builds it, an approach often called spec-driven development. Here are four well-known ones, each as its own documentation describes it, and where each is the better fit. Blueprint's side is its design, and most of it is not built yet: today, each of the four does more than Blueprint does.
+Blueprint is one of several tools for spec-driven development, where an agent writes down what to build before it builds it. This section sets it beside four well-known ones: what each does well, where each is the better fit, and the pieces elsewhere that come closest to what Blueprint plans. It was checked on 2026-12-04. Each claim about another tool carries a numbered link to its source, listed at the end; tools change, so check the source before you rely on it. An agent looking at this repo for its user has a briefing of its own, [`AGENTS.md`](AGENTS.md).
 
-Checked on 2026-12-04. Each claim about another tool links to its source, listed below; tools change, so check the source before you rely on it. An agent looking at this repo for its user has a briefing of its own, [`AGENTS.md`](AGENTS.md).
+### What Blueprint claims, and what it has today
 
-- **[GitHub Spec Kit](https://github.com/github/spec-kit)** is an open-source toolkit, with a CLI and commands for over 40 coding agents, Claude Code among them [[1]][1]. It writes a spec for each feature, then a plan and tasks, and `/speckit-converge` compares the code with them and adds what is missing to the tasks [[2]][2] [[3]][3]. When the intent changes later, the spec, plan and tasks are updated and reconciled by hand [[3]][3].
-  - *Compared with Blueprint:* a spec belongs to a feature. A Blueprint record belongs to a system or a component and is revised in place, one unit per decision, each with its why.
-  - *The better fit* when you want a spec workflow that works today, with any of many agents, or one your team adapts with presets and extensions [[4]][4].
-- **[OpenSpec](https://github.com/Fission-AI/OpenSpec)** is a CLI with skills for over 40 tools, Claude Code among them [[5]][5]. Its main specs hold the current requirements, each with scenarios. A change gets its own folder, with a proposal that says why, a design and tasks; archiving the change merges it into the main specs and moves its folder to the archive [[6]][6] [[7]][7]. `openspec validate` checks the structure of specs and changes [[7]][7].
-  - *Compared with Blueprint:* the closest of the four. Both keep the current state, and both have a CLI check the format. In OpenSpec the why of a change is in its proposal, archived with the change; in Blueprint the why is part of each unit, and stays in the record while the decision holds.
-  - *The better fit* when you want a light spec layer that works today, with many tools, or one plan shared across several repositories (its Stores, in beta) [[6]][6].
-- **[BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD)** is free and MIT-licensed: specialist agents for analysis, product, UX, architecture and development, as skills for Claude Code, Codex, Cursor and others [[8]][8]. It covers the whole effort, from clarifying an idea to building and verifying it. Its specs are tickets at each level, from initiative to epic to story, each the single source of truth at its level, with the product, UX and architecture documents beside them [[9]][9].
-  - *Compared with Blueprint:* BMAD plans and runs the delivery. Blueprint is narrower: it records the design decisions and, once built, holds the code to them.
-  - *The better fit* when you want agents to take an idea through product, UX and architecture planning to stories, with planning that grows with the size of the change [[8]][8] [[9]][9].
-- **[Kiro](https://kiro.dev)** is an agentic development platform from Amazon, with an IDE, a CLI and a web app; its public repository holds its issue tracker, not its source [[10]][10]. It has a free tier and paid plans [[11]][11]. A spec has requirements (or a bug analysis), a design and tasks [[12]][12]. In the IDE, Kiro turns the requirements into properties and tests the code against them with generated inputs [[13]][13].
-  - *Compared with Blueprint:* Kiro checks code against its requirements today; in Blueprint, tying each unit to the tests that prove it is still being designed. Blueprint is an Apache-2.0 plugin for Claude Code, not a platform of its own.
-  - *The better fit* when you want one product that takes a spec to code and checks the code against the spec today.
+Blueprint's claim is that a deterministic engine keeps the books and does every check, and the model only judges. The engine is the CLI, which calls no model: given the same files, it gives the same answer.
 
-Sources, checked on 2026-12-04:
+- **Today:** the record. The CLI stores units and records, and refuses a unit that does not fit: over its length limits, with a title another unit of its kind already has, or naming a unit that is not there. It reports the topics and sections a record's type requires and the record has not covered. These checks run the same way every time, with no model involved.
+- **Planned:** links from each unit to the code and tests that prove it (the implement step, phase 5); a check step that finds where code and record differ (phase 6); and a sync step (phase 7), meant to start from a change in version control and run both ways, from record to code and from code to record. The sync step is not designed yet. Until these exist, Blueprint holds no code to its record.
 
-1. Spec Kit, [Integrations](https://github.github.io/spec-kit/integrations/index.html)
-2. Spec Kit, [SDD command reference](https://github.github.io/spec-kit/reference/agentic-sdd.html)
-3. Spec Kit, [Evolving specs](https://github.github.io/spec-kit/how-to/evolving-specs.html)
-4. Spec Kit, [README](https://github.com/github/spec-kit)
-5. OpenSpec, [Supported tools](https://openspec.dev/docs/supported-tools)
-6. OpenSpec, [README](https://github.com/Fission-AI/OpenSpec)
-7. OpenSpec, [CLI reference](https://openspec.dev/docs/cli)
-8. BMAD-METHOD, [README](https://github.com/bmad-code-org/BMAD-METHOD)
-9. BMAD-METHOD, [How BMad works](https://docs.bmad-method.org/start/how-bmad-works/)
-10. Kiro, [README of its public repository](https://github.com/kirodotdev/Kiro)
-11. Kiro, [Pricing](https://kiro.dev/pricing/)
-12. Kiro, [Specs](https://kiro.dev/docs/specs/)
-13. Kiro, [Correctness with property-based testing](https://kiro.dev/docs/specs/correctness/)
+In the four tools below, as their docs describe them, the check of code against the spec is done by a model, or by tests generated from the spec.
 
-[1]: https://github.github.io/spec-kit/integrations/index.html
-[2]: https://github.github.io/spec-kit/reference/agentic-sdd.html
-[3]: https://github.github.io/spec-kit/how-to/evolving-specs.html
-[4]: https://github.com/github/spec-kit
-[5]: https://openspec.dev/docs/supported-tools
-[6]: https://github.com/Fission-AI/OpenSpec
-[7]: https://openspec.dev/docs/cli
-[8]: https://github.com/bmad-code-org/BMAD-METHOD
-[9]: https://docs.bmad-method.org/start/how-bmad-works/
-[10]: https://github.com/kirodotdev/Kiro
-[11]: https://kiro.dev/pricing/
-[12]: https://kiro.dev/docs/specs/
-[13]: https://kiro.dev/docs/specs/correctness/
+### Blueprint is opinionated
+
+Blueprint is a highly opinionated framework:
+
+- One way to record a decision: a unit of one of three kinds, decision, constraint or rejected approach, each with a why, within fixed length limits, under a closed list of topics.
+- A record holds decisions, never a description of how the code works, and only the current state; git holds the history.
+- A fixed workflow: a set order of steps, in the design so far design, build, implement and check, one skill each.
+- A CLI that refuses a unit that does not fit, rather than storing it with a warning.
+- A record change and its code land in one pull request, so a large design makes a large pull request.
+- Claude Code only, on macOS and Linux.
+
+So it is not for you if you want to shape your own spec format or process, work with another agent or on Windows, plan product, UX and delivery (it does none of that), or prototype quickly, where writing down each decision's why costs more than it saves. And it is not for anyone who needs it working today.
+
+### The four tools
+
+- **[GitHub Spec Kit](https://github.com/github/spec-kit)** is an open-source toolkit, with a CLI and commands for over 40 coding agents, Claude Code among them [[1]][1] [[2]][2].
+  - *Does well:* a full feature workflow from spec to plan, tasks and code, and a team can adapt it with presets, extensions and workflows [[1]][1]. `/speckit.analyze` reports inconsistencies between the spec, plan and tasks, and `/speckit.converge` compares the code with them and appends the missing work to the tasks [[3]][3].
+  - *Compared with Blueprint:* a spec belongs to a feature [[5]][5]; a team can keep it as a living spec after delivery [[6]][6]. A Blueprint record belongs to a system or a component, one unit per decision, each with its why. Spec Kit's core has no command that reconciles the spec, plan and tasks after a change; the team, or an extension, resolves what analyze reports [[5]][5]. Converge is model-run and reads no version control: "This is **not** a diff tool and does **not** track changes" [[4]][4].
+  - *The better fit* when you want a spec workflow that works today, with any of many agents, or one your team adapts to its own process.
+- **[OpenSpec](https://github.com/Fission-AI/OpenSpec)** is a CLI with skills for over 40 tools, Claude Code among them [[7]][7] [[8]][8].
+  - *Does well:* a light layer. The main specs hold the current requirements, each with scenarios; a change is a folder with a proposal that says why, a design, tasks and spec deltas, and archiving it merges the deltas into the main specs [[7]][7] [[9]][9]. Its CLI checks the structure deterministically: `openspec validate` checks specs and changes, and archive applies fixed merge rules [[9]][9].
+  - *Compared with Blueprint:* the closest of the four, since both keep the current state and both have a CLI check the format. Its verify skill, run by the model, checks the code against a change and does not block the archive [[10]][10]. When the code moves first, the change's files are edited, by hand or by the AI [[11]][11]. In OpenSpec the why of a change is in its proposal, archived with the change; in Blueprint the why is part of each unit, and stays while the decision holds.
+  - *The better fit* when you want a light spec layer that works today, with many tools, or one plan shared across several repositories (its Stores, in beta) [[7]][7].
+- **[BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD)** is free and MIT-licensed: specialist agents for analysis, product, UX, architecture and development, as skills for Claude Code, Codex, Cursor and others [[12]][12].
+  - *Does well:* the whole effort, from clarifying an idea to building and verifying it, with planning that grows with the size of the change [[12]][12] [[13]][13]. Each initiative and epic file is the single source of truth at its level [[13]][13]. A script, `tickets.py trace`, checks deterministically that declared requirements are covered and that ticket links are not dangling [[14]][14]. Its build reviews the version-control diff since the build began against the plan, and hands the build to the user after five repair loops [[15]][15].
+  - *Compared with Blueprint:* BMAD plans and runs the delivery. Blueprint is narrower: it records the design decisions and, once built, is to hold the code to them.
+  - *The better fit* when you want agents to take an idea through product, UX and architecture planning to stories and code.
+- **[Kiro](https://kiro.dev)** is an agentic development platform from Amazon, with an IDE, a CLI and a web app; its public repository holds its issue tracker, not its source [[16]][16]. It has a free tier and paid plans [[17]][17].
+  - *Does well:* a spec has requirements (or a bug analysis), a design and tasks [[18]][18]. It analyzes the requirements for inconsistencies, ambiguities and gaps before design [[19]][19]. In the IDE, it turns the requirements it can test into properties and tests the code against them with generated inputs; these tests are optional [[20]][20]. When requirements change, Sync Files adds tasks for them [[21]][21].
+  - *Compared with Blueprint:* Kiro tests code against its requirements today; in Blueprint, tying each unit to its proofs is still being designed. Blueprint is an Apache-2.0 plugin for Claude Code, not a platform of its own.
+  - *The better fit* when you want one product that takes a spec to code and tests the code against the spec today.
+
+### At a glance
+
+As the sources describe each tool on 2026-12-04. "Not described" means the sources do not say; "planned" marks what Blueprint does not do yet.
+
+| | The spec checked by | Code checked against the spec by | Starts from a version-control change | Direction | Bounded |
+| --- | --- | --- | --- | --- | --- |
+| Spec Kit | the model, `/speckit.analyze` [[3]][3] | the model, `/speckit.converge` [[3]][3] | no [[4]][4] | spec to code, missing work becomes tasks [[3]][3]; reconciling the spec is manual [[5]][5] | repeat until converged [[1]][1] |
+| OpenSpec | the CLI, `openspec validate` [[9]][9] | the model, verify, advisory [[10]][10] | a change folder [[9]][9] | change to spec on archive; code to spec by editing [[11]][11] | not described |
+| BMAD-METHOD | a script, `tickets.py trace` [[14]][14] | model reviewers on the diff [[15]][15] | yes, the diff since the build began [[15]][15] | code against the plan; a flaw in the plan amends it [[15]][15] | 5 repair loops, then the user [[15]][15] |
+| Kiro | the model, Analyze Requirements [[19]][19] | generated property tests, optional [[20]][20] | per step, in Crew's task runner [[22]][22] | requirements to tasks [[21]][21] | in Crew's task runner, 3 retries per step, then a new plan [[22]][22] |
+| Blueprint | the CLI, no model (today) | planned (phases 5 and 6) | planned (phase 7, not designed) | planned: both ways | not designed |
+
+### The closest pieces
+
+None of the four, as the sources describe them, combines a deterministic engine with a sync that starts from version control and runs both ways. Some pieces come close:
+
+- **BMAD's build review** starts from version control and is bounded: it reviews the diff since the build began, sends a gap in the intent to the user, amends the plan when the plan was wrong, and hands the build to the user after five loops [[15]][15].
+- **[Spec Kit Canon](https://github.com/maximiliamus/spec-kit-canon)**, a community extension for Spec Kit, has spec-first and code-first workflows for drift between spec and code [[23]][23]; its drift-reverse command, run by the model, starts from `git diff <base>...HEAD` [[24]][24].
+- **[Tracey](https://github.com/bearcove/tracey)**, outside spec-driven development, links requirements to code and tests with annotations, reports stale references when a requirement's text changes, has a pre-commit check, and comes with an MCP server and a skill for Claude Code and Codex [[25]][25]. **[Duvet](https://github.com/awslabs/duvet)** links implementation and specification both ways, as requirements traceability [[26]][26].
+
+### Sources
+
+Checked on 2026-12-04.
+
+1. Spec Kit, [README](https://github.com/github/spec-kit)
+2. Spec Kit, [Integrations](https://github.github.io/spec-kit/integrations/index.html)
+3. Spec Kit, [SDD command reference](https://github.github.io/spec-kit/reference/agentic-sdd.html)
+4. Spec Kit, [the converge command](https://github.com/github/spec-kit/blob/main/templates/commands/converge.md)
+5. Spec Kit, [Evolving specs](https://github.github.io/spec-kit/how-to/evolving-specs.html)
+6. Spec Kit, [Persisting specifications](https://github.github.io/spec-kit/how-to/persisting-specs.html)
+7. OpenSpec, [README](https://github.com/Fission-AI/OpenSpec)
+8. OpenSpec, [Supported tools](https://openspec.dev/docs/supported-tools)
+9. OpenSpec, [CLI reference](https://openspec.dev/docs/cli)
+10. OpenSpec, [Commands: verify](https://github.com/Fission-AI/OpenSpec/blob/main/docs/commands.md)
+11. OpenSpec, [Editing and iterating on a change](https://github.com/Fission-AI/OpenSpec/blob/main/docs/editing-changes.md)
+12. BMAD-METHOD, [README](https://github.com/bmad-code-org/BMAD-METHOD)
+13. BMAD-METHOD, [How BMad works](https://docs.bmad-method.org/start/how-bmad-works/)
+14. BMAD-METHOD, [Ticket tree rules](https://github.com/bmad-code-org/BMAD-METHOD/blob/main/tools/ticket-tree-rules.md)
+15. BMAD-METHOD, [the review step of `bmad-build`](https://github.com/bmad-code-org/BMAD-METHOD/blob/main/skills/method/bmad-build/step-04-review.md)
+16. Kiro, [README of its public repository](https://github.com/kirodotdev/Kiro)
+17. Kiro, [Pricing](https://kiro.dev/pricing/)
+18. Kiro, [Specs](https://kiro.dev/docs/specs/)
+19. Kiro, [Analyze requirements](https://kiro.dev/docs/specs/analyze-requirements/)
+20. Kiro, [Correctness with property-based testing](https://kiro.dev/docs/specs/correctness/)
+21. Kiro, [Spec best practices](https://kiro.dev/docs/specs/best-practices/)
+22. Kiro, [Crew task runner](https://kiro.dev/docs/crew/features/task-runner/)
+23. Spec Kit Canon, [README](https://github.com/maximiliamus/spec-kit-canon)
+24. Spec Kit Canon, [the drift-reverse command](https://github.com/maximiliamus/spec-kit-canon/blob/master/extension/commands/drift-reverse.md)
+25. Tracey, [README](https://github.com/bearcove/tracey)
+26. Duvet, [README](https://github.com/awslabs/duvet)
+
+[1]: https://github.com/github/spec-kit
+[2]: https://github.github.io/spec-kit/integrations/index.html
+[3]: https://github.github.io/spec-kit/reference/agentic-sdd.html
+[4]: https://github.com/github/spec-kit/blob/main/templates/commands/converge.md
+[5]: https://github.github.io/spec-kit/how-to/evolving-specs.html
+[6]: https://github.github.io/spec-kit/how-to/persisting-specs.html
+[7]: https://github.com/Fission-AI/OpenSpec
+[8]: https://openspec.dev/docs/supported-tools
+[9]: https://openspec.dev/docs/cli
+[10]: https://github.com/Fission-AI/OpenSpec/blob/main/docs/commands.md
+[11]: https://github.com/Fission-AI/OpenSpec/blob/main/docs/editing-changes.md
+[12]: https://github.com/bmad-code-org/BMAD-METHOD
+[13]: https://docs.bmad-method.org/start/how-bmad-works/
+[14]: https://github.com/bmad-code-org/BMAD-METHOD/blob/main/tools/ticket-tree-rules.md
+[15]: https://github.com/bmad-code-org/BMAD-METHOD/blob/main/skills/method/bmad-build/step-04-review.md
+[16]: https://github.com/kirodotdev/Kiro
+[17]: https://kiro.dev/pricing/
+[18]: https://kiro.dev/docs/specs/
+[19]: https://kiro.dev/docs/specs/analyze-requirements/
+[20]: https://kiro.dev/docs/specs/correctness/
+[21]: https://kiro.dev/docs/specs/best-practices/
+[22]: https://kiro.dev/docs/crew/features/task-runner/
+[23]: https://github.com/maximiliamus/spec-kit-canon
+[24]: https://github.com/maximiliamus/spec-kit-canon/blob/master/extension/commands/drift-reverse.md
+[25]: https://github.com/bearcove/tracey
+[26]: https://github.com/awslabs/duvet
 
 ## What is in this repo
 
