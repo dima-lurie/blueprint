@@ -98,7 +98,10 @@ def test_a_faulty_record_file_is_an_issue_and_the_units_are_still_checked(repo, 
     first, second = issues(cli)
     assert (first["file"], first["kind"]) == ("record.json", "record_file")
     assert named in first["problem"] + first["fix"]
-    assert "The counters, outline.json, the units' places and the coverage were not checked" in first["fix"]
+    assert (
+        "The counters, outline.json, the units' places, the coverage and whether the record may hold records "
+        "were not checked" in first["fix"]
+    )
     # The counter is unknown, so D001 is no counter issue; its own fault is still found.
     assert (second["file"], second["unit"], second["kind"]) == ("D001.json", "D001", "unit_file")
 
@@ -150,12 +153,30 @@ def test_a_file_named_as_a_unit_in_another_case_is_an_issue(repo, auth, cli, nam
     assert f"{name[:4].upper()}.json" in issue["fix"]
 
 
-def test_other_files_in_the_folder_are_no_issue(repo, auth, cli):
+def test_other_files_in_the_folder_are_no_file_name_issue(repo, auth, cli):
     folder = repo / "blueprint" / "auth"
-    (folder / "notes.json").write_text("{}")
-    (folder / "D1.json").write_text("{}")
+    (folder / "D0001.json").write_text("{}")
     (folder / "d001.json").mkdir()
-    assert issues(cli) == []
+    assert "file_name" not in kinds(issues(cli))
+
+
+@pytest.mark.parametrize(("name", "meant"), [("Record.json", "record.json"), ("OUTLINE.json", "outline.json")])
+def test_the_record_or_outline_file_in_another_case_is_a_file_name_issue_and_no_structure_one(
+    repo, auth, cli, name, meant
+):
+    # Where the filesystem ignores case, the file is read as the record's own: it is renamed, never removed.
+    folder = repo / "blueprint" / "auth"
+    if name == "Record.json":
+        (folder / "record.json").rename(folder / "Record.tmp")
+        (folder / "Record.tmp").rename(folder / name)
+        if not (folder / "record.json").is_file():
+            pytest.skip("this filesystem tells Record.json from record.json, so the folder holds no record")
+    else:
+        (folder / name).write_text(json.dumps({"not_applicable": [NO_DATA]}))
+    [issue] = issues(cli)
+    assert (issue["file"], issue["kind"]) == (name, "file_name")
+    assert f"differs from {meant} only in case" in issue["problem"]
+    assert issue["fix"] == f"Tell the user to rename it to {meant} with `git mv`."
 
 
 def test_of_has_to_name_another_unit_that_is_there_and_not_lead_back(repo, auth, cli):

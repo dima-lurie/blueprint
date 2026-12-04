@@ -49,18 +49,20 @@ def counter_faults(record: RecordFile, ids: list[str], where: Path) -> list[Faul
     return found
 
 
-def check_version(raw: object, where: Path) -> None:
+def newer(raw: object, where: Path) -> Fault | None:
     version = raw.get("schema_version") if isinstance(raw, dict) else None
     if isinstance(version, int) and version > SCHEMA_VERSION:
-        raise RefusalError(
+        return Fault(
             ErrorCode.ENVIRONMENT,
             f"{where} has schema version {version}; this Blueprint reads up to version {SCHEMA_VERSION}.",
             "Tell the user to update the Blueprint plugin.",
         )
+    return None
 
 
-def read_record(folder: Path) -> RecordFile | Fault:
-    # What the file holds, or the first thing wrong with it. A file from a newer Blueprint is refused, not judged.
+def read_record(folder: Path, *, newer_refused: bool = True) -> RecordFile | Fault:
+    # What the file holds, or the first thing wrong with it. A file from a newer Blueprint is refused, not judged;
+    # without newer_refused it is a fault, for a caller that only looks at the record on the way to another.
     path = folder / RECORD_FILE
     data = path.read_bytes()
     try:
@@ -72,7 +74,11 @@ def read_record(folder: Path) -> RecordFile | Fault:
             f"{path} is not valid JSON.",
             f"Tell the user that {path} was changed outside Blueprint and has to be repaired by hand.",
         )
-    check_version(raw, path)
+    too_new = newer(raw, path)
+    if too_new is not None:
+        if newer_refused:
+            raise too_new.refusal()
+        return too_new
     try:
         # Strict, from the text: true is not a counter and "3" is not a number, as the PR check will also hold.
         record = RecordFile.model_validate_json(data, strict=True)
