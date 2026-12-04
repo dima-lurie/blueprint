@@ -1082,7 +1082,8 @@ def test_next_refuses_a_phase_titled_otherwise(world: World, title: str) -> None
 
 
 def test_list_reports_each_open_issue_with_a_claim_or_a_branch(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    world.gh.issues |= {9: ("OPEN", ""), 10: ("OPEN", ""), 11: ("CLOSED", "COMPLETED")}
+    # GitHub's order is not the issues' numbers: list sorts them.
+    world.gh.issues = {11: ("CLOSED", "COMPLETED"), 10: ("OPEN", ""), 9: ("OPEN", ""), **world.gh.issues}
     world.gh.titles[8] = "branch only"
     held_by_s1(world, monkeypatch, 9)  # held by s-1, which is dormant; this session is s-2
     transcript("s-1")
