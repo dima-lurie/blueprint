@@ -5,8 +5,6 @@
     "agent"
   ],
   "status": "planned",
-  "parent": "blueprint",
-  "components": [],
   "schema_version": 1,
   "next_number": {
     "D": 8,
