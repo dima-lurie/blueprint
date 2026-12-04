@@ -4,19 +4,27 @@
 > # 🚧 Work in progress
 > **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. Do not install it. Read on for what works today.
 
-A design-record system for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview): it keeps what a system should do, and why, next to the code that does it.
+A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) first; other agent harnesses are planned.
+
+## What works today
+
+Blueprint is built in five phases. Each is a GitHub issue whose sub-issues are its work.
+
+| Phase | What it brings | Status |
+| --- | --- | --- |
+| [1. The record core](https://github.com/dima-lurie/blueprint/issues/61) | The CLI's record commands: create a record, write and revise its units, show it as JSON or as text, and validate it | ✅ Done |
+| [2. Bootstrap](https://github.com/dima-lurie/blueprint/issues/62) | Blueprint's own design, written as its first records with those commands | 🚧 In progress |
+| [3. The design skill](https://github.com/dima-lurie/blueprint/issues/63) | A design session with the user that ends in an approved set of units | ⬜ Not started |
+| [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
+| [5. The implement and check steps](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it, and drift between code and record found | ⬜ Not started |
+
+No skill exists yet, so nothing guides a design session. Release 0.2.0, on the `release` branch, holds an earlier CLI and nothing else: there is no reason to install it yet.
 
 ## The idea
 
 - **A record is made of units.** Each decision, constraint or rejected approach is one unit, numbered, standing on its own, with its why. A record holds what was decided, never a description of how the code works today, so it stays true when the code is rewritten.
 - **The model judges; a CLI keeps the books.** Skills and agents do the judgement work with you: what a decision means, whether it is sound. A deterministic command-line tool checks, stores and places the units, so the record's format never depends on a model getting it right.
 - **Records are tied to the code that proves them.** A design goes through four steps, design, build, implement and check, one skill each. Implement links each unit to the code and tests that prove it, and check finds where code and record have drifted apart. *(Planned: the implement and check steps are still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43) and [#44](https://github.com/dima-lurie/blueprint/issues/44).)*
-
-## What works today
-
-The CLI's record commands: create a record, write and revise its units, show it as JSON or as text, and validate it. Blueprint's own design is written with them: its records are in [`blueprint/`](blueprint/).
-
-No skill exists yet, so nothing guides a design session. Release 0.2.0, on the `release` branch, holds an earlier CLI and nothing else: there is no reason to install it yet. The [build order](notes/design-log.md#build-order) says what comes next.
 
 ## What is in this repo
 
