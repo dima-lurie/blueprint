@@ -10,7 +10,7 @@ A design-record system for AI coding agents: it keeps what a system should do, a
 
 ## What works today
 
-Blueprint is built in phases. Each is a GitHub issue whose sub-issues are its work. The table describes `main`; a release can be behind it.
+Blueprint is built in phases. Each is a GitHub issue; its sub-issues are its work, filed when the phase is planned. The table describes `main`; a release can be behind it.
 
 | Phase | What it brings | Status |
 | --- | --- | --- |
@@ -20,12 +20,12 @@ Blueprint is built in phases. Each is a GitHub issue whose sub-issues are its wo
 | [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
 | [5. The implement step](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it | ⬜ Not started |
 | [6. The check step](https://github.com/dima-lurie/blueprint/issues/210) | Drift between code and record found | ⬜ Not started |
-| [7. The sync step](https://github.com/dima-lurie/blueprint/issues/211) | A record synced against the code (a placeholder, designed when its turn comes) | ⬜ Not started |
-| [8. The verify step](https://github.com/dima-lurie/blueprint/issues/212) | Code verified, and evals run, against a record's units (a placeholder, designed when its turn comes) | ⬜ Not started |
+| [7. The sync step](https://github.com/dima-lurie/blueprint/issues/211) | A record synced against the code: a new step, not yet in Blueprint's design | ⬜ Not started |
+| [8. The verify step](https://github.com/dima-lurie/blueprint/issues/212) | Code verified, and evals run, against a record's units: a new step, not yet in Blueprint's design | ⬜ Not started |
 | [9. Before 1.0.0](https://github.com/dima-lurie/blueprint/issues/213) | A place for the phases not planned yet | ⬜ Not started |
 | [10. Evals of the skills](https://github.com/dima-lurie/blueprint/issues/215) | After 1.0.0: evals of Blueprint's own skills, to improve them | ⬜ Not started |
 
-1.0.0, the first working version, ships when every phase up to phase 9 is done; phases may still be added before it. There is no date.
+1.0.0, the first working version, ships when every phase up to the placeholder for phases not planned yet is done; phases may still be added before 1.0.0. There is no date.
 
 No skill exists yet, so nothing guides a design session.
 
@@ -52,7 +52,7 @@ This installs the latest release, from the `release` branch. Today that is 0.2.0
 
 The repo holds two things, kept together for now.
 
-**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text | jq -r .text`, which needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, the build order, and what is still open. Blueprint is moving its design log into its own records now, and the log is retired when that is done.
+**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text | jq -r .text`, which needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, and what is still open. Blueprint is moving its design log into its own records now, and the log is retired when that is done.
 
 **How this repo is run.** [`agent-contracts/`](agent-contracts/) holds the rules the agents that work on this repo follow: numbered, each with its why and what enforces it, as a contract between the agent and the code, the environment or the user. [`scripts/`](scripts/) runs the steps of working on an issue and of a release, and checks the form of commit messages; [`.githooks/`](.githooks/) and [`.github/`](.github/) hold the checks that enforce the rules, and [`tests/`](tests/) the repo's tests. None of it ships with the plugin.
 
