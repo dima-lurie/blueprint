@@ -1,0 +1,7 @@
+{
+  "id": "R001.01",
+  "title": "Behaviour only",
+  "statement": "A record would hold only what the system does as seen from outside, and no implementation decision.",
+  "why": "Decisions and their rejected alternatives would have no home.",
+  "of": "D012"
+}

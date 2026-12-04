@@ -1,0 +1,20 @@
+{
+  "declared_sections": [
+    {
+      "topic": "conventions",
+      "section": "records",
+      "description": "What every record is and holds: units, purity, numbers, current state, targets, and where records live."
+    },
+    {
+      "topic": "conventions",
+      "section": "lifecycle",
+      "description": "How a design moves through the steps: the hand-offs, who starts a step, how a record change lands, planned and built."
+    },
+    {
+      "topic": "conventions",
+      "section": "proofs",
+      "description": "How a record is held to the code: proofs, and the life of a unit's implementation."
+    }
+  ],
+  "not_applicable": []
+}

@@ -17,8 +17,8 @@
   ],
   "schema_version": 1,
   "next_number": {
-    "D": 1,
-    "C": 1,
-    "R": 1
+    "D": 31,
+    "C": 4,
+    "R": 9
   }
 }

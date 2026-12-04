@@ -1,0 +1,7 @@
+{
+  "id": "D018.01",
+  "title": "A component is held to its parent's units",
+  "statement": "The build step checks a component against the units of its parent, and the check step checks each built component against them.",
+  "why": "A system's units are implemented by no code directly: they constrain its components.",
+  "of": "D017"
+}
