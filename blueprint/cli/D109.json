@@ -1,7 +1,7 @@
 {
   "id": "D109.01",
-  "title": "When every record is checked, a record is a folder with a record.json",
-  "statement": "When every record is checked, a record is a folder under `blueprint/` that has a `record.json`. One whose name is not a short name is listed as invalid, and a folder without `record.json` is ignored.",
-  "why": "The folders under `blueprint/` are all the CLI has to go by, and a folder without `record.json` may be anything.",
+  "title": "When every record is checked, a record is a tree folder with a record.json",
+  "statement": "When every record is checked, a record is any folder the walk of the tree finds with a `record.json`, at any depth. One whose name is not a short name is listed as invalid; a folder without `record.json` is not a record, but the walk looks inside it. A name two records hold sums their issues.",
+  "why": "The folders under `blueprint/` are all the CLI has to go by, and a folder without `record.json` may be anything. The summary is by short name, which is meant to be unique.",
   "of": "D108"
 }

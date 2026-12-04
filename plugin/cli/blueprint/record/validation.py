@@ -9,6 +9,7 @@ from blueprint.record import store
 from blueprint.record.coverage import Coverage, cover, misplaced_fix
 from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, RecordFile, Status
 from blueprint.record.tree import in_loop
+from blueprint.tree import store as tree
 from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
 
@@ -42,11 +43,13 @@ class Issue:
 def parent_issues(root: Path, record: RecordFile) -> list[Issue]:
     if record.parent is None:
         return []
-    folder = store.record_folder(root, record.parent)
-    if not (folder / store.RECORD_FILE).is_file():
+    known = tree.records(root)
+    folders = known.get(record.parent, [])
+    if not folders:
         problem = f"parent: there is no record named {record.parent!r}"
     else:
-        parent = store.read_record(folder)
+        # A name two records hold is a fault of those records, not of this one's parent.
+        parent = store.read_record(folders[0]) if len(folders) == 1 else None
         # A parent whose own file is faulty is reported on the parent.
         if not isinstance(parent, RecordFile) or SYSTEM in parent.types:
             return []
@@ -57,7 +60,7 @@ def parent_issues(root: Path, record: RecordFile) -> list[Issue]:
             kind=IssueKind.REFERENCE,
             problem=f"{problem}.",
             fix=f"Tell the user that parent in {store.RECORD_FILE} of {record.short_name} has to name a {SYSTEM} "
-            f"record, or be left out. Records here: {', '.join(store.existing_records(root))}.",
+            f"record, or be left out. Records here: {', '.join(known)}.",
         )
     ]
 
@@ -185,9 +188,9 @@ def record_issues(root: Path, folder: Path, present: list[str], units: Units) ->
     return counters + parent_issues(root, record) + outline_issues(record, units, folder)
 
 
-def issues_of(root: Path, short_name: str) -> list[Issue]:
-    # Every fault of the record as it stands on disk; the caller knows its record.json is a file.
-    folder = store.record_folder(root, short_name)
+def issues_of(root: Path, folder: Path) -> list[Issue]:
+    # Every fault of the record as it stands on disk; the tree found the folder, so its record.json is a file.
+    short_name = folder.name
     if not SHORT_NAME.fullmatch(short_name):
         return [
             Issue(

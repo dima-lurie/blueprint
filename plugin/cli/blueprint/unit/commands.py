@@ -9,6 +9,7 @@ from blueprint.cli.stdin import read_input
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store as records
+from blueprint.tree import store as tree
 from blueprint.record.model import RecordFile
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
@@ -127,12 +128,11 @@ def create(args: list[str]) -> dict[str, object] | Partial:
     kind = chosen_kind(parsed.singles.get("kind"))
     new = written(None)
     root = repo.repo_root()
-    folder = records.record_folder(root, short_name)
     with repo.file_errors_refused():
-        records.load(root, short_name)
+        folder = tree.find(root, short_name)
         # One lock over the checks and the writes: two calls cannot both pass the title check or take one number.
         with repo.locked(folder):
-            record = records.load(root, short_name)
+            record = records.load(folder)
             units = store.read_units(folder, store.unit_numbers(folder))
             # Read for every unit, placed or not, so the reply says the same of one record whatever the unit.
             outline = outlines.read_outline(folder, record.types)
@@ -153,11 +153,10 @@ def revise(args: list[str]) -> dict[str, object] | Partial:
     number = chosen_unit(parsed.singles.get("unit"))
     new = written(number)
     root = repo.repo_root()
-    folder = records.record_folder(root, short_name)
     with repo.file_errors_refused():
-        records.load(root, short_name)
+        folder = tree.find(root, short_name)
         with repo.locked(folder):
-            record = records.load(root, short_name)
+            record = records.load(folder)
             units = store.read_units(folder, store.unit_numbers(folder))
             # Read for every unit, placed or not, so the reply says the same of one record whatever the unit.
             outline = outlines.read_outline(folder, record.types)

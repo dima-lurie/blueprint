@@ -7,14 +7,13 @@ from pydantic import ValidationError
 from blueprint.cli.reply import ErrorCode, RefusalError, field_errors
 from blueprint.record.model import SCHEMA_VERSION, SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, NewRecord, RecordFile
 from blueprint.shared import repo
+from blueprint.tree import store as tree
+from blueprint.tree.store import RECORD_FILE, RECORDS_FOLDER
 from blueprint.unit.model import Kind
 from blueprint.unit.store import unit_numbers
 
-RECORDS_FOLDER = "blueprint"
-RECORD_FILE = "record.json"
 
-
-def record_folder(root: Path, short_name: str) -> Path:
+def new_folder(root: Path, short_name: str) -> Path:
     return root / RECORDS_FOLDER / short_name
 
 
@@ -25,10 +24,6 @@ def check_short_name(short_name: str) -> None:
             f"{short_name!r} is not a record's short name.",
             f"A short name is {SHORT_NAME_SHAPE}.",
         )
-
-
-def existing_records(root: Path) -> list[str]:
-    return sorted(path.parent.name for path in (root / RECORDS_FOLDER).glob(f"*/{RECORD_FILE}") if path.is_file())
 
 
 @dataclass(frozen=True)
@@ -68,16 +63,6 @@ def check_version(raw: object, where: Path) -> None:
         )
 
 
-def check_exists(root: Path, short_name: str) -> None:
-    if not (record_folder(root, short_name) / RECORD_FILE).is_file():
-        known = ", ".join(existing_records(root)) or "none yet"
-        raise RefusalError(
-            ErrorCode.NOT_FOUND,
-            f"There is no record named {short_name!r} in {root / RECORDS_FOLDER}.",
-            f"Records here: {known}. `blueprint record create` makes one.",
-        )
-
-
 def read_record(folder: Path) -> RecordFile | Fault:
     # What the file holds, or the first thing wrong with it. A file from a newer Blueprint is refused, not judged.
     path = folder / RECORD_FILE
@@ -110,11 +95,9 @@ def read_record(folder: Path) -> RecordFile | Fault:
     return record
 
 
-def load(root: Path, short_name: str) -> RecordFile:
-    check_exists(root, short_name)
-    folder = record_folder(root, short_name)
-    # Listed before the record file is read: a unit's counter is saved before its file is written,
-    # so a unit created meanwhile can never be seen with the counter from before it.
+def load(folder: Path) -> RecordFile:
+    # The folder is one the tree found. Listed before the record file is read: a unit's counter is saved before
+    # its file is written, so a unit created meanwhile can never be seen with the counter from before it.
     present = unit_numbers(folder)
     record = read_record(folder)
     if isinstance(record, Fault):
@@ -125,7 +108,7 @@ def load(root: Path, short_name: str) -> RecordFile:
 
 
 def check_parent(root: Path, new: NewRecord) -> None:
-    if new.parent is not None and SYSTEM not in load(root, new.parent).types:
+    if new.parent is not None and SYSTEM not in load(tree.find(root, new.parent)).types:
         raise RefusalError(
             ErrorCode.INVALID_INPUT,
             f"The record was not created. parent: {new.parent!r} is not a record with the type {SYSTEM}.",
@@ -134,17 +117,22 @@ def check_parent(root: Path, new: NewRecord) -> None:
 
 
 def create(root: Path, new: NewRecord) -> RecordFile:
-    folder = record_folder(root, new.short_name)
+    folder = new_folder(root, new.short_name)
     record = RecordFile(
         **new.model_dump(),
         schema_version=SCHEMA_VERSION,
         next_number=dict.fromkeys(Kind, 1),
     )
     with repo.locked(root):
-        if (folder / RECORD_FILE).is_file():
+        taken = tree.records(root).get(new.short_name, [])
+        # The walk skips a symlinked folder, and a filesystem that ignores case finds Auth/ for auth:
+        # a record file already at the path is never written over.
+        if not taken and (folder / RECORD_FILE).is_file():
+            taken = [folder]
+        if taken:
             raise RefusalError(
                 ErrorCode.CONFLICT,
-                f"A record named {new.short_name!r} already exists in {folder}.",
+                f"A record named {new.short_name!r} already exists in {taken[0]}.",
                 f"`blueprint record show {new.short_name}` returns it. A new record needs another short_name.",
             )
         check_parent(root, new)
