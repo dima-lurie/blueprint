@@ -1,8 +1,10 @@
 # Blueprint
 
-A design-record system for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview): it keeps what a system should do, and why, next to the code that does it.
+> [!WARNING]
+> # 🚧 Work in progress
+> **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. Do not install it. Read on for what works today.
 
-> **Status: not usable yet.** Blueprint is being built in the open, and the part you would use, its skills, does not exist yet. Read on for what works today.
+A design-record system for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview): it keeps what a system should do, and why, next to the code that does it.
 
 ## The idea
 
@@ -20,6 +22,10 @@ No skill exists yet, so nothing guides a design session. Release 0.2.0, on the `
 
 The repo holds two things, kept together for now.
 
-**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text`, which needs [uv](https://docs.astral.sh/uv/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, the build order, and what is still open.
+**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text`, which needs [uv](https://docs.astral.sh/uv/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, the build order, and what is still open. Blueprint is moving its design log into its own records now, and the log is retired when that is done.
 
-**How this repo is run.** Most of the code here is written by Claude Code agents, under rules written for them. [`agent-contracts/`](agent-contracts/) holds those rules: numbered, each with its why and what enforces it, as a contract between the agent and the code, the environment or the user. [`scripts/`](scripts/) runs the steps of working on an issue and of a release; [`.githooks/`](.githooks/) and [`.github/`](.github/) hold the checks that enforce the rules. None of it ships with the plugin.
+**How this repo is run.** [`agent-contracts/`](agent-contracts/) holds the rules the agents that work on this repo follow: numbered, each with its why and what enforces it, as a contract between the agent and the code, the environment or the user. [`scripts/`](scripts/) runs the steps of working on an issue and of a release; [`.githooks/`](.githooks/) and [`.github/`](.github/) hold the checks that enforce the rules. None of it ships with the plugin.
+
+## Contributing
+
+Contributions are not accepted yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author.
