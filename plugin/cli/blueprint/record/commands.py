@@ -18,6 +18,7 @@ from blueprint.record.validation import issues_of
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
 from blueprint.topics.model import TYPES, TypeName
+from blueprint.tree import store as tree
 from blueprint.unit.store import Faulty, check_numbers, read_units, unit_numbers
 
 SCHEMA_COMMAND = "blueprint record schema"
@@ -81,7 +82,7 @@ def create(args: list[str]) -> dict[str, object]:
         created = store.create(root, new)
     return {
         "record": created.model_dump(mode="json"),
-        "folder": str(store.record_folder(root, created.short_name)),
+        "folder": str(store.new_folder(root, created.short_name)),
     }
 
 
@@ -114,9 +115,9 @@ def show(args: list[str]) -> dict[str, object] | Partial:
     shape = chosen_format(parsed.singles.get("format", Format.JSON))
     flat = bool(parsed.lists["unit"])
     root = repo.repo_root()
-    folder = store.record_folder(root, short_name)
     with repo.file_errors_refused():
-        loaded = store.load(root, short_name)
+        folder = tree.find(root, short_name)
+        loaded = store.load(folder)
         present = unit_numbers(folder)
         asked = wanted_units(parsed.lists["unit"], present, folder)
         # With --unit the reply is about the units asked for: no other file is read, and none makes it partial.
@@ -148,15 +149,17 @@ def show(args: list[str]) -> dict[str, object] | Partial:
 
 def validate_all(root: Path) -> dict[str, object]:
     # Only what is broken, and only how much of what kind: the detail is asked for one record at a time.
-    names = store.existing_records(root)
-    invalid: dict[str, object] = {}
-    for name in names:
-        found = issues_of(root, name)
+    folders = [folder for named in tree.records(root).values() for folder in named]
+    counted: dict[str, Counter[str]] = {}
+    for folder in folders:
+        found = issues_of(root, folder)
         if found:
-            invalid[name] = {"issues": len(found), "kinds": dict(Counter(issue.kind.value for issue in found))}
+            # A name two folders hold sums their issues: the summary is by name, and a name is meant to be unique.
+            counted.setdefault(folder.name, Counter()).update(issue.kind.value for issue in found)
+    invalid = {name: {"issues": kinds.total(), "kinds": dict(kinds)} for name, kinds in counted.items()}
     return {
         "valid": not invalid,
-        "checked": len(names),
+        "checked": len(folders),
         "invalid": invalid,
         "detail": "`blueprint record validate <short_name>` returns a record's issues, each with its fix.",
     }
@@ -170,10 +173,10 @@ def validate(args: list[str]) -> dict[str, object]:
     with repo.file_errors_refused():
         if not short_name:
             return validate_all(root)
-        store.check_exists(root, short_name)
-        found = issues_of(root, short_name)
+        folder = tree.find(root, short_name)
+        found = issues_of(root, folder)
     return {
-        "folder": str(store.record_folder(root, short_name)),
+        "folder": str(folder),
         "valid": not found,
         "issues": [issue.stored() for issue in found],
     }

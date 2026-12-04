@@ -8,6 +8,7 @@ from blueprint.outline import store
 from blueprint.outline.model import Outline, place_name
 from blueprint.outline.places import applied, problems, required_places
 from blueprint.record import store as records
+from blueprint.tree import store as tree
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
 from blueprint.topics.model import Topic, TypeName
@@ -103,12 +104,11 @@ def revise(args: list[str]) -> dict[str, object] | Partial:
     records.check_short_name(short_name)
     outline = written()
     root = repo.repo_root()
-    folder = records.record_folder(root, short_name)
     with repo.file_errors_refused():
-        records.load(root, short_name)
+        folder = tree.find(root, short_name)
         # Under the lock that unit writes take, so no unit is placed where this outline is being changed.
         with repo.locked(folder):
-            record = records.load(root, short_name)
+            record = records.load(folder)
             found = problems(record.types, outline)
             if found:
                 raise RefusalError(
