@@ -1,8 +1,7 @@
 {
   "id": "D112.01",
-  "title": "Validation holds parent to what record create checks",
-  "statement": "`record validate` reports a `parent` that names no record, or a record that is not a system, which is what `record create` refuses. It does not check that a parent lists the record among its components, that a component names the system as its parent, or that no record is its own ancestor.",
-  "why": "`parent` and `components` state one fact in two files, and no command changes either after `record create`, so a rule that makes them agree could only be met by hand.",
-  "topic": "interface",
-  "section": "validate"
+  "title": "Only a system holds other records",
+  "statement": "`record create` refuses `--under` naming a record that is not a system, as `invalid_input`. The place and the new short name are checked under the repository lock.",
+  "why": "A system is the type whose parts are other records, so a record that has parts says by its type what it is.",
+  "of": "D148"
 }
