@@ -51,7 +51,7 @@ The repo holds two things, kept together for now.
 
 ## Contributing
 
-Contributions are not accepted yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author.
+Issues and pull requests are not open to outside contributors yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author. To report a problem or share an idea, [get in touch](#get-in-touch).
 
 ## Get in touch
 
