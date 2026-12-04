@@ -1,7 +1,7 @@
 {
   "id": "D009.01",
-  "title": "Blueprint has seven components",
-  "statement": "The components are four skills, one for each step (design, build, implement and check), two agents (the judge and the reviewer), and the CLI, which is code. Each has a record of its own.",
-  "why": "Each step has its own structure and instructions, and each agent is a fresh context with one job.",
+  "title": "Blueprint has eight components",
+  "statement": "The components are four skills, one for each step (design, build, implement and check), two agents (the judge and the reviewer), the CLI, which is code, and the plugin, which carries them to Claude Code. Each has a record of its own.",
+  "why": "Each step has its own structure and instructions, and each agent is a fresh context with one job. The plugin is how Blueprint is distributed, a concern apart from the CLI, which is an interface.",
   "topic": "components"
 }

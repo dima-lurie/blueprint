@@ -187,7 +187,7 @@ The repo holds two things, kept together for now.
 
 ## Contributing
 
-Proposals are welcome as issues, through the Proposal form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Proposals are welcome as issues, through the Proposal form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security vulnerability, follow [SECURITY.md](SECURITY.md), never in an issue.
 
 ## Get in touch
 

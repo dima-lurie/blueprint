@@ -1,6 +1,6 @@
 # Contract: agent ↔ user
 
-Each rule: claim, why, and how it is enforced. The global rule of a plain-language summary first is not restated here.
+Each rule: claim, why, and how it is enforced. Beside them, a message that explains, weighs options or asks for a decision opens with a short plain-language summary, before the detail.
 
 ## U1. Settled decisions are written to their home in the same turn
 
@@ -18,7 +18,7 @@ Each rule: claim, why, and how it is enforced. The global rule of a plain-langua
 
 - A request such as "create the repo" or "build and merge" authorizes the issues, labels, commits and pushes needed to carry it out. Anything beyond that scope is asked first.
 - **Why:** asking again for an act the user just requested is noise; the scope keeps it bounded.
-- **Overrides global:** ask before push (within the request's scope).
+- **Departs from:** asking before each push — a push within the request's scope needs no further ask.
 - **Enforced by:** nothing (judgement).
 
 ## U4. A design decision is critical or delegated, sorted by what it costs to change later
@@ -31,7 +31,7 @@ Each rule: claim, why, and how it is enforced. The global rule of a plain-langua
 - The user can reopen any entry, built or not. It is then critical and is discussed as U5 says, starting from what the user thinks; the solution on the list is one option among the others. What was built on it is changed to follow the outcome.
 - During implementation, a critical decision stops the work and goes to the user. A delegated one is added to the list, and the agent names it when it reports the work.
 - **Why:** when every small choice is brought to the user, the decisions that shape the system get no more attention than the ones with a standard answer. A needless question costs a minute; a wrongly delegated data shape costs a migration, so doubt goes to the user. The list keeps a delegated decision from being a silent one.
-- **Overrides global:** ask all questions upfront — a delegated decision is made and listed, not asked. Present options by default — a delegated decision is made without them. Design fork while implementing — a critical one goes to the user, not to a subagent.
+- **Departs from:** asking every question before the work starts — a delegated decision is made and listed, not asked; offering options for every choice — a delegated decision is made without them; handing a design question that comes up during implementation to a subagent — a critical one goes to the user.
 - **Enforced by:** nothing (judgement). The list is where the user checks the sorting.
 
 ## U5. For a critical decision the user is asked before options are proposed
@@ -41,7 +41,7 @@ Each rule: claim, why, and how it is enforced. The global rule of a plain-langua
 - The agent proposes two or three options only after the user has answered, or when the user asks for them. The user continues with one or goes deeper into it.
 - Once the user has given their view, the agent says where it disagrees and why.
 - **Why:** when the agent opens with its own options and a recommendation, the user chooses among the agent's ideas, forms none of their own and does not learn the subject. In #48 the agent proposed three places to store a not-applicable mark before the user had been asked.
-- **Overrides global:** present options by default — for a critical decision they come after the user's view.
+- **Departs from:** opening with options and a recommendation — for a critical decision they come after the user's view.
 - **Enforced by:** nothing (judgement).
 
 ## U6. A design proposal starts from how others solve the problem
