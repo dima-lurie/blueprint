@@ -9,6 +9,7 @@ REQUIRED = {
     "skill": {"purpose": [], "scope": [], "interface": ["trigger", "failure"], "flow": []},
     "agent": {"purpose": [], "scope": [], "interface": ["trigger", "handoff", "failure"], "flow": []},
     "code": {"purpose": [], "scope": [], "interface": ["failure"], "data": []},
+    "command": {"purpose": [], "interface": ["input", "output", "failure"]},
 }
 
 
@@ -38,8 +39,10 @@ def test_the_topics_are_one_list_in_reading_order_each_described_once(cli):
 
 
 def test_a_section_two_types_require_is_one_section_with_one_description(cli):
-    types = described(cli, "skill", "agent", "code")
-    failure = {types[name]["topics"]["interface"]["sections"]["failure"] for name in ("skill", "agent", "code")}
+    types = described(cli, "skill", "agent", "code", "command")
+    failure = {
+        types[name]["topics"]["interface"]["sections"]["failure"] for name in ("skill", "agent", "code", "command")
+    }
     assert len(failure) == 1
 
 
@@ -47,6 +50,12 @@ def test_a_records_required_topics_are_the_union_of_its_types_in_reading_order()
     union = required([TypeName.CODE, TypeName.AGENT])
     assert [topic.value for topic in union] == ["purpose", "scope", "interface", "flow", "data"]
     assert [section.name for section in union[Topic.INTERFACE]] == ["trigger", "handoff", "failure"]
+
+
+def test_a_command_beside_a_skill_lists_the_interface_sections_in_one_order():
+    union = required([TypeName.COMMAND, TypeName.SKILL])
+    assert [topic.value for topic in union] == ["purpose", "scope", "interface", "flow"]
+    assert [section.name for section in union[Topic.INTERFACE]] == ["trigger", "input", "output", "failure"]
 
 
 # The texts are part of what a type requires: a unit is written to answer them (decisions 77, 79 and 81).
@@ -63,6 +72,8 @@ SECTION_TEXTS = {
     "context": "What sits outside it, and what it talks to.",
     "responsibilities": "Which part is responsible for what.",
     "trigger": "When it runs, and when it must not.",
+    "input": "What it takes: its argument, its flags and what it reads on standard input, each with its form.",
+    "output": "What it returns, and the files it writes or changes.",
     "handoff": "What it leaves when it ends, and where: a file whose path is passed, not a message carrying "
     "its content.",
     "failure": "How it behaves when something fails or is refused, as its caller sees it: what it leaves behind, "
@@ -73,6 +84,7 @@ TYPE_TEXTS = {
     "skill": "A Claude Code skill: instructions an agent follows in a session, with the user there to ask.",
     "agent": "A Claude Code subagent: a fresh context, no user to ask, and a hand-off when it ends.",
     "code": "Code, such as a program, a library or a command-line tool, as its caller sees it.",
+    "command": "One command of a command-line tool, as its caller sees it.",
 }
 
 

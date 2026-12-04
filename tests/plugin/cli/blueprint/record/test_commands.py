@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -6,6 +7,7 @@ from blueprint.unit.model import UNIT_NUMBER_SHAPE
 from tests.plugin.cli.blueprint.support import (
     AUTH,
     COUNTERS,
+    SYSTEM,
     UNIT,
     add_unit,
     edit_record,
@@ -151,7 +153,7 @@ def test_the_edges_of_a_record_name_are_trimmed(repo, cli):
 def test_the_schema_lists_every_type_with_its_description_alone(cli):
     code, reply = cli("record", "schema")
     assert code == 0, reply
-    assert list(reply["types"]) == ["system", "skill", "agent", "code"]
+    assert list(reply["types"]) == ["system", "skill", "agent", "code", "command"]
     assert all(set(detail) == {"description"} and detail["description"] for detail in reply["types"].values())
     assert reply["detail"].startswith("`blueprint record schema --type <name>` returns a type's topics")
 
@@ -172,15 +174,24 @@ def test_an_unknown_type_is_refused_with_the_types(cli, name):
     code, reply = cli("record", "schema", "--type", "agent", "--type", name)
     assert (code, reply["error"]) == (1, "invalid_input")
     assert repr(name) in reply["message"]
-    for known in ("system:", "skill:", "agent:", "code:"):
+    for known in ("system:", "skill:", "agent:", "code:", "command:"):
         assert known in reply["hint"]
+
+
+@pytest.mark.parametrize("types", [["command"], ["code", "command"]])
+def test_a_record_of_a_command_is_created_alone_or_beside_another_type(repo, cli, types):
+    cli("tree", "init", stdin=SYSTEM)
+    code, reply = cli("record", "create", "--under", "blueprint", stdin=AUTH | {"types": types})
+    assert code == 0, reply
+    assert reply["record"]["types"] == types
+    assert json.loads((Path(reply["folder"]) / "record.json").read_text())["types"] == types
 
 
 def test_a_record_of_a_type_the_cli_does_not_know_is_not_created(repo, cli):
     code, reply = cli("tree", "init", stdin=AUTH | {"types": ["code", "widget"]})
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "types.1:" in reply["message"]
-    for known in ("'system'", "'skill'", "'agent'", "'code'"):
+    for known in ("'system'", "'skill'", "'agent'", "'code'", "'command'"):
         assert known in reply["message"]
     assert not record_file(repo).exists()
 
