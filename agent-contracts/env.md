@@ -18,7 +18,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 - Scripts are Python, stdlib only, with inline script metadata so `uv run scripts/<name>.py` does not install the dev tools first, and tested with pytest (`uv run pytest`) against a temporary git repo and a fake GitHub. A script prints one JSON object; a refusal is `{"ok": false, "error", "message", "hint"}`.
 - **Why:** the agent already knows standard tools, so a wrapper adds names to learn without adding knowledge. Skipped steps are what actually fails. A script's refusal and cleanup paths are proven by tests, not by throwaway issues and PRs on GitHub.
 - **Overrides global:** check for / prefer Makefile targets.
-- **Enforced by:** `scripts/issue.py` runs the start/finish sequence (E4); using it is judgement. The check `tests` (`.github/workflows/tests.yml`: ruff, ty and pytest), required by `protect-main`. It runs the PR's own copy of the workflow (`pull_request`), so unlike `issue-link` a PR can weaken it; the review catches that.
+- **Enforced by:** `scripts/issue.py` runs the start/finish sequence (E4); using it is judgement. The check `tests` (`.github/workflows/tests.yml`: ruff, ty and pytest), required by `protect-main` on PRs and run again on each commit to `main` (C4). It runs the PR's own copy of the workflow (`pull_request`), so unlike `issue-link` a PR can weaken it; the review catches that.
 
 ## E3. Work is tracked as issues on the Blueprint project
 
