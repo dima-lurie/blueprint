@@ -1,7 +1,7 @@
 import re
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from blueprint.shared.described import DescribedEnum
 from blueprint.topics.model import TypeName
@@ -35,15 +35,6 @@ class NewRecord(BaseModel):
         description="The record's types. Its required topics are those of all its types together.",
     )
     status: Status = Field(default=Status.PLANNED, description=Status.described())
-    parent: ShortName | None = Field(
-        default=None,
-        description=f"The short name of the {SYSTEM} record this record is a component of.",
-    )
-    components: list[ShortName] = Field(
-        default=[],
-        description=f"Only for a record with the type {SYSTEM}: the short names of its components. "
-        "A component may have no record yet.",
-    )
 
     @field_validator("name")
     @classmethod
@@ -53,31 +44,11 @@ class NewRecord(BaseModel):
             raise ValueError(msg)
         return value
 
-    @field_validator("types", "components")
+    @field_validator("types")
     @classmethod
     def no_repeats[T: str](cls, value: list[T]) -> list[T]:
         if len(set(value)) != len(value):
             msg = "a name is listed twice"
-            raise ValueError(msg)
-        return value
-
-    @field_validator("parent")
-    @classmethod
-    def parent_is_another_record(cls, value: str | None, info: ValidationInfo) -> str | None:
-        if value is not None and value == info.data.get("short_name"):
-            msg = "a record cannot be its own parent"
-            raise ValueError(msg)
-        return value
-
-    @field_validator("components")
-    @classmethod
-    def only_a_system_has_components(cls, value: list[str], info: ValidationInfo) -> list[str]:
-        # "types" is absent when it failed its own check; its error is the one to report then.
-        if value and SYSTEM not in info.data.get("types", [SYSTEM]):
-            msg = f"only a record with the type {SYSTEM} has components"
-            raise ValueError(msg)
-        if info.data.get("short_name") in value:
-            msg = "a record cannot be its own component"
             raise ValueError(msg)
         return value
 

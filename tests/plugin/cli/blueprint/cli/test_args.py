@@ -21,20 +21,23 @@ from tests.plugin.cli.blueprint.support import AUTH, UNIT
         ["record", "show", "auth", "--format"],
         ["record", "show", "auth", "--format", "--unit", "D001"],
         ["record", "show", "auth", "--format=text"],
-        ["record", "create", "auth"],
+        ["record", "create", "--under", "auth", "auth"],
+        ["record", "create", "--under", "auth", "--under", "auth"],
+        ["record", "create", "--under"],
         ["record", "schema", "auth"],
+        ["tree", "init", "auth"],
     ],
 )
 def test_arguments_have_one_spelling(repo, cli, argv):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     code, reply = cli(*argv, stdin=AUTH)
     assert code == 1
     assert reply["error"] == "invalid_input"
-    assert "Run it as: blueprint record" in reply["hint"]
+    assert f"Run it as: blueprint {argv[0]} {argv[1]}" in reply["hint"]
 
 
 def test_a_flag_that_takes_one_value_refuses_a_second(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     code, reply = cli("unit", "create", "auth", "--kind", "D", "--kind", "C", stdin=UNIT)
     assert (code, reply["error"]) == (1, "invalid_input")
     assert reply["message"] == "--kind is given twice; it takes one value."

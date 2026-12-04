@@ -16,6 +16,8 @@
 An issue split into sub-issues is worked through them: start refuses it, next steps into it,
 and the finish of its last open sub-issue closes it and removes its branch.
 
+Only issues and comments by people with write access to the repo count as phases and claims.
+
 A claim names the Claude Code session that holds it, which is active (running on this machine),
 dormant (not running, but its transcript is here, so it can be resumed) or gone (no transcript here).
 
@@ -110,11 +112,44 @@ class Issue:
     title: str
 
 
+# Anyone may open an issue or comment on one (CONTRIBUTING.md), but only people with write access to the
+# repo file phases and leave claims: what others write is never read as either. GitHub gives each issue and
+# comment its author's association with the repo; these are the associations trusted, the same set as the
+# lock workflow's (.github/workflows/lock-own-threads.yml). MEMBER, of an organization, never occurs on a
+# repo a user owns.
+WRITERS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
+@dataclass(frozen=True)
+class Comment:
+    id: int
+    body: str
+    association: str  # its author's association with the repo: OWNER, COLLABORATOR, NONE...
+
+
+@dataclass(frozen=True)
+class Phase:
+    issue: Issue
+    association: str  # its author's association with the repo
+
+
 OPEN_ISSUES = """
 query($owner: String!, $name: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
     issues(states: OPEN, first: 100, after: $endCursor) {
-      nodes { number title comments(last: 100) { totalCount nodes { databaseId body } } }
+      nodes { number title comments(last: 100) { totalCount nodes { databaseId body authorAssociation } } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+"""
+
+# gh issue list cannot give an issue's author association; GraphQL can.
+OPEN_PHASES = """
+query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, labels: ["phase"], first: 100, after: $endCursor) {
+      nodes { number title authorAssociation }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -214,12 +249,17 @@ class GitHub:
             "--field-id", status_field["id"], "--single-select-option-id", option["id"],
         )  # fmt: skip
 
-    def comments(self, n: int) -> list[tuple[int, str]]:
+    def comments(self, n: int) -> list[Comment]:
         out = self._gh(
             "api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{n}/comments",
-            "--jq", ".[] | {id, body}",
+            "--jq", ".[] | {id, body, author_association}",
         )  # fmt: skip
-        return [(c["id"], c["body"]) for line in out.splitlines() if line for c in [json.loads(line)]]
+        return [
+            Comment(c["id"], c["body"], c["author_association"])
+            for line in out.splitlines()
+            if line
+            for c in [json.loads(line)]
+        ]
 
     def add_comment(self, n: int, body: str) -> None:
         self._gh("api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{n}/comments", "-f", f"body={body}")
@@ -227,7 +267,7 @@ class GitHub:
     def edit_comment(self, comment_id: int, body: str) -> None:
         self._gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{comment_id}", "-f", f"body={body}")
 
-    def open_issues_with_comments(self) -> list[tuple[Issue, list[tuple[int, str]]]]:
+    def open_issues_with_comments(self) -> list[tuple[Issue, list[Comment]]]:
         """Every open issue with its comments, in one paginated query rather than a call per issue."""
         out = self._gh(
             "api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "name={repo}", "-f", f"query={OPEN_ISSUES}",
@@ -241,17 +281,24 @@ class GitHub:
             comments = node["comments"]
             # The query reads an issue's last 100 comments; one with more is read in full on its own.
             if comments["totalCount"] > len(comments["nodes"]):
-                pairs = self.comments(node["number"])
+                read = self.comments(node["number"])
             else:
-                pairs = [(c["databaseId"], c["body"]) for c in comments["nodes"]]
-            found.append((Issue(node["number"], "OPEN", node["title"]), pairs))
+                read = [Comment(c["databaseId"], c["body"], c["authorAssociation"]) for c in comments["nodes"]]
+            found.append((Issue(node["number"], "OPEN", node["title"]), read))
         return found
 
-    def open_phases(self) -> list[Issue]:
-        issues = self._json(
-            "issue", "list", "--label", "phase", "--state", "open", "--limit", "200", "--json", "number,state,title"
-        )
-        return [Issue(i["number"], i["state"], i["title"]) for i in issues]
+    def open_phases(self) -> list[Phase]:
+        """Every open issue labelled phase, whoever filed it: anyone can, through the Phase form."""
+        out = self._gh(
+            "api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "name={repo}", "-f", f"query={OPEN_PHASES}",
+            "--jq", ".data.repository.issues.nodes[]",
+        )  # fmt: skip
+        return [
+            Phase(Issue(i["number"], "OPEN", i["title"]), i["authorAssociation"])
+            for line in out.splitlines()
+            if line
+            for i in [json.loads(line)]
+        ]
 
     def _linked(self, n: int, kind: str) -> list[Issue]:
         data = self._json("issue", "view", str(n), "--json", kind)[kind]
@@ -463,11 +510,15 @@ def find_claim(gh: GitHub, n: int) -> tuple[int, Claim] | None:
     return claim_in(n, gh.comments(n))
 
 
-def claim_in(n: int, comments: list[tuple[int, str]]) -> tuple[int, Claim] | None:
-    """The latest claim among issue n's comments, with its id."""
+def claim_in(n: int, comments: list[Comment]) -> tuple[int, Claim] | None:
+    """The latest claim among issue n's comments, with its id.
+
+    A comment by someone without write access is never a claim: an outsider can neither hold an issue
+    nor, with a malformed one, stop a command.
+    """
     found = None
-    for comment_id, body in comments:
-        if (m := CLAIM_RE.match(body)) is None:
+    for comment in comments:
+        if comment.association not in WRITERS or (m := CLAIM_RE.match(comment.body)) is None:
             continue
         try:
             facts = json.loads(m.group(1))
@@ -476,10 +527,10 @@ def claim_in(n: int, comments: list[tuple[int, str]]) -> tuple[int, Claim] | Non
         if not isinstance(facts, dict) or not isinstance(facts.get("since"), str):
             raise RefusalError(
                 ErrorCode.BAD_CLAIM,
-                f"issue #{n} has a claim comment (id {comment_id}) whose first line is not one this script wrote",
+                f"issue #{n} has a claim comment (id {comment.id}) whose first line is not one this script wrote",
                 hint="fix its first line on GitHub, or delete the comment, then rerun",
             )
-        found = comment_id, Claim(facts.get("session"), facts["since"], facts.get("finished"))
+        found = comment.id, Claim(facts.get("session"), facts["since"], facts.get("finished"))
     return found
 
 
@@ -1056,7 +1107,20 @@ def under(gh: GitHub, n: int, tops: set[int]) -> bool:
 
 def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
     phases: dict[int, Issue] = {}  # by the <n> of their title
-    for p in gh.open_phases():
+    skipped: list[dict[str, Any]] = []
+    for found_phase in gh.open_phases():
+        p = found_phase.issue
+        if found_phase.association not in WRITERS:
+            # Anyone can file the Phase form; one filed by an outsider is reported, never planned from.
+            skipped.append({
+                "issue": p.number,
+                "title": p.title,
+                "reason": "filed_by_outsider",
+                "author_association": found_phase.association,
+                "hint": f"its author has no write access, so it is not a phase; if it is a proposal, "
+                f"gh issue edit {p.number} --remove-label phase",
+            })  # fmt: skip
+            continue
         if (m := PHASE_TITLE.fullmatch(p.title)) is None:
             raise RefusalError(
                 ErrorCode.BAD_PHASE_TITLE,
@@ -1071,12 +1135,11 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
             )
         phases[int(m.group(1))] = p
     if not phases:
-        return {"phase": None, "next": None, "skipped": []}
+        return {"phase": None, "next": None, "skipped": skipped}
     phase = phases[min(phases)]
     subs = [s for s in gh.sub_issues(phase.number) if s.state == "OPEN"]
     in_phase = {s.number for s in subs}
     outside: dict[int, Issue] = {}  # open blockers from outside the phase, in the order first named
-    skipped: list[dict[str, Any]] = []
     found = None
     for i in subs:
         found, blockers = pick(repo, gh, i, skipped)

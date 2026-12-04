@@ -20,7 +20,7 @@ MISSING = "Missing: purpose, scope, interface, interface / failure, data"
 
 @pytest.fixture
 def auth(repo, cli) -> None:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
 
 
 def test_the_heading_is_the_short_name_the_name_and_the_status(auth, repo, cli):
@@ -118,7 +118,7 @@ def test_units_whose_of_form_a_loop_are_all_shown_at_the_top_with_their_of(auth,
 
 
 def test_the_text_names_the_faulty_units_after_the_sound_ones(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001")
     add_unit(repo, "D002", title="x" * 100)
@@ -130,7 +130,7 @@ def test_the_text_names_the_faulty_units_after_the_sound_ones(repo, cli):
 
 
 def test_a_chain_of_units_deeper_than_calls_may_nest_is_shown(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     deep = 1200
     edit_record(repo, next_number={"D": deep + 1, "C": 1, "R": 1})
     add_unit(repo, "D001")
@@ -195,7 +195,7 @@ def test_the_gaps_come_first_then_the_units_by_topic_and_section_and_those_with_
 
 
 def test_topics_follow_the_reading_order_whatever_order_the_units_were_made_in(repo, cli):
-    cli("record", "create", stdin=AUTH | {"types": ["system"]})
+    cli("tree", "init", stdin=AUTH | {"types": ["system"]})
     placed(cli, "D", "conventions", topic="conventions")
     placed(cli, "D", "responsibilities", topic="components", section="responsibilities")
     placed(cli, "D", "scope", topic="scope")
