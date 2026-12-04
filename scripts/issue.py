@@ -318,14 +318,21 @@ def iso_from_lstart(text: str) -> str | None:
 
 def process_started(pid: int) -> str | None:
     """When the process started, or None when no such process runs."""
-    proc = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "lstart="],
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
-    )
-    return iso_from_lstart(proc.stdout) if proc.stdout.strip() else None
+    argv = ["ps", "-p", str(pid), "-o", "lstart="]
+    try:
+        proc = subprocess.run(
+            argv, capture_output=True, text=True, check=False, env={**os.environ, "LC_ALL": "C", "TZ": "UTC"}
+        )
+    except OSError as e:  # no ps, or one this process may not run
+        raise CommandFailedError(argv, str(e)) from e
+    # ps exits 1 and says nothing when no such process runs; anything else it says is a failure, not an answer.
+    if proc.stderr.strip():
+        raise CommandFailedError(argv, proc.stderr)
+    if not proc.stdout.strip():
+        return None
+    if (started := iso_from_lstart(proc.stdout)) is None:
+        raise CommandFailedError(argv, f"printed {proc.stdout.strip()!r}, not a start time of the form {LSTART}")
+    return started
 
 
 def running_sessions() -> set[str]:

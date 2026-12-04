@@ -5,6 +5,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -660,6 +661,49 @@ def test_a_file_left_by_an_old_session_that_does_not_run_is_passed_over(
     running("s-3", pid=exited_pid(), started="Thu Dec  3 18:30:56 2026", version="2.1.300")
 
     assert holder_state(world) == ("gone", None)
+
+
+@pytest.mark.parametrize(
+    ("ps", "named"),
+    [
+        ("#!/bin/sh\necho 'ps: illegal option -- p' >&2; exit 1\n", "illegal option"),
+        ("#!/bin/sh\necho 'Do. 3 Dez. 18:30:56 2026'\n", "not a start time"),
+    ],
+)
+def test_a_ps_that_fails_is_refused_with_what_it_said(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, ps: str, named: str
+) -> None:
+    held_by_another(world, monkeypatch)
+    running("s-1")
+    fake = tmp_path / "bin" / "ps"
+    fake.parent.mkdir()
+    fake.write_text(ps)
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+
+    result = world.run("status", "7")
+
+    assert result["error"] == "command_failed"
+    assert "ps -p" in result["message"]
+    assert named in result["message"]
+
+
+def test_a_ps_that_cannot_be_run_is_refused(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    held_by_another(world, monkeypatch)
+    running("s-1")
+    run = subprocess.run
+
+    def sandboxed(argv: list[str], **kwargs: Any) -> object:
+        if argv[0] == "ps":
+            raise PermissionError(1, "Operation not permitted", "ps")
+        return run(argv, **kwargs)
+
+    monkeypatch.setattr(issue.subprocess, "run", sandboxed)
+
+    result = world.run("status", "7")
+
+    assert result["error"] == "command_failed"
+    assert "Operation not permitted" in result["message"]
 
 
 def test_a_start_on_a_one_digit_day_matches_its_process() -> None:
