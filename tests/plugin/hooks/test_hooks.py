@@ -28,10 +28,12 @@ def test_the_registered_command_runs_the_hook_from_the_plugin_root(tmp_path):
     [group] = session_start_hooks()
     [hook] = group["hooks"]
     assert hook["type"] == "command"
-    # Claude Code puts the plugin's folder in place of the variable and runs the command with sh -c.
+    # Exec form: Claude Code puts the plugin's folder in place of the variable and runs the command with no shell,
+    # so a path with a space stays one argument.
+    assert hook["args"] == []
     root = tmp_path / "plugin root"
     root.symlink_to(PLUGIN)
     command = hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(root))
-    result = subprocess.run(["/bin/sh", "-c", command], check=False, capture_output=True, text=True, timeout=10)
+    result = subprocess.run([command, *hook["args"]], check=False, capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
     assert "not usable yet" in json.loads(result.stdout)["systemMessage"]
