@@ -49,3 +49,11 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - Each command has a test for an extra argument and, if it writes, for a repeated call.
 - **Why:** an agent guesses spellings and re-runs after a timeout; one spelling and a safe repeat make a wrong call fail loudly, not act on the wrong thing.
 - **Enforced by:** `tests/plugin/cli/blueprint/cli/test_main.py` runs every registered command with an unknown flag; the other tests, for the commands that have them. That each command has them, and the rest — nothing (judgement).
+
+## C6. Until the design log is retired, a change to the plugin updates Blueprint's records, and the log takes no new decisions
+
+- A PR that changes what the plugin does adds or revises the units of the records that describe it (`blueprint/cli`, `blueprint/blueprint`, the skills' and agents' records), in the same PR. A change no unit describes gets one; a unit the change makes untrue is revised.
+- A decision is written to a record, never to `notes/design-log.md`. The log is read only for what has not reached a record yet, and #166 retires it.
+- The rule is temporary: it is revisited when the milestone "Retire the design log" closes.
+- **Why:** Blueprint's records describe Blueprint, and are what it will be built from. The CLI's record was written after its code (#182–#187), so its design was reviewed after it was built; a PR that skips the record, or a decision written to the log, widens that gap again.
+- **Enforced by:** nothing (judgement); the PR's review is where a missing unit is caught.
