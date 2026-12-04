@@ -1,0 +1,64 @@
+# Blueprint
+
+> [!WARNING]
+> # 🚧 Work in progress
+> **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. You can install it to look around, but today it brings only the command-line tool: there is nothing to design with yet. Read on for what works today.
+
+![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux)
+
+A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://code.claude.com/docs/en/overview); support for other agent harnesses is not planned for now.
+
+## What works today
+
+Blueprint is built in five phases. Each is a GitHub issue whose sub-issues are its work. The table describes `main`; a release can be behind it.
+
+| Phase | What it brings | Status |
+| --- | --- | --- |
+| [1. The record core](https://github.com/dima-lurie/blueprint/issues/61) | The CLI's record commands: create a record, write and revise its units, show it as JSON or as text, and validate it | ✅ Done |
+| [2. Bootstrap](https://github.com/dima-lurie/blueprint/issues/62) | Blueprint's own design, written as its first records with those commands | 🚧 In progress |
+| [3. The design skill](https://github.com/dima-lurie/blueprint/issues/63) | A design session with the user that ends in an approved brief | ⬜ Not started |
+| [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
+| [5. The implement and check steps](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it, and drift between code and record found | ⬜ Not started |
+
+1.0.0, the first working version, ships when phase 5 is done. There is no date; the [1.0.0 milestone](https://github.com/dima-lurie/blueprint/milestone/1) shows how much of the work is closed.
+
+No skill exists yet, so nothing guides a design session.
+
+## Install
+
+Paste these into Claude Code:
+
+```
+/plugin marketplace add dima-lurie/blueprint
+/plugin install blueprint@dima-lurie
+```
+
+Blueprint runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
+
+This installs the latest release, from the `release` branch. Today that is 0.2.0, which holds an earlier version of the CLI and no skills: it does not have `record validate` or the `outline` commands yet.
+
+## The idea
+
+- **A record is made of units.** Each decision, constraint or rejected approach is one unit, numbered, standing on its own, with its why. A record holds what was decided, never a description of how the code works today, so it stays true when the code is rewritten.
+- **The model judges; a CLI keeps the books.** Skills and agents will do the judgement work with you: what a decision means, whether it is sound. A deterministic command-line tool checks, stores and places the units, so the record's format never depends on a model getting it right.
+- **Records are tied to the code that proves them.** A design goes through four steps, design, build, implement and check, one skill each. Implement links each unit to the code and tests that prove it, and check finds where code and record have drifted apart. *(Planned: the implement and check steps are still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43) and [#44](https://github.com/dima-lurie/blueprint/issues/44).)*
+
+## What is in this repo
+
+The repo holds two things, kept together for now.
+
+**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text | jq -r .text`, which needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, the build order, and what is still open. Blueprint is moving its design log into its own records now, and the log is retired when that is done.
+
+**How this repo is run.** [`agent-contracts/`](agent-contracts/) holds the rules the agents that work on this repo follow: numbered, each with its why and what enforces it, as a contract between the agent and the code, the environment or the user. [`scripts/`](scripts/) runs the steps of working on an issue and of a release, and checks the form of commit messages; [`.githooks/`](.githooks/) and [`.github/`](.github/) hold the checks that enforce the rules, and [`tests/`](tests/) the repo's tests. None of it ships with the plugin.
+
+## Contributing
+
+Issues and pull requests are not open to outside contributors yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author. To report a problem or share an idea, [get in touch](#get-in-touch).
+
+## Get in touch
+
+Reading the design, trying the CLI, or thinking of using Blueprint on your own project? I'd like to hear from you: what is clear, what is missing, and what you would need before you used it.
+
+- Email: [dimalurie@gmail.com](mailto:dimalurie@gmail.com)
+- LinkedIn: [dima-lurie](https://www.linkedin.com/in/dima-lurie/)
+- X: [@DimaLurie](https://x.com/DimaLurie)

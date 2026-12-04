@@ -23,6 +23,5 @@ Read on demand, before filing or editing an issue; extends `env.md`. Each rule: 
 - An open issue without a phase is not scheduled; it joins a phase when it is planned. Chores need no phase.
 - An issue filed for a planned phase uses its form's headings (I2), gets `--parent <phase>`, is moved to its place in the order, and gets its "blocked by" links. A phase filed from the CLI uses the Phase form's headings, `### Goal` and `### Done when`, and the label `phase`.
 - The `finish` of a phase's last open sub-issue closes the phase (E9).
-- Until the bootstrap retires `notes/design-log.md`, its "Build order" lists each phase's issues with a checkbox, and the PR that closes an issue ticks its box.
-- **Why:** the order is decided once and anyone, a fresh session included, can read the next step from GitHub without asking. The checkboxes repeat what GitHub knows so progress shows beside the decisions; that duplication is accepted while the log exists.
+- **Why:** the order is decided once and anyone, a fresh session included, can read the next step from GitHub without asking.
 - **Enforced by:** nothing (judgement).
