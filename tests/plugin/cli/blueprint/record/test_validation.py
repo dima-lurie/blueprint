@@ -157,6 +157,25 @@ def test_other_files_in_the_folder_are_no_file_name_issue(repo, auth, cli):
     assert "file_name" not in kinds(issues(cli))
 
 
+@pytest.mark.parametrize(("name", "meant"), [("Record.json", "record.json"), ("OUTLINE.json", "outline.json")])
+def test_the_record_or_outline_file_in_another_case_is_a_file_name_issue_and_no_structure_one(
+    repo, auth, cli, name, meant
+):
+    # Where the filesystem ignores case, the file is read as the record's own: it is renamed, never removed.
+    folder = repo / "blueprint" / "auth"
+    if name == "Record.json":
+        (folder / "record.json").rename(folder / "Record.tmp")
+        (folder / "Record.tmp").rename(folder / name)
+        if not (folder / "record.json").is_file():
+            pytest.skip("this filesystem tells Record.json from record.json, so the folder holds no record")
+    else:
+        (folder / name).write_text(json.dumps({"not_applicable": [NO_DATA]}))
+    [issue] = issues(cli)
+    assert (issue["file"], issue["kind"]) == (name, "file_name")
+    assert f"differs from {meant} only in case" in issue["problem"]
+    assert issue["fix"] == f"Tell the user to rename it to {meant} with `git mv`."
+
+
 def test_of_has_to_name_another_unit_that_is_there_and_not_lead_back(repo, auth, cli):
     edit_record(repo, next_number={"D": 6, "C": 1, "R": 1})
     add_unit(repo, "D001", of="D001")

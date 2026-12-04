@@ -5,7 +5,7 @@ from pathlib import Path
 from blueprint.outline.store import OUTLINE_FILE
 from blueprint.record import store
 from blueprint.record.model import SYSTEM, RecordFile
-from blueprint.record.validation import UNIT_FILE_IN_ANY_CASE, Issue, IssueKind
+from blueprint.record.validation import RECORD_FILES, UNIT_FILE_IN_ANY_CASE, Issue, IssueKind
 from blueprint.tree import store as tree
 from blueprint.tree.store import RECORD_FILE, RECORDS_FOLDER
 
@@ -69,7 +69,7 @@ def stray_file(entry: os.DirEntry[str]) -> Issue:
 def belongs(entry: os.DirEntry[str]) -> bool:
     # A name in the wrong case is already a file_name issue.
     return entry.is_file() and (
-        entry.name in {RECORD_FILE, OUTLINE_FILE} or UNIT_FILE_IN_ANY_CASE.fullmatch(entry.name) is not None
+        entry.name.lower() in RECORD_FILES or UNIT_FILE_IN_ANY_CASE.fullmatch(entry.name) is not None
     )
 
 

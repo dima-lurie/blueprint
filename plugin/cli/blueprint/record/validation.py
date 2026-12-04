@@ -13,6 +13,7 @@ from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
 
 UNIT_FILE_IN_ANY_CASE = re.compile(rf"({NUMBER_PATTERN})\.json", re.IGNORECASE)
+RECORD_FILES = frozenset({store.RECORD_FILE, outlines.OUTLINE_FILE})
 AGAIN = "validate again after the repair"
 
 
@@ -53,24 +54,37 @@ def unit_file_issues(units: Units, short_name: str) -> list[Issue]:
     ]
 
 
+def unit_name_issue(name: str, number: str) -> Issue:
+    return Issue(
+        file=name,
+        kind=IssueKind.FILE_NAME,
+        problem=f"{name} differs from the unit file name {number}.json only in case: it is not listed "
+        f"as a unit, and where the filesystem ignores case, a unit created as {number} overwrites it.",
+        fix=f"Tell the user to rename it to {number}.json with `git mv`, or to remove it if it is no unit.",
+    )
+
+
+def record_name_issue(name: str, meant: str) -> Issue:
+    return Issue(
+        file=name,
+        kind=IssueKind.FILE_NAME,
+        problem=f"{name} differs from {meant} only in case: where the filesystem ignores case it is read as "
+        f"{meant}, and where it does not, it is not.",
+        fix=f"Tell the user to rename it to {meant} with `git mv`.",
+    )
+
+
 def file_name_issues(folder: Path) -> list[Issue]:
     found = []
     for path in sorted(folder.iterdir()):
+        if not path.is_file():
+            continue
+        meant = path.name.lower()
         match = UNIT_FILE_IN_ANY_CASE.fullmatch(path.name)
-        if match is None or not path.is_file():
-            continue
-        number = match[1].upper()
-        if path.name == f"{number}.json":
-            continue
-        found.append(
-            Issue(
-                file=path.name,
-                kind=IssueKind.FILE_NAME,
-                problem=f"{path.name} differs from the unit file name {number}.json only in case: it is not listed "
-                f"as a unit, and where the filesystem ignores case, a unit created as {number} overwrites it.",
-                fix=f"Tell the user to rename it to {number}.json with `git mv`, or to remove it if it is no unit.",
-            )
-        )
+        if meant in RECORD_FILES and path.name != meant:
+            found.append(record_name_issue(path.name, meant))
+        elif match is not None and path.name != f"{match[1].upper()}.json":
+            found.append(unit_name_issue(path.name, match[1].upper()))
     return found
 
 
