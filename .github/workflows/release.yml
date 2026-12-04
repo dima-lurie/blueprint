@@ -62,5 +62,7 @@ jobs:
           title=$(jq -r .title "$reply")
           jq -r .notes "$reply" >"$RUNNER_TEMP/notes.md"
           # The script decides them: before 1.0.0, a pre-release that is never Latest.
+          # Fail closed: without its flags a 0.x release would be published as Latest.
+          jq -e '.release_flags | type == "array"' "$reply" >/dev/null || { echo "the reply has no release_flags"; exit 1; }
           mapfile -t flags < <(jq -r '.release_flags[]' "$reply")
           gh release create "$tag" --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
