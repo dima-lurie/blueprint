@@ -24,6 +24,16 @@ class Section(BaseModel):
 CONTEXT = Section(name="context", description="What sits outside it, and what it talks to.")
 RESPONSIBILITIES = Section(name="responsibilities", description="Which part is responsible for what.")
 TRIGGER = Section(name="trigger", description="When it runs, and when it must not.")
+INPUT = Section(
+    name="input",
+    description="What it takes: its arguments, its flags, what it reads on standard input and the files it reads, "
+    "each with its form.",
+)
+OUTPUT = Section(
+    name="output",
+    description="What it returns, and the files it writes or changes; their format belongs to the record of what "
+    "is stored.",
+)
 HANDOFF = Section(
     name="handoff",
     description="What it leaves when it ends, and where: a file whose path is passed, not a message carrying "
@@ -35,7 +45,7 @@ FAILURE = Section(
     "behind, and how that is repaired.",
 )
 # One section by name, whichever types require it, listed in this order under its topic.
-REQUIRED_SECTIONS = (CONTEXT, RESPONSIBILITIES, TRIGGER, HANDOFF, FAILURE)
+REQUIRED_SECTIONS = (CONTEXT, RESPONSIBILITIES, TRIGGER, INPUT, OUTPUT, HANDOFF, FAILURE)
 
 
 class TypeName(DescribedEnum):
@@ -43,6 +53,7 @@ class TypeName(DescribedEnum):
     SKILL = "skill", "A Claude Code skill: instructions an agent follows in a session, with the user there to ask."
     AGENT = "agent", "A Claude Code subagent: a fresh context, no user to ask, and a hand-off when it ends."
     CODE = "code", "Code, such as a program, a library or a command-line tool, as its caller sees it."
+    COMMAND = "command", "One command of a command-line tool, as its caller sees it."
 
 
 class RecordType(BaseModel):
@@ -87,6 +98,10 @@ TYPES = {
         RecordType(
             name=TypeName.CODE,
             topics={Topic.PURPOSE: (), Topic.SCOPE: (), Topic.INTERFACE: (FAILURE,), Topic.DATA: ()},
+        ),
+        RecordType(
+            name=TypeName.COMMAND,
+            topics={Topic.PURPOSE: (), Topic.INTERFACE: (INPUT, OUTPUT, FAILURE)},
         ),
     )
 }
