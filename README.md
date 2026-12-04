@@ -6,7 +6,7 @@
 
 ![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux)
 
-A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) first; other agent harnesses are planned.
+A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview); support for other agent harnesses is not planned for now.
 
 ## What works today
 
