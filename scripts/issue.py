@@ -8,6 +8,7 @@
     uv run scripts/issue.py status <n>
     uv run scripts/issue.py claim <n> [--force]
     uv run scripts/issue.py next
+    uv run scripts/issue.py list
     uv run scripts/issue.py ready <n>
     uv run scripts/issue.py draft <n>
     uv run scripts/issue.py finish <n> [--not-planned]
@@ -107,6 +108,18 @@ class Issue:
     number: int
     state: str  # OPEN or CLOSED
     title: str
+
+
+OPEN_ISSUES = """
+query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, first: 100, after: $endCursor) {
+      nodes { number title comments(last: 100) { totalCount nodes { databaseId body } } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+"""
 
 
 class GitHub:
@@ -213,6 +226,26 @@ class GitHub:
 
     def edit_comment(self, comment_id: int, body: str) -> None:
         self._gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{comment_id}", "-f", f"body={body}")
+
+    def open_issues_with_comments(self) -> list[tuple[Issue, list[tuple[int, str]]]]:
+        """Every open issue with its comments, in one paginated query rather than a call per issue."""
+        out = self._gh(
+            "api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "name={repo}", "-f", f"query={OPEN_ISSUES}",
+            "--jq", ".data.repository.issues.nodes[]",
+        )  # fmt: skip
+        found = []
+        for line in out.splitlines():
+            if not line:
+                continue
+            node = json.loads(line)
+            comments = node["comments"]
+            # The query reads an issue's last 100 comments; one with more is read in full on its own.
+            if comments["totalCount"] > len(comments["nodes"]):
+                pairs = self.comments(node["number"])
+            else:
+                pairs = [(c["databaseId"], c["body"]) for c in comments["nodes"]]
+            found.append((Issue(node["number"], "OPEN", node["title"]), pairs))
+        return found
 
     def open_phases(self) -> list[Issue]:
         issues = self._json(
@@ -427,8 +460,13 @@ def held_refusal(n: int, holder: Claim, state: dict[str, Any]) -> RefusalError:
 
 def find_claim(gh: GitHub, n: int) -> tuple[int, Claim] | None:
     """The issue's latest claim comment, with its id."""
+    return claim_in(n, gh.comments(n))
+
+
+def claim_in(n: int, comments: list[tuple[int, str]]) -> tuple[int, Claim] | None:
+    """The latest claim among issue n's comments, with its id."""
     found = None
-    for comment_id, body in gh.comments(n):
+    for comment_id, body in comments:
         if (m := CLAIM_RE.match(body)) is None:
             continue
         try:
@@ -452,6 +490,9 @@ def held(found: tuple[int, Claim] | None) -> Claim | None:
 # A branch name can be reused, so it can have several PRs: its open one counts, else the latest.
 def branch_pr(prs: list[PR]) -> PR | None:
     return next((p for p in prs if p.state == "OPEN"), None) or max(prs, key=lambda p: p.number, default=None)
+
+
+ISSUE_BRANCH = re.compile(r"([1-9][0-9]*)-[^/]*")
 
 
 @dataclass
@@ -513,10 +554,18 @@ class Repo:
         return pr if all(self.builds_on(pr.head, oid) for oid in oids) else None
 
     def issue_branches(self, n: int) -> list[str]:
+        return self.branches_by_issue().get(n, [])
+
+    def branches_by_issue(self) -> dict[int, list[str]]:
+        """Each issue's branches, here or on origin: a branch <n>-<slug> is issue n's, with no / in the slug."""
         self.git("fetch", "-q", "--prune", "origin")
-        local = self.git("for-each-ref", "--format=%(refname:lstrip=2)", f"refs/heads/{n}-*")
-        remote = self.git("for-each-ref", "--format=%(refname:lstrip=3)", f"refs/remotes/origin/{n}-*")
-        return sorted(set(local.split()) | set(remote.split()))
+        local = self.git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
+        remote = self.git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin")
+        by_issue: dict[int, list[str]] = {}
+        for b in sorted(set(local.split()) | set(remote.split())):
+            if (m := ISSUE_BRANCH.fullmatch(b)) is not None:
+                by_issue.setdefault(int(m.group(1)), []).append(b)
+        return by_issue
 
     def worktree_entry(self, branch: str) -> dict[str, str] | None:
         blocks = self.git("worktree", "list", "--porcelain").strip().split("\n\n")
@@ -898,28 +947,53 @@ def review(steps: list[Step[ReviewContext]], repo: Repo, gh: GitHub, n: int) -> 
     return {"issue": n, **c.result}
 
 
-def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
-    state, state_reason = gh.issue_state(n)
-    holder = held(find_claim(gh, n))
-    branches = []
-    for b in repo.issue_branches(n):
+def claim_report(holder: Claim | None) -> dict[str, Any] | None:
+    # Only a claim someone still holds; a finished one is history, kept on the issue.
+    if holder is None:
+        return None
+    return {**asdict(holder), "yours": holder.session == this_session(), **liveness(holder)}
+
+
+def branches_report(repo: Repo, gh: GitHub, branches: list[str]) -> list[dict[str, Any]]:
+    report = []
+    for b in branches:
         pr = repo.pr_of(gh, b)
         wt = repo.worktree_of(b)
-        branches.append({
+        report.append({
             "branch": b,
             "worktree": str(wt) if wt is not None else None,
             "pr": {"number": pr.number, "state": pr.state} if pr is not None else None,
         })  # fmt: skip
+    return report
+
+
+def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
+    state, state_reason = gh.issue_state(n)
     return {
         "issue": n,
         "state": state,
         "state_reason": state_reason,
-        # Only a claim someone still holds; a finished one is history, kept on the issue.
-        "claim": {**asdict(holder), "yours": holder.session == this_session(), **liveness(holder)}
-        if holder is not None
-        else None,
-        "branches": branches,
+        "claim": claim_report(held(find_claim(gh, n))),
+        "branches": branches_report(repo, gh, repo.issue_branches(n)),
     }
+
+
+def list_held(repo: Repo, gh: GitHub) -> dict[str, Any]:
+    """Every open issue that has a claim or a branch, as status reports it; free issues are left out."""
+    by_issue = repo.branches_by_issue()
+    held_issues = []
+    for i, comments in sorted(gh.open_issues_with_comments(), key=lambda found: found[0].number):
+        holder = held(claim_in(i.number, comments))
+        branches = by_issue.get(i.number, [])
+        if holder is None and not branches:
+            continue
+        held_issues.append({
+            "issue": i.number,
+            "title": i.title,
+            "claim": claim_report(holder),
+            "branches": branches_report(repo, gh, branches),
+        })  # fmt: skip
+    return {"issues": held_issues}
 
 
 PHASE_TITLE = re.compile(r"Phase ([0-9]+): .+")
@@ -1263,7 +1337,7 @@ def parse_issue_number(arg: str) -> int:
 
 
 USAGE = (
-    "issue.py start <n> <slug> | status <n> | claim <n> [--force] | next | ready <n> | draft <n>"
+    "issue.py start <n> <slug> | status <n> | claim <n> [--force] | next | list | ready <n> | draft <n>"
     " | finish <n> [--not-planned]"
 )
 
@@ -1284,6 +1358,8 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
             return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), force=bool(rest))
         case ["next"]:
             return next_issue(repo, gh or GitHub(repo.main_dir))
+        case ["list"]:
+            return list_held(repo, gh or GitHub(repo.main_dir))
         case ["ready", n]:
             return review(READY, repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
         case ["draft", n]:
