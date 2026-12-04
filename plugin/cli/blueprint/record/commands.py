@@ -19,6 +19,7 @@ from blueprint.shared import repo
 from blueprint.shared.faults import answered
 from blueprint.topics.model import TYPES, TypeName
 from blueprint.tree import store as tree
+from blueprint.tree.store import TREE_INIT
 from blueprint.unit.store import Faulty, check_numbers, read_units, unit_numbers
 
 SCHEMA_COMMAND = "blueprint record schema"
@@ -27,7 +28,6 @@ CREATE = Usage(
     "blueprint record create --under <short_name>, with the record as JSON on standard input",
     singles=frozenset({"under"}),
 )
-TREE_INIT = "blueprint tree init"
 
 
 class Format(StrEnum):

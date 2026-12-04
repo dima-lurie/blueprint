@@ -56,6 +56,7 @@ def test_under_has_to_name_a_record(repo, cli):
     assert code == 1
     assert reply["error"] == "not_found"
     assert "billing" in reply["message"]
+    assert "record create --under <short_name>" in reply["hint"]
     assert not any((repo / "blueprint").rglob("cli"))
 
 
@@ -64,6 +65,7 @@ def test_under_has_to_be_a_short_name(repo, cli):
     code, reply = cli("record", "create", "--under", "blueprint/x", stdin=CLI_RECORD)
     assert code == 1
     assert reply["error"] == "invalid_input"
+    assert not any((repo / "blueprint").rglob("cli"))
 
 
 @pytest.mark.parametrize(("text", "error"), [("{", "invalid_input"), ('{"schema_version": 2}', "environment")])
@@ -181,3 +183,10 @@ def test_a_unit_created_while_the_record_is_loaded_is_no_conflict(repo, cli, mon
     code, reply = cli("record", "show", "auth")
     assert code == 0, reply
     assert reply["record"]["next_number"]["D"] == 2
+
+
+def test_an_unknown_record_with_no_tree_names_tree_init(repo, cli):
+    code, reply = cli("record", "create", "--under", "blueprint", stdin=CLI_RECORD)
+    assert (code, reply["error"]) == (1, "not_found")
+    assert reply["hint"] == "Records here: none yet. `blueprint tree init` creates the top record of the tree."
+    assert not (repo / "blueprint").exists()
