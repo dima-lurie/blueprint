@@ -1,15 +1,13 @@
 {
-  "name": "The implement skill",
-  "short_name": "implement",
+  "name": "The build skill",
+  "short_name": "build",
   "types": [
     "skill"
   ],
   "status": "planned",
-  "parent": "blueprint",
-  "components": [],
   "schema_version": 1,
   "next_number": {
-    "D": 3,
+    "D": 9,
     "C": 2,
     "R": 1
   }

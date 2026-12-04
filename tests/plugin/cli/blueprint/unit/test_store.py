@@ -6,7 +6,7 @@ from tests.plugin.cli.blueprint.support import AUTH, UNIT, add_unit, edit_record
 
 
 def test_a_folder_named_like_a_unit_is_not_a_unit(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     (repo / "blueprint" / "auth" / "D001.json").mkdir()
     code, reply = cli("record", "show", "auth")
     assert code == 0, reply
@@ -14,7 +14,7 @@ def test_a_folder_named_like_a_unit_is_not_a_unit(repo, cli):
 
 
 def test_a_unit_file_holds_its_id_and_its_written_fields(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     cli("unit", "create", "auth", "--kind", "C", stdin=UNIT | {"of": "D001"})
     assert json.loads(unit_file(repo, "D001").read_text()) == {"id": "D001.01"} | UNIT
@@ -40,7 +40,7 @@ def test_a_unit_file_holds_its_id_and_its_written_fields(repo, cli):
     ],
 )
 def test_a_unit_file_that_does_not_fit_the_model_is_named_as_faulty_when_read(repo, cli, text, named):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     unit_file(repo, "D001").write_text(text)
     code, reply = cli("record", "show", "auth")
@@ -51,7 +51,7 @@ def test_a_unit_file_that_does_not_fit_the_model_is_named_as_faulty_when_read(re
 
 
 def test_the_sound_units_are_returned_and_every_faulty_one_is_named_beside_them(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 4, "C": 2, "R": 1})
     add_unit(repo, "D001")
     add_unit(repo, "D002", title="x" * 100, why="")
@@ -68,7 +68,7 @@ def test_the_sound_units_are_returned_and_every_faulty_one_is_named_beside_them(
 
 
 def test_a_faulty_unit_comes_with_what_its_file_holds_and_how_to_repair_it(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 4, "C": 1, "R": 1})
     long = add_unit(repo, "D001", title="x" * 100)
     unit_file(repo, "D002").write_text("<<<<<<< not json")
@@ -98,7 +98,7 @@ def test_a_faulty_unit_comes_with_what_its_file_holds_and_how_to_repair_it(repo,
 
 
 def test_a_record_with_no_faulty_unit_says_nothing_about_faulty_ones(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     _, reply = cli("record", "show", "auth")
     assert reply["status"] == "ok"
@@ -107,7 +107,7 @@ def test_a_record_with_no_faulty_unit_says_nothing_about_faulty_ones(repo, cli):
 
 
 def test_a_hand_written_file_with_explicit_null_of_is_read_as_no_of(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     add_unit(repo, "D001", of=None)
     code, reply = cli("record", "show", "auth")
@@ -117,7 +117,7 @@ def test_a_hand_written_file_with_explicit_null_of_is_read_as_no_of(repo, cli):
 
 @pytest.mark.parametrize("text", ['{"id": "D001.01", "title": "t", "statement": "s", "why": NaN}', "Infinity"])
 def test_a_faulty_file_with_a_number_that_is_not_json_comes_back_as_its_text(repo, cli, text):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     unit_file(repo, "D001").write_text(text)
     code, reply = cli("record", "show", "auth", "--unit", "D001")
@@ -127,7 +127,7 @@ def test_a_faulty_file_with_a_number_that_is_not_json_comes_back_as_its_text(rep
 
 @pytest.mark.parametrize("text", ['{"id": "D001.01", "title": "t", "statement": "s", "why": 1e999}', "-1e999"])
 def test_a_faulty_file_with_a_number_too_large_to_hold_comes_back_as_its_text(repo, cli, text):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     unit_file(repo, "D001").write_text(text)
     code, reply = cli("record", "show", "auth", "--unit", "D001")

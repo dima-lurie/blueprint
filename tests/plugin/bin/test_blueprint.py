@@ -35,7 +35,7 @@ def test_the_command_runs_by_name_from_any_folder(tmp_path):
 def test_standard_input_reaches_the_command(tmp_path):
     (tmp_path / ".git").mkdir()
     new = json.dumps({"name": "Sign-in", "short_name": "auth", "types": ["code"]})
-    result = blueprint("record", "create", path=os.environ["PATH"], cwd=tmp_path, stdin=new)
+    result = blueprint("tree", "init", path=os.environ["PATH"], cwd=tmp_path, stdin=new)
     assert result.returncode == 0, result.stdout
     assert json.loads((tmp_path / "blueprint" / "auth" / "record.json").read_text())["name"] == "Sign-in"
 

@@ -1,11 +1,12 @@
 import os
 import subprocess
 from dataclasses import dataclass, field
+from itertools import starmap
 from pathlib import Path
 
 import pytest
 
-from issue import PR, REVIEWED, GitHub, Issue
+from issue import PR, REVIEWED, Comment, GitHub, Issue, Phase
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -41,12 +42,13 @@ class FakeGitHub(GitHub):
     prs: list[FakePR] = field(default_factory=list)
     status: dict[int, str] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
-    comments_by_issue: dict[int, list[list]] = field(default_factory=dict)  # [id, body] pairs
+    comments_by_issue: dict[int, list[list]] = field(default_factory=dict)  # [id, body, author association]
     titles: dict[int, str] = field(default_factory=dict)
     subs: dict[int, list[int]] = field(default_factory=dict)  # each parent's sub-issues, in order
     blocked_by: dict[int, list[int]] = field(default_factory=dict)
     runs: dict[str, list[str]] = field(default_factory=dict)  # a head's labels runs, when not one finished run
     comment_reads: list[int] = field(default_factory=list)  # each issue whose comments were read on their own
+    authors: dict[int, str] = field(default_factory=dict)  # an issue's author association, when not OWNER
 
     def issue_state(self, n: int) -> tuple[str, str]:
         return self.issues[n]
@@ -91,35 +93,39 @@ class FakeGitHub(GitHub):
         assert status in {"Todo", "In Progress", "In Review", "Done"}  # the project's options
         self.status[n] = status
 
-    def comments(self, n: int) -> list[tuple[int, str]]:
+    def comments(self, n: int) -> list[Comment]:
         self.comment_reads.append(n)
-        return [(i, b) for i, b in self.comments_by_issue.get(n, [])]
+        return self.comments_of(n)
 
-    def add_comment(self, n: int, body: str) -> None:
-        all_ids = [i for cs in self.comments_by_issue.values() for i, _ in cs]
-        self.comments_by_issue.setdefault(n, []).append([max(all_ids, default=0) + 1, body])
+    def comments_of(self, n: int) -> list[Comment]:
+        return list(starmap(Comment, self.comments_by_issue.get(n, [])))
+
+    def add_comment(self, n: int, body: str, association: str = "OWNER") -> None:
+        """A comment, by default by the repo's owner, as gh run by the user leaves it."""
+        all_ids = [c[0] for cs in self.comments_by_issue.values() for c in cs]
+        self.comments_by_issue.setdefault(n, []).append([max(all_ids, default=0) + 1, body, association])
 
     def edit_comment(self, comment_id: int, body: str) -> None:
         c = next(c for cs in self.comments_by_issue.values() for c in cs if c[0] == comment_id)
         c[1] = body
 
-    def open_issues_with_comments(self) -> list[tuple[Issue, list[tuple[int, str]]]]:
+    def open_issues_with_comments(self) -> list[tuple[Issue, list[Comment]]]:
         self.calls.append("open issues with comments")
-        return [
-            (self.issue(n), [(i, b) for i, b in self.comments_by_issue.get(n, [])])
-            for n, (state, _) in self.issues.items()
-            if state == "OPEN"
-        ]
+        return [(self.issue(n), self.comments_of(n)) for n, (state, _) in self.issues.items() if state == "OPEN"]
 
     def bodies(self, n: int) -> list[str]:
-        return [b for _, b in self.comments(n)]
+        return [c.body for c in self.comments(n)]
 
     def issue(self, n: int) -> Issue:
         return Issue(n, self.issues[n][0], self.titles.get(n, f"issue {n}"))
 
-    def open_phases(self) -> list[Issue]:
+    def open_phases(self) -> list[Phase]:
         # A phase is a parent the test gave a title; a split issue is a parent too.
-        return [self.issue(p) for p in self.subs if p in self.titles and self.issues[p][0] == "OPEN"]
+        return [
+            Phase(self.issue(p), self.authors.get(p, "OWNER"))
+            for p in self.subs
+            if p in self.titles and self.issues[p][0] == "OPEN"
+        ]
 
     def sub_issues(self, n: int) -> list[Issue]:
         return [self.issue(s) for s in self.subs.get(n, [])]

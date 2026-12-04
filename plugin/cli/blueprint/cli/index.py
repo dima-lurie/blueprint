@@ -3,10 +3,11 @@ from blueprint.cli.reply import NextAction
 from blueprint.outline.commands import COMMANDS as OUTLINE
 from blueprint.record.commands import COMMANDS as RECORD
 from blueprint.status.commands import COMMANDS as STATUS
+from blueprint.tree.commands import COMMANDS as TREE
 from blueprint.unit.commands import COMMANDS as UNIT
 
 COMMANDS: dict[tuple[str, str], Command] = {
-    (command.noun, command.verb): command for command in (*STATUS, *RECORD, *UNIT, *OUTLINE)
+    (command.noun, command.verb): command for command in (*STATUS, *TREE, *RECORD, *UNIT, *OUTLINE)
 }
 
 

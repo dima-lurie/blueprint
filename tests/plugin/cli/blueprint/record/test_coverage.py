@@ -7,7 +7,7 @@ from tests.plugin.cli.blueprint.support import AUTH, NO_DATA, RETRIES, add_unit,
 
 @pytest.fixture
 def auth(repo, cli) -> None:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
 
 
 def made(cli, kind: str, title: str, **fields: str) -> None:
@@ -59,13 +59,13 @@ def test_each_unit_is_in_its_place_and_a_unit_with_of_sits_with_its_parent(auth,
 
 
 def test_a_unit_in_a_section_covers_its_topic_but_not_the_other_sections(repo, cli):
-    cli("record", "create", stdin=AUTH | {"types": ["agent"]})
+    cli("tree", "init", stdin=AUTH | {"types": ["agent"]})
     made(cli, "D", "one", topic="interface", section="trigger")
     assert missing(shown(cli)) == ["purpose", "scope", "interface / handoff", "interface / failure", "flow"]
 
 
 def test_a_section_two_types_require_is_one_place(repo, cli):
-    cli("record", "create", stdin=AUTH | {"types": ["code", "skill"]})
+    cli("tree", "init", stdin=AUTH | {"types": ["code", "skill"]})
     reply = shown(cli)
     assert [topic["topic"] for topic in reply["outline"]] == ["purpose", "scope", "interface", "flow", "data"]
     assert [section["section"] for section in reply["outline"][2]["sections"]] == ["trigger", "failure"]
