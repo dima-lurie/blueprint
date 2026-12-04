@@ -98,7 +98,10 @@ def test_a_faulty_record_file_is_an_issue_and_the_units_are_still_checked(repo, 
     first, second = issues(cli)
     assert (first["file"], first["kind"]) == ("record.json", "record_file")
     assert named in first["problem"] + first["fix"]
-    assert "The counters, outline.json, the units' places and the coverage were not checked" in first["fix"]
+    assert (
+        "The counters, outline.json, the units' places, the coverage and whether the record may hold records "
+        "were not checked" in first["fix"]
+    )
     # The counter is unknown, so D001 is no counter issue; its own fault is still found.
     assert (second["file"], second["unit"], second["kind"]) == ("D001.json", "D001", "unit_file")
 

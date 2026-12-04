@@ -166,8 +166,8 @@ def record_issues(folder: Path, present: list[str], units: Units) -> list[Issue]
                 file=store.RECORD_FILE,
                 kind=IssueKind.RECORD_FILE,
                 problem=record.problem,
-                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places and the coverage "
-                f"were not checked; {AGAIN}.",
+                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places, the coverage and "
+                f"whether the record may hold records were not checked; {AGAIN}.",
             )
         ]
     counters = [
@@ -186,7 +186,7 @@ def issues_of(folder: Path) -> list[Issue]:
                 kind=IssueKind.RECORD_FILE,
                 problem=f"The folder {short_name!r} holds a {store.RECORD_FILE}, but its name is not a short name.",
                 fix=f"Tell the user to rename the folder, and short_name in its {store.RECORD_FILE} with it: "
-                f"a short name is {SHORT_NAME_SHAPE}. Nothing else in it was checked; {AGAIN}.",
+                f"a short name is {SHORT_NAME_SHAPE}. Nothing else in its files was checked; {AGAIN}.",
             )
         ]
     # Listed before the record file is read, as when a record is loaded.
