@@ -521,10 +521,17 @@ def claude_folder() -> Path:
     return Path(os.environ["CLAUDE_CONFIG_DIR"])
 
 
+def lstart(pid: int) -> str:
+    """The process's start as Claude Code writes procStart: ps -o lstart= in English and UTC, padding kept."""
+    env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
+    argv = ["ps", "-p", str(pid), "-o", "lstart="]
+    return subprocess.run(argv, check=True, capture_output=True, text=True, env=env).stdout.strip()
+
+
 def running(session: str, *, pid: int | None = None, started: str | None = None, version: str = "2.1.335") -> None:
     """A file of Claude Code's for a running session; by default the process is this test's."""
     pid = pid or os.getpid()
-    facts = {"pid": pid, "sessionId": session, "procStart": started or issue.process_started(pid), "version": version}
+    facts = {"pid": pid, "sessionId": session, "procStart": started or lstart(pid), "version": version}
     (claude_folder() / "sessions" / f"{session}.json").write_text(json.dumps(facts))
 
 
@@ -615,6 +622,8 @@ def damage(kind: str) -> None:
             running("s-3", version="2.1.300")
         case "not a version":
             running("s-3", version="next")
+        case "not a start":
+            running("s-3", started="2026-12-04T09:13:51Z")
 
 
 @pytest.mark.parametrize(
@@ -624,7 +633,8 @@ def damage(kind: str) -> None:
         ("not json", "cannot be read as JSON"),
         ("no pid", "lacks sessionId, pid"),
         ("old", "Claude Code 2.1.300, older than 2.1.316"),
-        ("not a version", "Claude Code next"),
+        ("not a version", "'next', which is not a version"),
+        ("not a start", "not as ps -o lstart= does"),
     ],
 )
 def test_session_files_not_as_this_script_reads_them_are_refused(
@@ -641,6 +651,20 @@ def test_session_files_not_as_this_script_reads_them_are_refused(
         assert named in result["message"]
         assert result["hint"]
     assert world.gh.bodies(7) == before
+
+
+def test_a_file_left_by_an_old_session_that_does_not_run_is_passed_over(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held_by_another(world, monkeypatch)
+    running("s-3", pid=exited_pid(), started="Thu Dec  3 18:30:56 2026", version="2.1.300")
+
+    assert holder_state(world) == ("gone", None)
+
+
+def test_a_start_on_a_one_digit_day_matches_its_process() -> None:
+    assert issue.iso_from_lstart("Thu Dec  3 18:30:56 2026") == "2026-12-03T18:30:56Z"
+    assert issue.iso_from_lstart("Thu Dec 3 18:30:56 2026") == "2026-12-03T18:30:56Z"
 
 
 @pytest.mark.parametrize(

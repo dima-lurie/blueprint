@@ -262,8 +262,12 @@ class Claim:
         return f"{CLAIM_MARK}{facts} -->\n{text}"
 
 
+# Every time this script writes or compares is ISO-8601, to the second, in UTC.
+ISO = "%Y-%m-%dT%H:%M:%SZ"
+
+
 def now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime(ISO)
 
 
 def this_session() -> str | None:
@@ -301,16 +305,27 @@ def unsupported(message: str, hint: str | None = None) -> RefusalError:
     )
 
 
+# How ps -o lstart= gives a start time in English (LC_ALL=C); Claude Code writes procStart so, in UTC.
+LSTART = "%a %b %d %H:%M:%S %Y"
+
+
+def iso_from_lstart(text: str) -> str | None:
+    try:
+        return datetime.strptime(text.strip(), LSTART).replace(tzinfo=UTC).strftime(ISO)
+    except ValueError:
+        return None
+
+
 def process_started(pid: int) -> str | None:
-    """When the process started, in the form a session file gives it (UTC), or None when no such process runs."""
+    """When the process started, or None when no such process runs."""
     proc = subprocess.run(
         ["ps", "-p", str(pid), "-o", "lstart="],
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "TZ": "UTC"},
+        env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
     )
-    return " ".join(proc.stdout.split()) or None
+    return iso_from_lstart(proc.stdout) if proc.stdout.strip() else None
 
 
 def running_sessions() -> set[str]:
@@ -336,14 +351,22 @@ def running_sessions() -> set[str]:
         if not typed or not isinstance(version, str):
             msg = f"{path} lacks sessionId, pid, procStart or version"
             raise unsupported(msg)
-        if (key := version_key(version)) is None or key < oldest:
+        if (since := iso_from_lstart(started)) is None:
+            msg = f"{path} gives procStart as {started!r}, not as ps -o lstart= does"
+            raise unsupported(msg)
+        # A process that started at another time holds a pid reused after the session's crash; a file left
+        # by a session that is not running says nothing, whatever its version.
+        if process_started(pid) != since:
+            continue
+        if (key := version_key(version)) is None:
+            msg = f"session {session} gives its Claude Code version as {version!r}, which is not a version"
+            raise unsupported(msg)
+        if key < oldest:
             msg = (
                 f"session {session} runs Claude Code {version}, older than {CLAUDE_MIN_VERSION}, the oldest this reads"
             )
             raise unsupported(msg, hint="exit that session, or update Claude Code and restart it, then rerun")
-        # A process that started at another time holds a pid reused after the session's crash.
-        if process_started(pid) == " ".join(started.split()):
-            running.add(session)
+        running.add(session)
     return running
 
 
@@ -353,7 +376,7 @@ def last_active(session: str) -> str | None:
         return None
     # A session is filed under the folder it started in, the main checkout or a worktree.
     times = [p.stat().st_mtime for p in (claude_dir() / "projects").glob(f"*/{session}.jsonl")]
-    return datetime.fromtimestamp(max(times), UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if times else None
+    return datetime.fromtimestamp(max(times), UTC).strftime(ISO) if times else None
 
 
 def liveness(holder: Claim) -> dict[str, Any]:
