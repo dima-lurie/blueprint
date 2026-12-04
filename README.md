@@ -20,6 +20,8 @@ Blueprint is built in five phases. Each is a GitHub issue whose sub-issues are i
 | [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
 | [5. The implement and check steps](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it, and drift between code and record found | ⬜ Not started |
 
+1.0.0, the first working version, ships when phase 5 is done. There is no date; the [1.0.0 milestone](https://github.com/dima-lurie/blueprint/milestone/1) shows how much of the work is closed.
+
 No skill exists yet, so nothing guides a design session.
 
 ## Install
