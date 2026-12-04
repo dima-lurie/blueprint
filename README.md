@@ -52,7 +52,7 @@ This installs the latest release, from the `release` branch. Today that is 0.2.0
 
 The repo holds two things, kept together for now.
 
-**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text | jq -r .text`, which needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, and what is still open. Blueprint is moving its design log into its own records now, and the log is retired when that is done.
+**Blueprint.** [`plugin/`](plugin/) is what a user installs: the plugin's manifest, its license, the `blueprint` launcher and the CLI, a Python program. [`blueprint/`](blueprint/) holds Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component. Read them as text with `plugin/bin/blueprint record show blueprint --format text | jq -r .text`, which needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). [`notes/design-log.md`](notes/design-log.md) holds the decisions not yet moved into a record, and what is still open. Blueprint is moving its design log into its own records now, and the log is retired when that is done.
 
 **How this repo is run.** [`agent-contracts/`](agent-contracts/) holds the rules the agents that work on this repo follow: numbered, each with its why and what enforces it, as a contract between the agent and the code, the environment or the user. [`scripts/`](scripts/) runs the steps of working on an issue and of a release, and checks the form of commit messages; [`.githooks/`](.githooks/) and [`.github/`](.github/) hold the checks that enforce the rules, and [`tests/`](tests/) the repo's tests. None of it ships with the plugin.
 
@@ -67,3 +67,7 @@ Reading the design, trying the CLI, or thinking of using Blueprint on your own p
 - Email: [dimalurie@gmail.com](mailto:dimalurie@gmail.com)
 - LinkedIn: [dima-lurie](https://www.linkedin.com/in/dima-lurie/)
 - X: [@DimaLurie](https://x.com/DimaLurie)
+
+## License
+
+Blueprint is licensed under the [Apache License 2.0](LICENSE).
