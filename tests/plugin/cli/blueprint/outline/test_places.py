@@ -9,7 +9,7 @@ from tests.plugin.cli.blueprint.support import AUTH, NO_DATA, RETRIES, outline_f
 
 @pytest.fixture
 def auth(repo, cli) -> None:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_every_problem_is_named_at_once(repo, auth, cli):
 
 
 def test_a_required_topic_or_section_may_be_marked_and_a_section_declared_under_a_required_topic(repo, cli):
-    cli("record", "create", stdin=AUTH | {"types": ["system", "agent"]})
+    cli("tree", "init", stdin=AUTH | {"types": ["system", "agent"]})
     outline = {
         "declared_sections": [{"topic": "conventions", "section": "naming", "description": "How things are named."}],
         "not_applicable": [

@@ -7,9 +7,8 @@ from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline, place_name
 from blueprint.record import store
 from blueprint.record.coverage import Coverage, cover, misplaced_fix
-from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, RecordFile, Status
+from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, RecordFile, Status
 from blueprint.record.tree import in_loop
-from blueprint.tree import store as tree
 from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
 
@@ -38,31 +37,6 @@ class Issue:
 
     def stored(self) -> dict[str, object]:
         return {name: value for name, value in asdict(self).items() if value is not None}
-
-
-def parent_issues(root: Path, record: RecordFile) -> list[Issue]:
-    if record.parent is None:
-        return []
-    known = tree.records(root)
-    folders = known.get(record.parent, [])
-    if not folders:
-        problem = f"parent: there is no record named {record.parent!r}"
-    else:
-        # A name two records hold is a fault of those records, not of this one's parent.
-        parent = store.read_record(folders[0]) if len(folders) == 1 else None
-        # A parent whose own file is faulty is reported on the parent.
-        if not isinstance(parent, RecordFile) or SYSTEM in parent.types:
-            return []
-        problem = f"parent: {record.parent!r} is not a record with the type {SYSTEM}"
-    return [
-        Issue(
-            file=store.RECORD_FILE,
-            kind=IssueKind.REFERENCE,
-            problem=f"{problem}.",
-            fix=f"Tell the user that parent in {store.RECORD_FILE} of {record.short_name} has to name a {SYSTEM} "
-            f"record, or be left out. Records here: {', '.join(known)}.",
-        )
-    ]
 
 
 def unit_file_issues(units: Units, short_name: str) -> list[Issue]:
@@ -169,7 +143,7 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     return found + (coverage_issues(coverage, short_name) if record.status is Status.BUILT else [])
 
 
-def record_issues(root: Path, folder: Path, present: list[str], units: Units) -> list[Issue]:
+def record_issues(folder: Path, present: list[str], units: Units) -> list[Issue]:
     record = store.read_record(folder)
     if not isinstance(record, RecordFile):
         return [
@@ -177,7 +151,7 @@ def record_issues(root: Path, folder: Path, present: list[str], units: Units) ->
                 file=store.RECORD_FILE,
                 kind=IssueKind.RECORD_FILE,
                 problem=record.problem,
-                fix=f"{record.fix} The counters, parent, {outlines.OUTLINE_FILE}, the units' places and the coverage "
+                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places and the coverage "
                 f"were not checked; {AGAIN}.",
             )
         ]
@@ -185,10 +159,10 @@ def record_issues(root: Path, folder: Path, present: list[str], units: Units) ->
         Issue(file=store.RECORD_FILE, kind=IssueKind.COUNTER, problem=fault.problem, fix=fault.fix)
         for fault in store.counter_faults(record, present, folder / store.RECORD_FILE)
     ]
-    return counters + parent_issues(root, record) + outline_issues(record, units, folder)
+    return counters + outline_issues(record, units, folder)
 
 
-def issues_of(root: Path, folder: Path) -> list[Issue]:
+def issues_of(folder: Path) -> list[Issue]:
     # Every fault of the record as it stands on disk; the tree found the folder, so its record.json is a file.
     short_name = folder.name
     if not SHORT_NAME.fullmatch(short_name):
@@ -204,7 +178,7 @@ def issues_of(root: Path, folder: Path) -> list[Issue]:
     present = unit_numbers(folder)
     units = read_units(folder, present)
     return [
-        *record_issues(root, folder, present, units),
+        *record_issues(folder, present, units),
         *unit_file_issues(units, short_name),
         *file_name_issues(folder),
         *of_issues(units, short_name),

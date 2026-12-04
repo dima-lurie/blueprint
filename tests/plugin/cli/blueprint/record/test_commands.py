@@ -16,12 +16,10 @@ from tests.plugin.cli.blueprint.support import (
 
 
 def test_a_created_record_is_returned_by_show(repo, cli):
-    code, created = cli("record", "create", stdin=AUTH)
+    code, created = cli("tree", "init", stdin=AUTH)
     assert code == 0, created
     expected = AUTH | {
         "status": "planned",
-        "parent": None,
-        "components": [],
         "schema_version": 1,
         "next_number": COUNTERS,
     }
@@ -36,11 +34,11 @@ def test_a_created_record_is_returned_by_show(repo, cli):
 
 def test_a_reply_about_a_record_names_its_folder_in_full(repo, cli):
     folder = str(repo / "blueprint" / "auth")
-    _, created = cli("record", "create", stdin=AUTH)
+    _, created = cli("tree", "init", stdin=AUTH)
     _, shown = cli("record", "show", "auth")
     assert created["folder"] == shown["folder"] == folder
 
-    _, again = cli("record", "create", stdin=AUTH)
+    _, again = cli("tree", "init", stdin=AUTH)
     _, no_unit = cli("record", "show", "auth", "--unit", "D001")
     edit_record(repo, status="done")
     _, malformed = cli("record", "show", "auth")
@@ -56,7 +54,7 @@ def test_a_name_that_could_leave_the_records_folder_is_refused(repo, cli, name):
 
 
 def test_show_returns_all_units_or_only_the_ones_asked_for(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 11, "C": 3, "R": 1})
     for unit in ("D010", "D002", "C002"):
         add_unit(repo, unit)
@@ -77,7 +75,7 @@ def test_show_returns_all_units_or_only_the_ones_asked_for(repo, cli):
 
 
 def test_asking_for_a_unit_that_is_not_there_names_it_and_the_ones_that_are(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     add_unit(repo, "D001")
     code, reply = cli("record", "show", "auth", "--unit", "D001", "--unit", "D007")
@@ -89,7 +87,7 @@ def test_asking_for_a_unit_that_is_not_there_names_it_and_the_ones_that_are(repo
 
 @pytest.mark.parametrize("unit", ["D1", "X001", "../record", "D001.json", "d001", "D0001", "D\u0660\u0660\u0661"])
 def test_a_malformed_unit_number_is_refused(repo, cli, unit):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--unit", unit)
     assert code == 1
     assert reply["error"] == "invalid_input"
@@ -98,7 +96,7 @@ def test_a_malformed_unit_number_is_refused(repo, cli, unit):
 
 @pytest.mark.parametrize("flags", [[], ["--format", "json"]])
 def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     code, reply = cli("record", "show", "auth", *flags)
     assert code == 0, reply
@@ -108,7 +106,7 @@ def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags
 
 
 def test_the_text_format_replaces_the_units_with_text(repo, cli):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
     assert set(reply) == {"status", "record", "folder", "text", "next"}
@@ -117,7 +115,7 @@ def test_the_text_format_replaces_the_units_with_text(repo, cli):
 
 @pytest.mark.parametrize("shape", ["xml", "JSON", "markdown", ""])
 def test_an_unknown_format_is_refused_with_the_list(repo, cli, shape):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--format", shape)
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "json, text" in reply["hint"]
@@ -125,7 +123,7 @@ def test_an_unknown_format_is_refused_with_the_list(repo, cli, shape):
 
 @pytest.mark.parametrize("shape", ["json", "text"])
 def test_only_the_files_of_the_units_asked_for_make_the_reply_partial(repo, cli, shape):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001")
     unit_file(repo, "D002").write_text("{}")
@@ -144,7 +142,7 @@ def test_only_the_files_of_the_units_asked_for_make_the_reply_partial(repo, cli,
 
 
 def test_the_edges_of_a_record_name_are_trimmed(repo, cli):
-    code, reply = cli("record", "create", stdin=AUTH | {"name": "  Sign-in \n"})
+    code, reply = cli("tree", "init", stdin=AUTH | {"name": "  Sign-in \n"})
     assert code == 0, reply
     assert reply["record"]["name"] == "Sign-in"
     assert json.loads(record_file(repo).read_text())["name"] == "Sign-in"
@@ -179,7 +177,7 @@ def test_an_unknown_type_is_refused_with_the_types(cli, name):
 
 
 def test_a_record_of_a_type_the_cli_does_not_know_is_not_created(repo, cli):
-    code, reply = cli("record", "create", stdin=AUTH | {"types": ["code", "widget"]})
+    code, reply = cli("tree", "init", stdin=AUTH | {"types": ["code", "widget"]})
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "types.1:" in reply["message"]
     for known in ("'system'", "'skill'", "'agent'", "'code'"):
@@ -189,10 +187,10 @@ def test_a_record_of_a_type_the_cli_does_not_know_is_not_created(repo, cli):
 
 @pytest.mark.parametrize(
     "argv",
-    [["record", "schema", "extra"], ["record", "create", "extra"], ["record", "show", "auth", "extra"]],
+    [["record", "schema", "extra"], ["tree", "init", "extra"], ["record", "show", "auth", "extra"]],
 )
 def test_an_extra_argument_is_refused(repo, cli, argv):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     code, reply = cli(*argv, stdin=AUTH)
     assert (code, reply["error"]) == (1, "invalid_input")
     assert "Unexpected argument" in reply["message"]
@@ -200,7 +198,7 @@ def test_an_extra_argument_is_refused(repo, cli, argv):
 
 @pytest.mark.parametrize("shape", ["json", "text"])
 def test_with_unit_no_file_but_those_of_the_units_asked_for_is_read(repo, cli, shape):
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     edit_record(repo, next_number={"D": 3, "C": 1, "R": 1})
     add_unit(repo, "D001")
     add_unit(repo, "D002")

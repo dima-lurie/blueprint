@@ -5,11 +5,9 @@
     "code"
   ],
   "status": "planned",
-  "parent": "blueprint",
-  "components": [],
   "schema_version": 1,
   "next_number": {
-    "D": 147,
+    "D": 149,
     "C": 12,
     "R": 51
   }
