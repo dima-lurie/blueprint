@@ -530,6 +530,18 @@ def test_a_release_of_refactors_alone_needs_a_level(world, hub):
     assert (reply["version"], reply["computed"]) == ("0.2.1", None), reply
 
 
+def test_a_run_outside_a_claude_code_session_is_refused_before_it_files_the_issue(world, hub, monkeypatch):
+    released(world, "0.2.0")
+    change_plugin(world, "fix: a (#5)")
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+
+    reply = prepare(world, hub)
+
+    assert reply["error"] == "no_session"
+    assert reply["hint"]
+    assert hub.calls == []
+
+
 def test_nothing_changed_under_plugin_is_refused_whatever_the_level(world, hub):
     released(world, "0.2.0")
     world.land("feat: a script (#5)", path="scripts/x.py")

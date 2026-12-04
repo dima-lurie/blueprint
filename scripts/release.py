@@ -549,6 +549,12 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
             "This runs in a GitHub workflow; a PR opened with a workflow's token starts no checks.",
             "Run `uv run scripts/release.py` on the user's machine, logged in to gh as the user.",
         )
+    if issue.this_session() is None:  # the release's issue is claimed for this session, after it is filed
+        raise issue.RefusalError(
+            issue.ErrorCode.NO_SESSION,
+            "CLAUDE_CODE_SESSION_ID is not set: the release's issue is claimed for the session running this.",
+            hint="Run `uv run scripts/release.py` from a Claude Code session.",
+        )
     starter = issue.Repo.at(cwd)
     repo = Repo(starter.main_dir)
     gh = gh or GitHub(starter.main_dir)
