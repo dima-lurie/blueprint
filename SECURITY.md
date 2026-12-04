@@ -1,0 +1,20 @@
+# Security policy
+
+## Report a vulnerability
+
+Please report a vulnerability privately, never in an issue, a Proposal or a pull request: on the repo's Security tab, choose **Report a vulnerability**, or go straight to [the form](https://github.com/dima-lurie/blueprint/security/advisories/new). Only I can read what you send there. Say what you found, how to reproduce it, and which version or commit you ran.
+
+If the button is missing or the form refuses you, email [dimalurie@gmail.com](mailto:dimalurie@gmail.com), without details in the subject.
+
+## What is covered
+
+- The plugin, the folder [`plugin/`](https://github.com/dima-lurie/blueprint/tree/main/plugin): what a user installs, which today is the `blueprint` launcher and its command-line tool.
+- What builds and publishes it: the workflows in [`.github/`](https://github.com/dima-lurie/blueprint/tree/main/.github), [`scripts/release.py`](https://github.com/dima-lurie/blueprint/blob/main/scripts/release.py) and the marketplace entry, [`.claude-plugin/marketplace.json`](https://github.com/dima-lurie/blueprint/blob/main/.claude-plugin/marketplace.json). A flaw there can reach what users install.
+
+A flaw in the latest release, or on `main` before it is released, is looked at, and a fix ships in a new release; an older release is not patched.
+
+Blueprint is not usable yet (see the [README](https://github.com/dima-lurie/blueprint#readme)), so no one should depend on it today.
+
+## What to expect
+
+Blueprint is a one-person project. I read every report, but I cannot promise a time to answer it or to fix what it finds.
