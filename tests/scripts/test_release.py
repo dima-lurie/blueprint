@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -10,7 +11,7 @@ import pytest
 import release
 import issue
 from issue import Issue
-from release import MANIFEST, CommandFailedError, execute, release_notes
+from release import MANIFEST, TESTS_LIMIT, TESTS_POLL, CommandFailedError, WorkflowRun, execute, release_notes
 from tests.scripts.support import FakeGitHub, FakePR
 
 REPO = Path(__file__).parents[2]
@@ -24,12 +25,41 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def a_run(status: str = "completed", conclusion: str = "success", run_id: int = 7) -> WorkflowRun:
+    return WorkflowRun(run_id, status, conclusion, f"https://github.com/o/r/actions/runs/{run_id}")
+
+
+@dataclass
+class FakeRuns(release.GitHub):
+    """The runs of the tests as GitHub reports them: each look takes the next answer, and the last one stays."""
+
+    answers: list[list[WorkflowRun]] = field(default_factory=lambda: [[a_run()]])
+    looks: list[str] = field(default_factory=list)
+
+    def tests_runs(self, sha: str) -> list[WorkflowRun]:
+        self.looks.append(sha)
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+@dataclass
+class FakeClock(release.Clock):
+    t: float = 0
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.t += seconds
+
+
 @dataclass
 class World:
     tmp: Path
     origin: Path  # GitHub
     dev: Path  # where PRs are squash-merged into main
     runs: int = 0
+    tests: FakeRuns = field(default_factory=FakeRuns)
+    clock: FakeClock = field(default_factory=FakeClock)
 
     def land(
         self, title: str, version: str | None = None, description: str = "the plugin", path: str = "work.txt"
@@ -58,7 +88,7 @@ class World:
         return clone
 
     def publish(self, commit: str, before: str) -> dict:
-        return execute(["publish", commit, "--before", before], self.checkout())
+        return execute(["publish", commit, "--before", before], self.checkout(), self.tests, self.clock)
 
     def ref(self, name: str) -> str | None:
         out = git(self.origin, "for-each-ref", "--format=%(objectname)", name)
@@ -187,6 +217,98 @@ def test_a_manifest_change_that_keeps_the_version_releases_nothing(world):
     assert reply == {"ok": True, "version": "0.2.0", "changed": False}
     assert world.tags() == []
     assert world.ref("refs/heads/release") is None
+    assert world.tests.looks == []  # nothing to release, so no wait for the tests
+
+
+def test_a_release_waits_for_the_tests_of_its_commit(world):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    world.tests.answers = [[], [a_run("queued", "")], [a_run("in_progress", "")], [a_run()]]
+
+    reply = world.publish(bump, before)
+
+    assert reply["ok"] is True, reply
+    assert world.tests.looks == [bump] * 4
+    assert world.clock.t == 3 * TESTS_POLL
+    assert reply["tests_run"] == "https://github.com/o/r/actions/runs/7"
+    assert world.ref("refs/tags/blueprint--v0.2.0") == bump
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled", "timed_out", "skipped", "startup_failure"])
+def test_tests_that_did_not_pass_stop_the_release_before_anything_is_written(world, conclusion):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    world.tests.answers = [[a_run("in_progress", "")], [a_run("completed", conclusion)]]
+
+    reply = world.publish(bump, before)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "tests_failed"
+    assert f"`{conclusion}`" in reply["message"]
+    assert "actions/runs/7" in reply["message"]
+    assert "`gh run rerun 7`" in reply["hint"]
+    assert "rerun this run of the Release workflow" in reply["hint"]
+    assert world.tags() == []
+    assert world.ref("refs/heads/release") is None
+
+
+def test_tests_still_running_at_the_limit_stop_the_release(world):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    world.tests.answers = [[a_run("in_progress", "")]]
+
+    reply = world.publish(bump, before)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "tests_unfinished"
+    assert f"after {TESTS_LIMIT // 60} minutes" in reply["message"]
+    assert "`gh run watch 7`" in reply["hint"]
+    assert world.clock.t == TESTS_LIMIT
+    assert len(world.tests.looks) == TESTS_LIMIT // TESTS_POLL + 1
+    assert world.tags() == []
+    assert world.ref("refs/heads/release") is None
+
+
+def test_no_tests_run_by_the_limit_stops_the_release(world):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    world.tests.answers = [[]]
+
+    reply = world.publish(bump, before)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "tests_unfinished"
+    assert "No run of tests.yml" in reply["message"]
+    assert "tests.yml still runs on a push to main" in reply["hint"]
+    assert world.tags() == []
+    assert world.ref("refs/heads/release") is None
+
+
+def test_a_rerun_after_the_tests_pass_releases(world):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    world.tests.answers = [[a_run("completed", "failure")]]
+    assert world.publish(bump, before)["error"] == "tests_failed"
+    # The tests are rerun: a new attempt of the same run, which passes.
+    world.tests.answers = [[a_run()]]
+
+    reply = world.publish(bump, before)
+
+    assert reply["ok"] is True, reply
+    assert reply["tag_action"] == "created"
+    assert world.ref("refs/tags/blueprint--v0.2.0") == bump
+    assert world.ref("refs/heads/release") == bump
+
+
+def test_the_newest_run_of_the_tests_decides(world):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    world.tests.answers = [[a_run(run_id=9), a_run("completed", "failure", run_id=12)]]
+
+    reply = world.publish(bump, before)
+
+    assert reply["error"] == "tests_failed"
+    assert "actions/runs/12" in reply["message"]
 
 
 def test_a_rerun_for_the_same_version_is_harmless(world):
@@ -341,15 +463,54 @@ def test_a_crash_is_reported_as_internal(world, monkeypatch):
     assert reply["hint"]
 
 
-def test_the_script_runs_as_a_file_as_the_workflow_runs_it(world):
+def fake_gh(tmp: Path, monkeypatch: pytest.MonkeyPatch, runs: list[dict]) -> Path:
+    """A gh on PATH that answers every call with the runs, and logs its arguments one call a line."""
+    bin_dir, log = tmp / "fake-bin", tmp / "gh.log"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(
+        f"#!{sys.executable}\nimport json, sys\n"
+        f"open({str(log)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        f"print({json.dumps(runs)!r})\n"
+    )
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    return log
+
+
+def run_as_the_workflow(world: World, commit: str, before: str) -> subprocess.CompletedProcess[str]:
+    argv = [sys.executable, str(REPO / "scripts" / "release.py"), "publish", commit, "--before", before]
+    return subprocess.run(argv, cwd=world.checkout(), capture_output=True, text=True, check=False)
+
+
+def test_the_script_runs_as_a_file_as_the_workflow_runs_it(world, monkeypatch):
     before = world.land("feat: a feature (#1)")
     bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
-    argv = [sys.executable, str(REPO / "scripts" / "release.py"), "publish", bump, "--before", before]
+    passed = {"databaseId": 7, "status": "completed", "conclusion": "success", "url": "https://x/runs/7"}
+    log = fake_gh(world.tmp, monkeypatch, [passed])
 
-    proc = subprocess.run(argv, cwd=world.checkout(), capture_output=True, text=True, check=False)
+    proc = run_as_the_workflow(world, bump, before)
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert json.loads(proc.stdout)["tag"] == "blueprint--v0.2.0"
+    assert [json.loads(line) for line in log.read_text().splitlines()] == [
+        ["run", "list", "--workflow", "tests.yml", "--commit", bump, "--branch", "main", "--event", "push",
+         "--json", "databaseId,status,conclusion,url"],
+    ]  # fmt: skip
+
+
+def test_the_script_run_as_the_workflow_runs_it_stops_on_failed_tests(world, monkeypatch):
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    failed = {"databaseId": 7, "status": "completed", "conclusion": "failure", "url": "https://x/runs/7"}
+    fake_gh(world.tmp, monkeypatch, [failed])
+
+    proc = run_as_the_workflow(world, bump, before)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["error"] == "tests_failed"
+    assert world.tags() == []
+    assert world.ref("refs/heads/release") is None
 
 
 # The release PR: `uv run scripts/release.py [--level patch|minor|major]`

@@ -15,10 +15,12 @@ version line of the plugin's manifest alone, pushes, and opens the draft PR `cho
 as the user, so its checks run. Running it again after a failure finishes what the first run started.
 
 `publish` is run by .github/workflows/release.yml on a push to main: when `version` in the plugin's
-manifest differs between <sha> and <commit>, it tags <commit> `blueprint--v<version>`, fast-forwards the
-branch `release` to it, and replies with the release notes: the PR titles on main since the previous tag,
-grouped by type (E7), and the flags the GitHub release is created with. The workflow then creates it:
-while the version's major is 0, a pre-release that is not Latest. Running it again for one version is harmless.
+manifest differs between <sha> and <commit>, it waits for the run of the workflow `tests` on <commit> on
+main, and refuses, writing nothing, when that run fails or has not passed within TESTS_LIMIT. Then it
+tags <commit> `blueprint--v<version>`, fast-forwards the branch `release` to it, and replies with the
+release notes, the PR titles on main since the previous tag grouped by type (E7), and the flags the GitHub
+release is created with. The workflow then creates it: while the version's major is 0, a pre-release that
+is not Latest. Running it again for one version is harmless, and after a refusal it releases.
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"}.
 """
@@ -28,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -52,6 +55,10 @@ USAGE = (
 RERUN = "Rerunning the workflow is harmless once that is fixed."
 AGAIN = "Running `uv run scripts/release.py` again finishes what this run started."
 PROJECT_TITLE = "Blueprint"
+TESTS_WORKFLOW = "tests.yml"
+# A run of the tests takes one to two minutes; the rest is room for GitHub's queue of runners.
+TESTS_LIMIT = 30 * 60  # seconds
+TESTS_POLL = 20  # seconds between two looks at the run
 PR_SUFFIX = re.compile(r" \(#[0-9]+\)$")
 RELEASE_ISSUE = re.compile(r"Release (" + VERSION.pattern + ")")
 # A keyword GitHub reads as "close this issue" when the PR merges, followed by an issue reference.
@@ -69,6 +76,8 @@ class ErrorCode(StrEnum):
     NOTHING_TO_RELEASE = "nothing_to_release"
     LEVEL_NEEDED = "level_needed"
     TAG_EXISTS = "tag_exists"
+    TESTS_FAILED = "tests_failed"
+    TESTS_UNFINISHED = "tests_unfinished"
     RELEASE_PR_OPEN = "release_pr_open"
     RELEASE_ISSUE_OPEN = "release_issue_open"
     COMMAND_FAILED = "command_failed"
@@ -228,7 +237,60 @@ def branch_action(repo: Repo, commit: str) -> Action:
     )
 
 
-def publish(repo: Repo, commit_arg: str, before: str) -> dict[str, Any]:
+@dataclass(frozen=True)
+class WorkflowRun:
+    id: int
+    status: str  # queued, in_progress, completed, ...
+    conclusion: str  # once completed: success, failure, cancelled, ...; empty before
+    url: str
+
+
+class Clock:
+    def now(self) -> float:
+        return time.monotonic()
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+
+# The tests run on every push to main (tests.yml, C4), so the release commit has a run of its own. A rerun of
+# the tests is a new attempt of the same run, whose status is the latest attempt's.
+def wait_for_tests(gh: "GitHub", commit: str, clock: Clock) -> WorkflowRun:
+    deadline = clock.now() + TESTS_LIMIT
+    rerun = "rerun this run of the Release workflow: it publishes once the tests have passed"
+    while True:
+        run = max(gh.tests_runs(commit), key=lambda r: r.id, default=None)
+        if run is not None and run.status == "completed":
+            if run.conclusion == "success":
+                return run
+            raise RefusalError(
+                ErrorCode.TESTS_FAILED,
+                f"The tests of {commit[:12]} on main ended `{run.conclusion}` ({run.url}), so nothing was tagged "
+                "or published.",
+                f"If the cause is not in the code (a flaky test, a runner that failed, a cancel), rerun them with "
+                f"`gh run rerun {run.id}`, and once they pass, {rerun}. If main is broken at this commit, tell the "
+                "user: this version cannot be released from it.",
+            )
+        if clock.now() >= deadline:
+            minutes = TESTS_LIMIT // 60
+            if run is None:
+                raise RefusalError(
+                    ErrorCode.TESTS_UNFINISHED,
+                    f"No run of {TESTS_WORKFLOW} on main started for {commit[:12]} within {minutes} minutes, so "
+                    "nothing was tagged or published.",
+                    f"Check that {TESTS_WORKFLOW} still runs on a push to main and find why it did not run; once "
+                    f"a run of it has passed on this commit, {rerun}.",
+                )
+            raise RefusalError(
+                ErrorCode.TESTS_UNFINISHED,
+                f"The tests of {commit[:12]} on main ({run.url}) had not finished after {minutes} minutes, so "
+                "nothing was tagged or published.",
+                f"Wait for them (`gh run watch {run.id}`); once they pass, {rerun}.",
+            )
+        clock.sleep(TESTS_POLL)
+
+
+def publish(repo: Repo, commit_arg: str, before: str, gh: "GitHub", clock: Clock) -> dict[str, Any]:
     commit = resolve(repo, commit_arg)
     # The path filter fires on any change to the manifest; only a change of its version is a release.
     new = repo.manifest_version(commit)
@@ -236,6 +298,8 @@ def publish(repo: Repo, commit_arg: str, before: str) -> dict[str, Any]:
     if new == old:
         return {"version": new, "changed": False}
     version = check_version(new, old, commit)
+    # Before anything is read from origin or written to it: a release never ships a commit whose tests fail.
+    tests = wait_for_tests(gh, commit, clock)
     # The state of origin as it is now, not as the checkout found it.
     repo.git("fetch", "--quiet", "--prune", "--tags", "origin")
     tag = f"{TAG_PREFIX}{version}"
@@ -261,6 +325,7 @@ def publish(repo: Repo, commit_arg: str, before: str) -> dict[str, Any]:
         "title": f"blueprint {version}",
         "notes": notes,
         "release_flags": release_flags(version),
+        "tests_run": tests.url,
     }
 
 
@@ -282,6 +347,14 @@ class GitHub(issue.GitHub):
         if proc.returncode != 0:
             raise CommandFailedError(argv, proc.stderr or proc.stdout)
         return proc.stdout
+
+    def tests_runs(self, sha: str) -> list[WorkflowRun]:
+        """The runs of the tests on the commit, from its push to main."""
+        found = self._json(
+            "run", "list", "--workflow", TESTS_WORKFLOW, "--commit", sha, "--branch", "main", "--event", "push",
+            "--json", "databaseId,status,conclusion,url",
+        )  # fmt: skip
+        return [WorkflowRun(r["databaseId"], r["status"], r["conclusion"] or "", r["url"]) for r in found]
 
     def open_issues(self) -> list[issue.Issue]:
         found = self._json("issue", "list", "--state", "open", "--limit", "1000", "--json", "number,state,title")
@@ -593,7 +666,7 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
     }
 
 
-def dispatch(argv: list[str], cwd: Path, gh: GitHub | None) -> dict[str, Any]:
+def dispatch(argv: list[str], cwd: Path, gh: GitHub | None, clock: Clock | None) -> dict[str, Any]:
     match argv:
         case []:
             return prepare(cwd, gh, None)
@@ -602,15 +675,15 @@ def dispatch(argv: list[str], cwd: Path, gh: GitHub | None) -> dict[str, Any]:
         case ["publish", commit, "--before", before] if SHA.fullmatch(commit) and (
             SHA.fullmatch(before) or NO_COMMIT.fullmatch(before)
         ):
-            return publish(Repo(cwd), commit, before)
+            return publish(Repo(cwd), commit, before, gh or GitHub(cwd), clock or Clock())
         case _:
             raise RefusalError(ErrorCode.USAGE, "Unknown arguments.", USAGE)
 
 
-def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, Any]:
+def execute(argv: list[str], cwd: Path, gh: GitHub | None = None, clock: Clock | None = None) -> dict[str, Any]:
     then = RERUN if argv[:1] == ["publish"] else AGAIN
     try:
-        return {"ok": True, **dispatch(argv, cwd, gh)}
+        return {"ok": True, **dispatch(argv, cwd, gh, clock)}
     except RefusalError as e:
         return {"ok": False, "error": e.code, "message": e.message, "hint": e.hint}
     except issue.RefusalError as e:  # from starting the release's issue, as issue.py start refuses it
