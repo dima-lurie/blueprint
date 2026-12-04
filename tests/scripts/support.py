@@ -46,6 +46,7 @@ class FakeGitHub(GitHub):
     subs: dict[int, list[int]] = field(default_factory=dict)  # each parent's sub-issues, in order
     blocked_by: dict[int, list[int]] = field(default_factory=dict)
     runs: dict[str, list[str]] = field(default_factory=dict)  # a head's labels runs, when not one finished run
+    comment_reads: list[int] = field(default_factory=list)  # each issue whose comments were read on their own
 
     def issue_state(self, n: int) -> tuple[str, str]:
         return self.issues[n]
@@ -91,6 +92,7 @@ class FakeGitHub(GitHub):
         self.status[n] = status
 
     def comments(self, n: int) -> list[tuple[int, str]]:
+        self.comment_reads.append(n)
         return [(i, b) for i, b in self.comments_by_issue.get(n, [])]
 
     def add_comment(self, n: int, body: str) -> None:
@@ -103,7 +105,11 @@ class FakeGitHub(GitHub):
 
     def open_issues_with_comments(self) -> list[tuple[Issue, list[tuple[int, str]]]]:
         self.calls.append("open issues with comments")
-        return [(self.issue(n), self.comments(n)) for n, (state, _) in self.issues.items() if state == "OPEN"]
+        return [
+            (self.issue(n), [(i, b) for i, b in self.comments_by_issue.get(n, [])])
+            for n, (state, _) in self.issues.items()
+            if state == "OPEN"
+        ]
 
     def bodies(self, n: int) -> list[str]:
         return [b for _, b in self.comments(n)]

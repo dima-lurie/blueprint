@@ -1139,10 +1139,11 @@ def test_list_reads_every_claim_in_one_call(world: World, monkeypatch: pytest.Mo
     held_by_s1(world, monkeypatch, 7)
     held_by_s1(world, monkeypatch, 8)
     world.gh.calls.clear()
+    world.gh.comment_reads.clear()
 
-    world.run("list")
-
+    assert len(world.run("list")["issues"]) == 2
     assert world.gh.calls == ["open issues with comments"]
+    assert world.gh.comment_reads == []
 
 
 @pytest.mark.parametrize("state", ["active", "dormant", "gone"])
