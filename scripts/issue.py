@@ -6,7 +6,7 @@
 
     uv run scripts/issue.py start <n> <slug>
     uv run scripts/issue.py status <n>
-    uv run scripts/issue.py claim <n>
+    uv run scripts/issue.py claim <n> [--force]
     uv run scripts/issue.py next
     uv run scripts/issue.py ready <n>
     uv run scripts/issue.py draft <n>
@@ -14,6 +14,9 @@
 
 An issue split into sub-issues is worked through them: start refuses it, next steps into it,
 and the finish of its last open sub-issue closes it and removes its branch.
+
+A claim names the Claude Code session that holds it, which is active (running on this machine),
+dormant (not running, but its transcript is here, so it can be resumed) or gone (no transcript here).
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
 """
@@ -54,7 +57,10 @@ class ErrorCode(StrEnum):
     SUB_ISSUES_CLOSED = "sub_issues_closed"
     NOT_ON_PROJECT = "not_on_project"
     CLAIMED = "claimed"
+    CLAIM_ACTIVE = "claim_active"
     BAD_CLAIM = "bad_claim"
+    NO_SESSION = "no_session"
+    UNSUPPORTED_CLAUDE = "unsupported_claude"
     NOT_STARTED = "not_started"
     BAD_PHASE_TITLE = "bad_phase_title"
     COMMAND_FAILED = "command_failed"
@@ -262,6 +268,131 @@ def now() -> str:
 
 def this_session() -> str | None:
     return os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+
+
+# The files of Claude Code read here are not documented: each running session keeps sessions/<pid>.json,
+# and each session's transcript is projects/<folder>/<session>.jsonl. They were read as they are in this
+# version; an older one is refused, and a newer one that writes them differently is refused by its shape.
+CLAUDE_MIN_VERSION = "2.1.316"
+SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
+
+
+class SessionState(StrEnum):
+    ACTIVE = "active"  # running on this machine
+    DORMANT = "dormant"  # not running, but its transcript is here: claude --resume brings it back
+    GONE = "gone"  # no transcript on this machine: it cannot be resumed from here
+
+
+def claude_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def version_key(version: str) -> tuple[int, ...] | None:
+    return tuple(int(p) for p in version.split(".")) if re.fullmatch(r"[0-9]+(\.[0-9]+)*", version) else None
+
+
+def unsupported(message: str, hint: str | None = None) -> RefusalError:
+    return RefusalError(
+        ErrorCode.UNSUPPORTED_CLAUDE,
+        message,
+        hint=hint
+        or f"rerun; if it stays, this Claude Code keeps its session files differently from {CLAUDE_MIN_VERSION}: "
+        "update running_sessions in scripts/issue.py to read them",
+    )
+
+
+def process_started(pid: int) -> str | None:
+    """When the process started, in the form a session file gives it (UTC), or None when no such process runs."""
+    proc = subprocess.run(
+        ["ps", "-p", str(pid), "-o", "lstart="],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "TZ": "UTC"},
+    )
+    return " ".join(proc.stdout.split()) or None
+
+
+def running_sessions() -> set[str]:
+    """The sessions running on this machine: each keeps a file naming its process, removed when it exits."""
+    folder = claude_dir() / "sessions"
+    if not folder.is_dir():
+        msg = f"{folder} is not a folder; Claude Code keeps a file there for each running session"
+        raise unsupported(msg)
+    oldest = tuple(int(p) for p in CLAUDE_MIN_VERSION.split("."))
+    running = set()
+    for path in sorted(folder.glob("*.json")):
+        try:
+            facts = json.loads(path.read_text())
+        except FileNotFoundError:
+            continue  # its session exited since the folder was listed
+        except (OSError, ValueError) as e:
+            msg = f"{path} cannot be read as JSON: {e}"
+            raise unsupported(msg) from e
+        if not isinstance(facts, dict):
+            facts = {}
+        session, pid, started, version = (facts.get(k) for k in ("sessionId", "pid", "procStart", "version"))
+        typed = isinstance(session, str) and isinstance(pid, int) and isinstance(started, str)
+        if not typed or not isinstance(version, str):
+            msg = f"{path} lacks sessionId, pid, procStart or version"
+            raise unsupported(msg)
+        if (key := version_key(version)) is None or key < oldest:
+            msg = (
+                f"session {session} runs Claude Code {version}, older than {CLAUDE_MIN_VERSION}, the oldest this reads"
+            )
+            raise unsupported(msg, hint="exit that session, or update Claude Code and restart it, then rerun")
+        # A process that started at another time holds a pid reused after the session's crash.
+        if process_started(pid) == " ".join(started.split()):
+            running.add(session)
+    return running
+
+
+def last_active(session: str) -> str | None:
+    """When the session's transcript last changed, or None when this machine has none."""
+    if not SESSION_ID.fullmatch(session):
+        return None
+    # A session is filed under the folder it started in, the main checkout or a worktree.
+    times = [p.stat().st_mtime for p in (claude_dir() / "projects").glob(f"*/{session}.jsonl")]
+    return datetime.fromtimestamp(max(times), UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if times else None
+
+
+def liveness(holder: Claim) -> dict[str, Any]:
+    """The state of the session that holds a claim, and when a dormant one was last active."""
+    if holder.session is not None and holder.session == this_session():
+        return {"state": SessionState.ACTIVE, "last_active": None}
+    if holder.session is None:  # claimed before every claim named its session: nothing to resume
+        return {"state": SessionState.GONE, "last_active": None}
+    if holder.session in running_sessions():
+        return {"state": SessionState.ACTIVE, "last_active": None}
+    if (when := last_active(holder.session)) is not None:
+        return {"state": SessionState.DORMANT, "last_active": when}
+    return {"state": SessionState.GONE, "last_active": None}
+
+
+def held_refusal(n: int, holder: Claim, state: dict[str, Any]) -> RefusalError:
+    """The refusal of a command on an issue another session holds: whom to ask, and how to take it over."""
+    who = f"session {holder.session}" if holder.session else "a run without a session id"
+    since = f"since {holder.since}"
+    take = f"uv run scripts/issue.py claim {n}"
+    match state["state"]:
+        case SessionState.ACTIVE:
+            return RefusalError(
+                ErrorCode.CLAIMED,
+                f"issue #{n} is held by {who}, running on this machine, {since}",
+                hint=f"ask it in its terminal; or ask the user whether to take it over with {take} --force",
+            )
+        case SessionState.DORMANT:
+            return RefusalError(
+                ErrorCode.CLAIMED,
+                f"issue #{n} is held by {who}, not running (last active {state['last_active']}), {since}",
+                hint=f"ask it with claude --resume {holder.session}; or, if the user agrees, {take}",
+            )
+        case _:
+            return RefusalError(
+                ErrorCode.CLAIMED,
+                f"issue #{n} is held by {who}, which cannot be resumed on this machine, {since}",
+                hint=f"if the user agrees, {take}",
+            )
 
 
 def find_claim(gh: GitHub, n: int) -> tuple[int, Claim] | None:
@@ -514,12 +645,16 @@ def no_other_session_holds_it(c: HeldContext) -> None:
     c.found = find_claim(c.gh, c.n)
     c.holder = held(c.found)
     if c.holder is not None and c.holder.session != this_session():
-        who = f"session {c.holder.session}" if c.holder.session else "a run without a session id"
-        ask = f"ask it with claude --resume {c.holder.session}; or, " if c.holder.session else ""
+        raise held_refusal(c.n, c.holder, liveness(c.holder))
+
+
+def in_a_session(c: Context) -> None:
+    # A claim names the session that holds it, so it can be asked, resumed and told from a gone one.
+    if this_session() is None:
         raise RefusalError(
-            ErrorCode.CLAIMED,
-            f"issue #{c.n} is held by {who} since {c.holder.since}",
-            hint=f"{ask}if the user agrees, uv run scripts/issue.py claim {c.n}",
+            ErrorCode.NO_SESSION,
+            "CLAUDE_CODE_SESSION_ID is not set: a claim needs the id of the Claude Code session that holds it",
+            hint="run this from a Claude Code session",
         )
 
 
@@ -597,6 +732,7 @@ def set_in_progress(c: Context) -> None:
 
 
 START: list[Step[StartContext]] = [
+    Step("in a session", check=in_a_session),
     Step("the issue is open", check=issue_is_open),
     Step("the issue is not split", check=issue_is_not_split),
     Step("no other session holds it", check=no_other_session_holds_it),
@@ -749,7 +885,9 @@ def status(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
         "state": state,
         "state_reason": state_reason,
         # Only a claim someone still holds; a finished one is history, kept on the issue.
-        "claim": {**asdict(holder), "yours": holder.session == this_session()} if holder is not None else None,
+        "claim": {**asdict(holder), "yours": holder.session == this_session(), **liveness(holder)}
+        if holder is not None
+        else None,
         "branches": branches,
     }
 
@@ -792,13 +930,13 @@ def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tup
     st = status(repo, gh, i.number)
     # Held by another session: its claim, or with no claim (started before claims existed), a branch.
     if (st["claim"] is not None and not st["claim"]["yours"]) or (st["claim"] is None and st["branches"]):
-        skipped.append({
-            "issue": i.number,
-            "title": i.title,
-            "reason": "held",
-            "claim": st["claim"],
-            "branches": st["branches"],
-        })  # fmt: skip
+        skip = {"issue": i.number, "title": i.title, "reason": "held", "claim": st["claim"], "branches": st["branches"]}
+        if st["claim"] is not None and st["claim"]["state"] == SessionState.GONE:
+            skip["hint"] = (
+                f"its session cannot be resumed on this machine; if the user agrees, "
+                f"uv run scripts/issue.py claim {i.number}"
+            )
+        skipped.append(skip)
         return None, []
     return i, []
 
@@ -862,7 +1000,8 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
 
 @dataclass
 class ClaimContext(HeldContext):
-    pass
+    force: bool = field(default=False, kw_only=True)
+    state: dict[str, Any] | None = field(default=None, kw_only=True)
 
 
 def has_a_branch_or_a_claim(c: ClaimContext) -> None:
@@ -875,6 +1014,16 @@ def has_a_branch_or_a_claim(c: ClaimContext) -> None:
             f"issue #{c.n} has no branch and no claim to take over",
             hint=f"uv run scripts/issue.py start {c.n} <slug>",
         )
+    if c.holder is None or c.holder.session == this_session():
+        return
+    # A running session is not pushed aside unless the user said so: it would go on working on the issue.
+    c.state = liveness(c.holder)
+    if c.state["state"] == SessionState.ACTIVE and not c.force:
+        raise RefusalError(
+            ErrorCode.CLAIM_ACTIVE,
+            f"issue #{c.n} is held by session {c.holder.session}, running on this machine, since {c.holder.since}",
+            hint=f"ask the user whether to take it over with uv run scripts/issue.py claim {c.n} --force",
+        )
 
 
 def move_claim(c: ClaimContext) -> None:
@@ -886,18 +1035,24 @@ def move_claim(c: ClaimContext) -> None:
         c.gh.edit_comment(c.found[0], new.render())
     else:
         c.gh.add_comment(c.n, new.render())
-    c.result.update(claim=asdict(new), previous=asdict(c.holder) if c.holder else None)
+    previous = {**asdict(c.holder), **(c.state or {})} if c.holder else None
+    c.result.update(claim=asdict(new), previous=previous)
+    if c.holder is not None and c.state is not None and c.state["state"] == SessionState.ACTIVE:
+        c.result["warning"] = (
+            f"session {c.holder.session} still runs and may go on working in the issue's worktree; stop it"
+        )
 
 
 CLAIM: list[Step[ClaimContext]] = [
+    Step("in a session", check=in_a_session),
     Step("the issue is open", check=issue_is_open),
     Step("the issue is not split", check=issue_is_not_split),
     Step("claim", check=has_a_branch_or_a_claim, apply=move_claim),
 ]
 
 
-def claim(repo: Repo, gh: GitHub, n: int) -> dict[str, Any]:
-    c = ClaimContext(repo, gh, n)
+def claim(repo: Repo, gh: GitHub, n: int, *, force: bool = False) -> dict[str, Any]:
+    c = ClaimContext(repo, gh, n, force=force)
     run_steps(CLAIM, c)
     return {"issue": n, **c.result}
 
@@ -1077,7 +1232,10 @@ def parse_issue_number(arg: str) -> int:
     return int(arg)
 
 
-USAGE = "issue.py start <n> <slug> | status <n> | claim <n> | next | ready <n> | draft <n> | finish <n> [--not-planned]"
+USAGE = (
+    "issue.py start <n> <slug> | status <n> | claim <n> [--force] | next | ready <n> | draft <n>"
+    " | finish <n> [--not-planned]"
+)
 
 
 def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
@@ -1092,8 +1250,8 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
             return start(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), slug)
         case ["status", n]:
             return status(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
-        case ["claim", n]:
-            return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+        case ["claim", n, *rest] if rest in ([], ["--force"]):
+            return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), force=bool(rest))
         case ["next"]:
             return next_issue(repo, gh or GitHub(repo.main_dir))
         case ["ready", n]:

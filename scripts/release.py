@@ -513,12 +513,9 @@ def start_issue(starter: issue.Repo, gh: GitHub, n: int, slug: str) -> Path:
     # the steps of start after the worktree are done again, as they may not have been.
     holder = issue.held(issue.find_claim(gh, n))
     if holder is not None and holder.session != issue.this_session():
-        raise issue.RefusalError(
-            issue.ErrorCode.CLAIMED,
-            f"issue #{n} is held by session {holder.session} since {holder.since}",
-            hint=f"ask it with claude --resume {holder.session}; or, if the user agrees, "
-            f"uv run scripts/issue.py claim {n}, then run this again",
-        )
+        refusal = issue.held_refusal(n, holder, issue.liveness(holder))
+        refusal.hint = f"{refusal.hint}, then run this again"
+        raise refusal
     if holder is None:
         issue.claim(starter, gh, n)
     starter.git("config", "core.hooksPath", ".githooks")

@@ -16,7 +16,8 @@ from tests.scripts.support import FakeGitHub, FakePR
 REPO = Path(__file__).parents[2]
 ZERO = "0" * 40
 
-pytestmark = pytest.mark.usefixtures("isolated_git")
+# Every test in this file is kept off the real git config and Claude Code folder.
+pytestmark = pytest.mark.usefixtures("isolated_git", "isolated_claude")
 
 
 def git(cwd: Path, *args: str) -> str:
