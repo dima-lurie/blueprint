@@ -1,5 +1,7 @@
 # Blueprint
 
+**Design decisions, each with its why, kept next to the code and checked by a CLI.**
+
 > [!WARNING]
 > # 🚧 Work in progress
 > **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. You can install it to look around, but today it brings only the command-line tool: there is nothing to design with yet. Read on for what works today.
