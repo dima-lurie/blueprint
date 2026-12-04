@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > # 🚧 Work in progress
-> **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. Do not install it. Read on for what works today.
+> **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. You can install it to look around, but today it brings only the command-line tool: there is nothing to design with yet. Read on for what works today.
 
 A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) first; other agent harnesses are planned.
 
@@ -18,7 +18,18 @@ Blueprint is built in five phases. Each is a GitHub issue whose sub-issues are i
 | [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
 | [5. The implement and check steps](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it, and drift between code and record found | ⬜ Not started |
 
-No skill exists yet, so nothing guides a design session. Release 0.2.0, on the `release` branch, holds an earlier CLI and nothing else: there is no reason to install it yet.
+No skill exists yet, so nothing guides a design session.
+
+## Install
+
+Paste these into Claude Code:
+
+```
+/plugin marketplace add dima-lurie/blueprint
+/plugin install blueprint@dima-lurie
+```
+
+This installs the latest release, from the `release` branch. Today that is 0.2.0, which holds an earlier version of the CLI and no skills.
 
 ## The idea
 
