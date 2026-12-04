@@ -1,0 +1,27 @@
+# Locks each issue and pull request that the repo's own people open, so only collaborators comment on them.
+# An outsider's issue, a Proposal (CONTRIBUTING.md, issue #136), stays open to its thread. GitHub has no setting
+# that limits comments alone; a locked conversation takes comments from collaborators only.
+# Threads opened before this workflow are locked once, at the visibility flip (#140).
+name: Lock own threads
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  lock:
+    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+    steps:
+      - name: lock the conversation
+        run: gh api -X PUT "repos/$GH_REPO/issues/$NUMBER/lock" --silent
