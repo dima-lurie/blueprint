@@ -10,7 +10,7 @@ A design-record system for AI coding agents: it keeps what a system should do, a
 
 ## What works today
 
-Blueprint is built in five phases. Each is a GitHub issue whose sub-issues are its work. The table describes `main`; a release can be behind it.
+Blueprint is built in phases. Each is a GitHub issue whose sub-issues are its work. The table describes `main`; a release can be behind it.
 
 | Phase | What it brings | Status |
 | --- | --- | --- |
@@ -18,9 +18,14 @@ Blueprint is built in five phases. Each is a GitHub issue whose sub-issues are i
 | [2. Bootstrap](https://github.com/dima-lurie/blueprint/issues/62) | Blueprint's own design, written as its first records with those commands | 🚧 In progress |
 | [3. The design skill](https://github.com/dima-lurie/blueprint/issues/63) | A design session with the user that ends in an approved brief | ⬜ Not started |
 | [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
-| [5. The implement and check steps](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it, and drift between code and record found | ⬜ Not started |
+| [5. The implement step](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it | ⬜ Not started |
+| [6. The check step](https://github.com/dima-lurie/blueprint/issues/210) | Drift between code and record found | ⬜ Not started |
+| [7. The sync step](https://github.com/dima-lurie/blueprint/issues/211) | A record synced against the code (a placeholder, designed when its turn comes) | ⬜ Not started |
+| [8. The verify step](https://github.com/dima-lurie/blueprint/issues/212) | Code verified, and evals run, against a record's units (a placeholder, designed when its turn comes) | ⬜ Not started |
+| [9. Before 1.0.0](https://github.com/dima-lurie/blueprint/issues/213) | A place for the phases not planned yet | ⬜ Not started |
+| [10. Evals of the skills](https://github.com/dima-lurie/blueprint/issues/215) | After 1.0.0: evals of Blueprint's own skills, to improve them | ⬜ Not started |
 
-1.0.0, the first working version, ships when phase 5 is done. There is no date; the [1.0.0 milestone](https://github.com/dima-lurie/blueprint/milestone/1) shows how much of the work is closed.
+1.0.0, the first working version, ships when every phase up to phase 9 is done; phases may still be added before it. There is no date.
 
 No skill exists yet, so nothing guides a design session.
 
