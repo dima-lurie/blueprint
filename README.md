@@ -40,7 +40,7 @@ Paste these into Claude Code:
 
 Blueprint runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
 
-This installs the latest release, from the `release` branch. Today that is 0.2.0, which holds an earlier version of the CLI and no skills: it does not have `record validate` or the `outline` commands yet.
+This installs the latest release, from the `release` branch. Today that is 0.3.0, which holds the CLI and no skills.
 
 ## The idea
 
