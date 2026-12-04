@@ -6,6 +6,7 @@ from blueprint.cli.reply import ErrorCode, RefusalError
 RECORDS_FOLDER = "blueprint"
 # What makes a folder a record.
 RECORD_FILE = "record.json"
+TREE_INIT = "blueprint tree init"
 
 
 def records(root: Path) -> dict[str, list[Path]]:
@@ -37,7 +38,9 @@ def find(root: Path, short_name: str) -> Path:
         raise RefusalError(
             ErrorCode.NOT_FOUND,
             f"There is no record named {short_name!r} in {root / RECORDS_FOLDER}.",
-            f"Records here: {', '.join(found) or 'none yet'}. `blueprint record create` makes one.",
+            f"Records here: {', '.join(found)}. `blueprint record create --under <short_name>` makes one."
+            if found
+            else f"Records here: none yet. `{TREE_INIT}` creates the top record of the tree.",
         )
     if len(folders) > 1:
         raise RefusalError(

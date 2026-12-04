@@ -27,7 +27,7 @@ from tests.plugin.cli.blueprint.support import (
 
 @pytest.fixture
 def auth(repo, cli) -> Path:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     return repo / "blueprint" / "auth"
 
 
