@@ -4,6 +4,8 @@
 > # 🚧 Work in progress
 > **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. You can install it to look around, but today it brings only the command-line tool: there is nothing to design with yet. Read on for what works today.
 
+![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux)
+
 A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) first; other agent harnesses are planned.
 
 ## What works today
@@ -28,6 +30,8 @@ Paste these into Claude Code:
 /plugin marketplace add dima-lurie/blueprint
 /plugin install blueprint@dima-lurie
 ```
+
+Blueprint runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
 
 This installs the latest release, from the `release` branch. Today that is 0.2.0, which holds an earlier version of the CLI and no skills.
 
