@@ -58,7 +58,7 @@ The repo holds two things, kept together for now.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or a pull request.
+Issues and pull requests are not open to outside contributors yet; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Get in touch
 
