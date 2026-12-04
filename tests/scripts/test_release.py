@@ -137,17 +137,23 @@ def test_the_next_release_lists_the_titles_since_the_previous_tag_and_fast_forwa
 
 
 @pytest.mark.parametrize(
-    ("version", "prerelease"),
-    [("0.2.0", True), ("0.10.3", True), ("1.0.0", False), ("1.4.2", False), ("10.0.0", False)],
+    ("version", "flags"),
+    [
+        ("0.2.0", ["--prerelease", "--latest=false"]),
+        ("0.10.3", ["--prerelease", "--latest=false"]),
+        ("1.0.0", []),
+        ("1.4.2", []),
+        ("10.0.0", []),
+    ],
 )
-def test_a_release_before_1_0_0_is_a_prerelease(world, version, prerelease):
+def test_a_release_before_1_0_0_is_a_prerelease_and_never_latest(world, version, flags):
     before = world.land("feat: a feature (#1)")
     bump = world.land(f"chore(release): {version} (#2)", version=version)
 
     reply = world.publish(bump, before)
 
     assert reply["ok"] is True, reply
-    assert reply["prerelease"] is prerelease
+    assert reply["release_flags"] == flags
 
 
 def test_the_notes_put_feat_and_fix_first_then_the_other_types_then_free_text():

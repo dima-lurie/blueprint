@@ -17,8 +17,8 @@ as the user, so its checks run. Running it again after a failure finishes what t
 `publish` is run by .github/workflows/release.yml on a push to main: when `version` in the plugin's
 manifest differs between <sha> and <commit>, it tags <commit> `blueprint--v<version>`, fast-forwards the
 branch `release` to it, and replies with the release notes: the PR titles on main since the previous tag,
-grouped by type (E7). The workflow then creates the GitHub release, a pre-release while the version's
-major is 0. Running it again for one version is harmless.
+grouped by type (E7), and the flags the GitHub release is created with. The workflow then creates it:
+while the version's major is 0, a pre-release that is not Latest. Running it again for one version is harmless.
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"}.
 """
@@ -260,10 +260,16 @@ def publish(repo: Repo, commit_arg: str, before: str) -> dict[str, Any]:
         "previous_tag": previous,
         "title": f"blueprint {version}",
         "notes": notes,
-        # Before 1.0.0 Blueprint is not ready for use, and its GitHub release says so. VERSION admits no
-        # leading zero, so a major of 0 is exactly a version that starts `0.`.
-        "prerelease": version.startswith("0."),
+        "release_flags": release_flags(version),
     }
+
+
+# The flags of `gh release create`, which the workflow passes as they are. Before 1.0.0 Blueprint is not ready
+# for use: its GitHub release is a pre-release and never Latest, which GitHub would otherwise decide by date and
+# version (#238). From 1.0.0 on, GitHub decides. VERSION admits no leading zero, so a major of 0 is exactly a
+# version that starts `0.`.
+def release_flags(version: str) -> list[str]:
+    return ["--prerelease", "--latest=false"] if version.startswith("0.") else []
 
 
 # The release PR: everything is read and checked first, and only then are the issue, branch and PR made.

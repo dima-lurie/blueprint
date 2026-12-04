@@ -1,8 +1,8 @@
 # Publishes a release when the plugin's version changes on main (issue #91, under #77): tags the commit
 # blueprint--v<version>, fast-forwards the branch release to it (users install from release), and creates
 # the GitHub release, whose notes are the PR titles on main since the previous tag; while the version's major
-# is 0 it is a pre-release (#198). scripts/release.py does the checks, the tag and the branch and decides
-# whether it is a pre-release; this file adds the GitHub release. A rerun is harmless.
+# is 0 it is a pre-release and never Latest (#198, #238). scripts/release.py does the checks, the tag and the
+# branch and gives the release's flags; this file adds the GitHub release. A rerun is harmless.
 # The path filter fires on any change to plugin.json; the script compares the version before and after.
 name: Release
 
@@ -55,8 +55,6 @@ jobs:
           fi
           title=$(jq -r .title "$reply")
           jq -r .notes "$reply" >"$RUNNER_TEMP/notes.md"
-          flags=()
-          if [[ $(jq -r .prerelease "$reply") == true ]]; then
-            flags+=(--prerelease)
-          fi
+          # The script decides them: before 1.0.0, a pre-release that is never Latest.
+          mapfile -t flags < <(jq -r '.release_flags[]' "$reply")
           gh release create "$tag" --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
