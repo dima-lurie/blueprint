@@ -3,3 +3,6 @@ contact_links:
   - name: Contributing
     url: https://github.com/dima-lurie/blueprint/blob/main/CONTRIBUTING.md
     about: How to propose something, and why pull requests are not open.
+  - name: Report a security vulnerability
+    url: https://github.com/dima-lurie/blueprint/blob/main/SECURITY.md
+    about: Report it privately, never in an issue.
