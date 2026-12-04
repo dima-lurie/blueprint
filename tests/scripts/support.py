@@ -101,6 +101,10 @@ class FakeGitHub(GitHub):
         c = next(c for cs in self.comments_by_issue.values() for c in cs if c[0] == comment_id)
         c[1] = body
 
+    def open_issues_with_comments(self) -> list[tuple[Issue, list[tuple[int, str]]]]:
+        self.calls.append("open issues with comments")
+        return [(self.issue(n), self.comments(n)) for n, (state, _) in self.issues.items() if state == "OPEN"]
+
     def bodies(self, n: int) -> list[str]:
         return [b for _, b in self.comments(n)]
 
