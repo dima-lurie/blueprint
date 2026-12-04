@@ -58,6 +58,11 @@ def test_a_command_beside_a_skill_lists_the_interface_sections_in_one_order():
     assert [section.name for section in union[Topic.INTERFACE]] == ["trigger", "input", "output", "failure"]
 
 
+def test_a_command_beside_an_agent_puts_what_goes_in_and_out_before_the_handoff():
+    union = required([TypeName.AGENT, TypeName.COMMAND])
+    assert [section.name for section in union[Topic.INTERFACE]] == ["trigger", "input", "output", "handoff", "failure"]
+
+
 # The texts are part of what a type requires: a unit is written to answer them (decisions 77, 79 and 81).
 TOPIC_TEXTS = {
     "purpose": "What it is for, and who uses it.",
