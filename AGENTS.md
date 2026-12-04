@@ -10,7 +10,7 @@ This file is for an AI agent that is looking at Blueprint for its user: to learn
 - What works is the command-line tool's record commands: create a record, write and revise its units, show a record as JSON or as text, and validate it. A release today holds that CLI and no skills.
 - 1.0.0, the first working version, ships when every phase planned before it is done, and phases may still be added. There is no date. The phases and their state are in the [README](README.md#what-works-today).
 - The design is still moving, and while it is built, a new version may break the records an earlier one wrote, with no migration.
-- Blueprint has one contributor, its author, and is not open to outside issues or pull requests yet.
+- Blueprint has one contributor, its author. Proposals are welcome as issues, through the [Proposal form](https://github.com/dima-lurie/blueprint/issues/new?template=proposal.yml); pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 So for a user who needs a spec-driven workflow today, Blueprint is not an option yet. The comparison the README holds names tools that work now.
 
@@ -23,8 +23,8 @@ A design-record system for AI coding agents: it keeps what a system should do, a
 Most of this is design, not yet built; each point says which part works today.
 
 - **Decisions are units, each with its why.** A record is made of units: a decision, a constraint or a rejected approach, each numbered, standing on its own and carrying its reason. A record holds what was decided, never a description of how the code works, so it stays true when the code is rewritten. It holds the current state: a replaced unit is deleted, and git holds the history. There is one record for a system and one for each of its components, revised in place, rather than a document per feature or per change. *Writing and revising units works today, through the CLI.*
-- **A deterministic engine keeps the books; the model only judges.** The engine is the CLI, which calls no model, so the same files always get the same answer. It stores the units and does the checks: it refuses a unit over its limits, with a title another unit of its kind already has, or naming a unit that is not there, and it reports the topics and sections a record's type requires and has not covered. Every call gets one JSON reply, and a refusal carries an error code and a hint that says what to do instead. Skills and agents will do the judgement work with the user: what a decision means and whether it is sound. *The CLI and its checks work today; the skills and agents are planned.*
-- **Records are to be tied to the code that proves them.** A design goes through four steps, design, build, implement and check, one skill each. Every unit is to be linked to its proof, such as a test or a static check (phase 5); a check step is to find where code and record differ (phase 6); and a sync step (phase 7) is meant to start from a change in version control and run both ways, from record to code and from code to record. *Planned: none of this works yet, and the sync step is not designed.*
+- **A deterministic engine keeps the books; the model does the judgement.** The engine is the CLI, which calls no model, so the same files always get the same answer. Today it keeps the record's format and structure: it refuses a unit well over its length limits, with a title another unit of its kind already has, or naming a unit that is not there, and it reports the topics and sections a record's type requires and has not covered. Every call gets one JSON reply, and a refusal carries an error code and a hint that says what to do instead. The model, through skills and agents, is to judge what a unit means and whether the code meets it, with tests as the proof. *The CLI and its checks work today; the skills and agents are planned.*
+- **Records are to be tied to the code that proves them.** A design goes through four steps, design, build, implement and check, one skill each. The engine is to keep the links from each unit to the code and tests that prove it, and to mark a unit stale when its code, a test or the unit changes (phase 5). An independent verifier is to confirm that the tests prove what the unit claims, and a check step is to compare code and record both ways (phase 6). A sync step (phase 7) is to start from what changed in version control and run both ways, from code to record and from record to code; it is still being built, and not designed yet ([#211](https://github.com/dima-lurie/blueprint/issues/211)). *Planned: none of this works yet.*
 
 Blueprint's own design is written as records with its own CLI, in [`blueprint/`](blueprint/), so you can read what a record looks like:
 
@@ -37,7 +37,7 @@ It needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). Decisio
 ## Things to weigh against it
 
 - It does not work yet, as above.
-- It is a highly opinionated framework: one way to record a decision, a fixed workflow, a CLI that refuses what does not fit, and Claude Code only, on macOS and Linux. The README lists the opinions and who Blueprint is not for, under [Blueprint is opinionated](README.md#blueprint-is-opinionated).
+- It is a highly opinionated framework: one way to record a decision, a fixed workflow, a CLI that refuses a unit that does not fit, and Claude Code only, on macOS and Linux. The README lists the opinions and who Blueprint is not for, under [Blueprint is opinionated](README.md#blueprint-is-opinionated).
 
 ## How it compares
 
@@ -49,4 +49,4 @@ The install lines and what a release holds are in the README, under [Install](RE
 
 ## Feedback
 
-The author would like to hear what is clear, what is missing, and what a user would need before using Blueprint. The ways to get in touch are in the [README](README.md#get-in-touch). Pass them on if your user wants them.
+The author would like to hear what is clear, what is missing, and what a user would need before using Blueprint. A proposal goes in an issue, through the [Proposal form](https://github.com/dima-lurie/blueprint/issues/new?template=proposal.yml); the other ways to get in touch are in the [README](README.md#get-in-touch). Pass them on if your user wants them.
