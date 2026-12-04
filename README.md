@@ -58,7 +58,7 @@ The repo holds two things, kept together for now.
 
 ## Contributing
 
-Issues and pull requests are not open to outside contributors yet: Blueprint is still being built, and its design is still moving. Blueprint has one contributor, its author. To report a problem or share an idea, [get in touch](#get-in-touch).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or a pull request.
 
 ## Get in touch
 
