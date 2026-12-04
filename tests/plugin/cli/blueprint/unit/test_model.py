@@ -21,7 +21,7 @@ def test_the_shape_of_a_number_names_the_kinds_as_a_list():
 
 
 def create(cli, unit: object) -> tuple[int, dict]:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
     return cli("unit", "create", "auth", "--kind", "D", stdin=unit)
 
 

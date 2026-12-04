@@ -12,7 +12,7 @@ from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store
 from blueprint.record.coverage import cover
-from blueprint.record.model import NewRecord
+from blueprint.record.model import SYSTEM, NewRecord
 from blueprint.record.text import flat_text, outline_text
 from blueprint.record.validation import issues_of
 from blueprint.shared import repo
@@ -23,7 +23,11 @@ from blueprint.unit.store import Faulty, check_numbers, read_units, unit_numbers
 
 SCHEMA_COMMAND = "blueprint record schema"
 SCHEMA = Usage(f"{SCHEMA_COMMAND} [--type <name>]...", lists=frozenset({"type"}))
-CREATE = Usage("blueprint record create, with the record as JSON on standard input")
+CREATE = Usage(
+    "blueprint record create --under <short_name>, with the record as JSON on standard input",
+    singles=frozenset({"under"}),
+)
+TREE_INIT = "blueprint tree init"
 
 
 class Format(StrEnum):
@@ -67,8 +71,8 @@ def schema(args: list[str]) -> dict[str, object]:
     return reply
 
 
-def create(args: list[str]) -> dict[str, object]:
-    parse(args, CREATE)
+def created(root: Path, under: str | None) -> dict[str, object]:
+    # What record create and tree init share: the record from standard input, written at its place.
     try:
         new = NewRecord.model_validate(read_input(SCHEMA_COMMAND))
     except ValidationError as error:
@@ -77,13 +81,31 @@ def create(args: list[str]) -> dict[str, object]:
             f"The record was not created. {field_errors(error)}",
             f"Fix every field named and send it again. `{SCHEMA_COMMAND}` returns the schema.",
         ) from None
-    root = repo.repo_root()
     with repo.file_errors_refused():
-        created = store.create(root, new)
-    return {
-        "record": created.model_dump(mode="json"),
-        "folder": str(store.new_folder(root, created.short_name)),
-    }
+        record, folder = store.create(root, new, under)
+    return {"record": record.model_dump(mode="json"), "folder": str(folder)}
+
+
+def missing_under(root: Path) -> RefusalError:
+    with repo.file_errors_refused():
+        found = tree.records(root)
+    if not found:
+        hint = (
+            f"There is no tree yet. `{TREE_INIT}` creates its top record, from the same JSON on standard input; "
+            "every other record is created beneath one with --under."
+        )
+    else:
+        hint = f"Name the {SYSTEM} record it goes beneath with --under. Records here: {', '.join(found)}."
+    return RefusalError(ErrorCode.INVALID_INPUT, "The record was not created: --under is missing.", hint)
+
+
+def create(args: list[str]) -> dict[str, object]:
+    under = parse(args, CREATE).singles.get("under")
+    root = repo.repo_root()
+    if under is None:
+        raise missing_under(root)
+    store.check_short_name(under)
+    return created(root, under)
 
 
 def wanted_units(asked: list[str], present: list[str], folder: Path) -> list[str]:
@@ -152,7 +174,7 @@ def validate_all(root: Path) -> dict[str, object]:
     folders = [folder for named in tree.records(root).values() for folder in named]
     counted: dict[str, Counter[str]] = {}
     for folder in folders:
-        found = issues_of(root, folder)
+        found = issues_of(folder)
         if found:
             # A name two folders hold sums their issues: the summary is by name, and a name is meant to be unique.
             counted.setdefault(folder.name, Counter()).update(issue.kind.value for issue in found)
@@ -174,7 +196,7 @@ def validate(args: list[str]) -> dict[str, object]:
         if not short_name:
             return validate_all(root)
         folder = tree.find(root, short_name)
-        found = issues_of(root, folder)
+        found = issues_of(folder)
     return {
         "folder": str(folder),
         "valid": not found,
@@ -189,7 +211,12 @@ COMMANDS = [
         "Return the schema of the JSON that `record create` takes and the types; --type adds a type's topics.",
         schema,
     ),
-    Command("record", "create", "Create a record from JSON on standard input.", create),
+    Command(
+        "record",
+        "create",
+        "Create a record from JSON on standard input, beneath the system record named with --under.",
+        create,
+    ),
     Command(
         "record", "show", "Return a record: all its units, or the ones named with --unit, as JSON or as text.", show
     ),

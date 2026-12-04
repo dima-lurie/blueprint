@@ -19,7 +19,7 @@ from tests.plugin.cli.blueprint.support import (
 
 @pytest.fixture
 def auth(repo, cli) -> None:
-    cli("record", "create", stdin=AUTH)
+    cli("tree", "init", stdin=AUTH)
 
 
 def test_revise_writes_the_whole_outline_and_returns_it_with_the_folder(repo, auth, cli):
