@@ -4,7 +4,7 @@
 > # 🚧 Work in progress
 > **Blueprint is not usable yet.** It is being built in the open, and the part you would use, its skills, does not exist yet. You can install it to look around, but today it brings only the command-line tool: there is nothing to design with yet. Read on for what works today.
 
-![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux)
+[![Tests](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Frelease%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=release&color=blue)](https://github.com/dima-lurie/blueprint/releases) [![License](https://img.shields.io/github/license/dima-lurie/blueprint)](LICENSE) ![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dimalurie)
 
 A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. It is built for [Claude Code](https://code.claude.com/docs/en/overview); support for other agent harnesses is not planned for now.
 
@@ -67,6 +67,8 @@ Reading the design, trying the CLI, or thinking of using Blueprint on your own p
 - Email: [dimalurie@gmail.com](mailto:dimalurie@gmail.com)
 - LinkedIn: [dima-lurie](https://www.linkedin.com/in/dima-lurie/)
 - X: [@DimaLurie](https://x.com/DimaLurie)
+
+If you would like to support Blueprint, you can [buy me a coffee](https://buymeacoffee.com/dimalurie).
 
 ## License
 
