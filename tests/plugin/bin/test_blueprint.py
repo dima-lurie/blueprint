@@ -87,9 +87,9 @@ def test_the_command_runs_through_a_symlink(tmp_path):
 def test_a_lock_out_of_step_with_the_script_is_refused_not_rewritten(tmp_path):
     plugin = tmp_path / "plugin"
     shutil.copytree(BIN.parent, plugin, ignore=shutil.ignore_patterns("__pycache__"))
-    script = plugin / "cli" / "run.py"
-    script.write_text(script.read_text().replace("pydantic>=2.12", "pydantic>=2.13"))
-    lock = plugin / "cli" / "run.py.lock"
+    project = plugin / "cli" / "pyproject.toml"
+    project.write_text(project.read_text().replace("pydantic>=2.12", "pydantic>=2.13"))
+    lock = plugin / "cli" / "uv.lock"
     before = lock.read_text()
 
     result = subprocess.run(
@@ -101,6 +101,31 @@ def test_a_lock_out_of_step_with_the_script_is_refused_not_rewritten(tmp_path):
 
     assert json.loads(result.stdout)["error"] == "environment"
     assert lock.read_text() == before
+
+
+def test_the_environment_is_kept_in_the_cache_and_nothing_is_written_into_the_plugin(tmp_path):
+    plugin = tmp_path / "plugin"
+    shutil.copytree(BIN.parent, plugin, ignore=shutil.ignore_patterns("__pycache__", ".venv"))
+    files = sorted(plugin.rglob("*"))
+    for path in [plugin, *files]:
+        path.chmod(path.stat().st_mode & ~0o222)
+    cache = tmp_path / "cache"
+    try:
+        result = subprocess.run(
+            [plugin / "bin" / "blueprint", "status", "show"],
+            check=False,
+            env={**os.environ, "XDG_CACHE_HOME": str(cache)},
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+        )
+        assert sorted(plugin.rglob("*")) == files
+    finally:
+        for path in [plugin, *plugin.rglob("*")]:
+            path.chmod(path.stat().st_mode | 0o200)
+
+    assert json.loads(result.stdout)["status"] == "ok", result.stderr
+    assert [p.name for p in (cache / "blueprint" / "env").iterdir()] != []
 
 
 @pytest.mark.skipif(

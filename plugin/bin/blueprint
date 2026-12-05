@@ -19,9 +19,15 @@ command -v uv >/dev/null 2>&1 ||
   refuse "uv is not installed or not on the path." \
     "Tell the user to install uv (https://docs.astral.sh/uv/), then run the command again."
 
+# cli/ is a uv project; uv installs its locked dependencies into an environment of its own.
+# The environment lives in the user's cache, one per lock, never in the plugin's folder: Claude Code manages that
+# folder, and it may be read-only.
+lock=$(cksum <"$root/cli/uv.lock")
+export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/blueprint/env/${lock%% *}"
+
 # The CLI always prints its reply, so no output means it never got that far, whatever the exit status.
-# --locked: a lock out of step with run.py is refused, never quietly re-resolved and rewritten.
-reply=$(uv run --quiet --locked --script "$root/cli/run.py" "$@")
+# --locked: a lock out of step with cli/pyproject.toml is refused, never quietly re-resolved and rewritten.
+reply=$(uv run --quiet --locked --project "$root/cli" python "$root/cli/run.py" "$@")
 status=$?
 [ -n "$reply" ] ||
   refuse "The Blueprint CLI stopped without a reply (exit status $status)." \
