@@ -1,5 +1,6 @@
 # Dependabot version updates (issue #54, #274). Its PRs come from dependabot/... branches with no issue; issue-link
 # lets a genuine one through (agent-contracts/env.md E1). Titles are Conventional Commits for commit-format (E7).
+# Its PRs are labelled pr:dependencies alone (E5), in place of the labels it would create on its own.
 # A cooldown keeps a release from being proposed in its first week, when a hijacked one is most likely caught.
 version: 2
 updates:
@@ -14,6 +15,7 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    labels: ["pr:dependencies"]
     groups:
       uv:
         group-by: dependency-name
@@ -29,6 +31,7 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    labels: ["pr:dependencies"]
     groups:
       actions:
         patterns: ["*"]
