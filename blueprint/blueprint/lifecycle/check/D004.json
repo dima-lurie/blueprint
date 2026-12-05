@@ -1,7 +1,7 @@
 {
   "id": "D004.01",
-  "title": "A built component is checked against the units above it",
-  "statement": "The check step checks each built component against the units of every record above it: its ancestors in the tree, and the records it depends on with their ancestors.",
+  "title": "A component with code is checked against the units above it",
+  "statement": "The check step checks each component that is built or partly built against the units of every record above it: its ancestors in the tree, and the records it depends on with their ancestors.",
   "why": "A system record's units constrain its component records, and a convention the components share is implemented by component code.",
   "topic": "scope"
 }

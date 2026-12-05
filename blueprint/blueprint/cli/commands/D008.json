@@ -1,7 +1,7 @@
 {
   "id": "D008.01",
   "title": "Everything between the agent and the CLI is JSON",
-  "statement": "Values go in as JSON on standard input, and the reply is always one JSON envelope.",
+  "statement": "Content goes in as JSON on standard input, and the reply is always one JSON envelope. Flags only select and address; content never goes in a flag.",
   "why": "The agent acts on fields and should not parse sentences.",
   "topic": "conventions"
 }

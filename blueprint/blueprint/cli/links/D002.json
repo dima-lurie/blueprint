@@ -1,7 +1,7 @@
 {
   "id": "D002.01",
   "title": "What a links file holds",
-  "statement": "A links file holds a list of anchors, each a file, a start line, an end line, a hash of the range and an optional name; a list of proofs in the same shape; the unit's state (open, claimed, verified or stale); and the revision the unit was verified against. A unit may have several anchors and proofs.",
+  "statement": "A links file holds a list of anchors, each a file, a start line, an end line and an optional name; a list of proofs in the same shape; the unit's state (open, claimed, verified or stale); and the revision the unit was verified against. A unit may have several anchors and proofs.",
   "why": "Each fact about the implementation of a unit then has one home.",
   "topic": "data"
 }

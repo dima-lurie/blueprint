@@ -32,7 +32,7 @@ Blueprint's own design is written as records with its own CLI, in [`blueprint/`]
 plugin/bin/blueprint record show blueprint --format text | jq -r .text
 ```
 
-It needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/). Decisions not yet moved into a record are in [`notes/design-log.md`](notes/design-log.md).
+It needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/).
 
 ## Things to weigh against it
 

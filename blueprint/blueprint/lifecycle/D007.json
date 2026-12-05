@@ -1,7 +1,7 @@
 {
   "id": "D007.01",
-  "title": "A record change and its implementation land in one pull request",
-  "statement": "Main never holds a built record that its code does not match. The design can still be reviewed first: the record change is committed first, and the pull request stays a draft until the implementation is added.",
-  "why": "The check step can then treat any mismatch on main between a built record and its code as a failure: whether code is expected at all is said by the record, planned or built, and never by a unit.",
+  "title": "A record change lands with its code or before it, never after",
+  "statement": "Main never holds a claimed or verified unit that its code does not match. A record change may land with its implementation or before it, its new units open until they are claimed; code never lands before the units it implements.",
+  "why": "The check step fails only a claimed unit that does not match and counts the open ones, so a design can be reviewed and merged on its own without main holding a broken claim. Code that lands first is code no unit explains.",
   "topic": "conventions"
 }

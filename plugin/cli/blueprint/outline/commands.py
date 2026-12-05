@@ -46,8 +46,8 @@ def written() -> Outline:
 def held_marks(
     types: list[TypeName], new: Outline, old: Outline | Faulty, placed: dict[str, tuple[str, str | None]]
 ) -> list[str]:
-    # Only what this outline newly marks is held to the units (decision 88): a unit the old outline's marks
-    # already covered stays, and record show lists it as misplaced (#126, decision 85(b)).
+    # Only what this outline newly marks is held to the units (outline-revise:D003): a unit the old outline's
+    # marks already covered stays, and record show lists it as misplaced (#126).
     before = None if isinstance(old, Faulty) else applied(types, old)
     found = []
     for index, mark in enumerate(new.not_applicable):
