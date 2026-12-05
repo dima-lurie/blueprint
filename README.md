@@ -16,7 +16,7 @@ A design-record system for AI coding agents: it keeps what a system should do, a
 
 - **Works:** the CLI's record commands. Create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it.
 - **Not yet:** the skills, so nothing guides a design session.
-- **The plan:** phases, each a GitHub issue, on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0, the first working version, ships when the phases planned before it are done. There is no date.
+- **The plan:** phases, each a GitHub issue, on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0, the first working version, ships when the phases planned before it are done; phases may still be added. There is no date.
 
 This page describes `main`; a release can be behind it.
 
@@ -46,18 +46,18 @@ Blueprint beside four well-known tools for spec-driven development, as their own
 
 | | Today | Planned |
 | --- | --- | --- |
-| **The record's format** | The CLI stores units and records, and refuses a unit that does not fit. It reports the topics a record has not covered. No model is involved. | |
-| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when one of them changes. The model judges whether the tests prove the unit. |
+| **The record's format** | The CLI stores units and records, and refuses a unit that does not fit. It reports the topics a record has not covered. No model is involved. | No change |
+| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when its code, a test or the unit itself changes. The model judges whether the tests prove the unit. |
 | **Sync after a change** | Nothing. | Starts from what changed in version control and runs both ways, code to record and record to code. Not designed yet ([#211](https://github.com/dima-lurie/blueprint/issues/211)). |
 
 ### The four tools
 
 | Tool | What it is | Does well | The better fit when you want |
 | --- | --- | --- | --- |
-| [GitHub Spec Kit](https://github.com/github/spec-kit) | An open-source toolkit: a CLI and commands for over 40 coding agents | A full feature workflow, from spec to plan, tasks and code, that a team can adapt | A spec workflow that works today, with many agents, shaped to your own process |
-| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | A CLI with skills for over 40 tools | A light layer: specs hold the current requirements, and a change folder merges into them on archive | A light spec layer that works today, or one plan shared across repositories |
+| [GitHub Spec Kit](https://github.com/github/spec-kit) | An open-source toolkit: a CLI and commands for over 40 coding agents, Claude Code among them | A full feature workflow, from spec to plan, tasks and code, that a team can adapt | A spec workflow that works today, with many agents, shaped to your own process |
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | A CLI with skills for over 40 tools, Claude Code among them | A light layer: specs hold the current requirements, and a change folder merges into them on archive | A light spec layer that works today, or one plan shared across several repositories (its Stores, in beta) |
 | [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) | Specialist agents, as skills, for analysis, product, UX, architecture and development | The whole effort, from an idea to built and verified code | Agents that take an idea through product, UX and architecture to stories and code |
-| [Kiro](https://kiro.dev) | An agentic development platform from Amazon: an IDE, a CLI and a web app | Specs with requirements, design and tasks, and code tested against the requirements | One product that takes a spec to code and tests the code against it today |
+| [Kiro](https://kiro.dev) | An agentic development platform from Amazon: an IDE, a CLI and a web app | Specs with requirements, design and tasks; in the IDE, code tested against the requirements it can test | One product that takes a spec to code and tests the code against it today |
 
 ### How each checks
 
@@ -66,16 +66,16 @@ Blueprint beside four well-known tools for spec-driven development, as their own
 | Spec Kit | The model | The model | No | Spec to code; reconciling the spec is manual |
 | OpenSpec | The CLI | The model, advisory | A change folder | Change to spec on archive; code to spec by editing |
 | BMAD-METHOD | A script | Model reviewers, on the diff | Yes, the diff since the build began | Code against the plan; a flaw in the plan amends it |
-| Kiro | Its requirements analysis | Generated property tests, optional | Per step, in its task runner | Requirements to tasks; a failing test can change the code or the spec |
+| Kiro | Its requirements analysis | Generated property tests, optional; in its Crew task runner, an independent reviewer of each step's git diff | Per step, in the Crew task runner | Requirements to tasks, and tasks marked done from the codebase; a failing test can change the code or the spec |
 | **Blueprint** | The CLI, no model (today) | Planned: the model, with tests as the proof | Planned | Planned: both ways |
 
-None of the four has, in its core, a sync that starts from a version-control change and runs both ways; that is what Blueprint's sync step is meant to be. The closest pieces elsewhere: BMAD's build review, [Spec Kit Canon](https://github.com/maximiliamus/spec-kit-canon), [Tracey](https://github.com/bearcove/tracey) and [Duvet](https://github.com/awslabs/duvet).
+None of the four, as their docs describe them, has in its core a sync that starts from a version-control change and runs both ways; that is what Blueprint's sync step is meant to be. The closest pieces elsewhere: BMAD's build review; [Spec Kit Canon](https://github.com/maximiliamus/spec-kit-canon), a community extension for Spec Kit; and, outside spec-driven development, [Tracey](https://github.com/bearcove/tracey) and [Duvet](https://github.com/awslabs/duvet).
 
 ### Blueprint is opinionated
 
 - **One way to record a decision:** a unit of one of three kinds (decision, constraint, rejected approach), each with a why, within length limits, under a closed list of topics.
 - **Decisions only:** a record never describes how the code works, and holds only the current state; git holds the history.
-- **A fixed workflow:** design, build, implement and check, one skill each.
+- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and check, one skill each.
 - **A strict CLI:** it refuses a unit that does not fit, rather than storing it with a warning.
 - **One pull request:** a record change and its code land together, so a large design makes a large pull request.
 - **Claude Code only,** on macOS and Linux.
