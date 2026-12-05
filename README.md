@@ -94,7 +94,6 @@ It is not for you if you want your own spec format or process, another agent or 
 | --- | --- | --- |
 | [`plugin/`](plugin/) | What a user installs: the manifest, the `blueprint` launcher and the CLI, a Python program | Yes |
 | [`blueprint/`](blueprint/) | Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component | No |
-| [`notes/design-log.md`](notes/design-log.md) | Decisions not yet moved into a record; retired when they all are | No |
 | [`agent-contracts/`](agent-contracts/) | The rules the agents working on this repo follow, each with its why and what enforces it | No |
 | [`scripts/`](scripts/), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | The steps of working on an issue and of a release, the checks, and the tests | No |
 
