@@ -12,10 +12,8 @@ on:
     branches: [main]
     paths: [plugin/.claude-plugin/plugin.json]
 
-# Push the tag and the branch, and create the release; read the runs of the tests. Nothing else.
-permissions:
-  contents: write
-  actions: read
+# Each job holds its own permissions (Scorecard's Token-Permissions, #262).
+permissions: {}
 
 # One release at a time, in push order. queue: max keeps every waiting run; the default would cancel all but
 # the newest, and a cancelled version would get no tag.
@@ -32,6 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     # Above the script's own limit for the tests (TESTS_LIMIT, 30 minutes), so the script, not this, stops a wait.
     timeout-minutes: 45
+    # Push the tag and the branch, and create the release; read the runs of the tests. Nothing else.
+    permissions:
+      contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

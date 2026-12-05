@@ -5,13 +5,16 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
 
-permissions:
-  contents: read
-  pull-requests: write
+# Each job holds its own permissions (Scorecard's Token-Permissions, #262).
+permissions: {}
 
 jobs:
   labels:
     runs-on: ubuntu-latest
+    # Read the PR's files, and add or remove its labels.
+    permissions:
+      contents: read
+      pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

@@ -10,14 +10,17 @@ on:
   pull_request:
     types: [opened]
 
-permissions:
-  issues: write
-  pull-requests: write
+# Each job holds its own permissions (Scorecard's Token-Permissions, #262).
+permissions: {}
 
 jobs:
   lock:
     if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
     runs-on: ubuntu-latest
+    # Lock an issue or a pull request. Nothing else.
+    permissions:
+      issues: write
+      pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

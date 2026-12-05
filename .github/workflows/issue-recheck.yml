@@ -8,14 +8,17 @@ on:
     types: [closed]
   issues:
     types: [closed, reopened]
-permissions:
-  actions: write
-  contents: read
-  issues: read
-  pull-requests: read
+# Each job holds its own permissions (Scorecard's Token-Permissions, #262).
+permissions: {}
 jobs:
   recheck:
     runs-on: ubuntu-latest
+    # Rerun the issue-link runs; read the PRs and issues that pick them.
+    permissions:
+      actions: write
+      contents: read
+      issues: read
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
