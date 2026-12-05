@@ -1,8 +1,8 @@
 {
   "id": "D023.01",
-  "title": "A step is a lifecycle step; a beat is a node in a skill's workflow",
-  "statement": "A step is one of design, build, implement and check. A beat is one node of the workflow of a skill.",
-  "why": "Each thing has one word, in the records, the skills and the replies of the CLI.",
+  "title": "A record is planned or built",
+  "statement": "A planned record has no code yet and may be incomplete; a system session seeds the records of its components as planned. Once a record has code it is built. Planned or built is said of the whole record, never of a unit.",
+  "why": "The check step then never has to tell a pending unit from a broken one.",
   "topic": "conventions",
   "section": "lifecycle"
 }

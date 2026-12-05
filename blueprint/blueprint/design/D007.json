@@ -1,7 +1,0 @@
-{
-  "id": "D007.01",
-  "title": "Designing a component starts from its parent",
-  "statement": "Designing a component starts from its parent: the system's units are read-only context for the session.",
-  "why": "A decision lives at the highest level it applies to, so the system's units already bind the component.",
-  "topic": "scope"
-}

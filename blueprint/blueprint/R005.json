@@ -1,7 +1,7 @@
 {
   "id": "R005.01",
-  "title": "The record always lands first",
-  "statement": "A record change would land in a pull request of its own, before the code.",
-  "why": "It makes two pull requests for a one-line revision.",
-  "of": "D025"
+  "title": "One record per program, its nouns as sections",
+  "statement": "A program would have one record, with each of its nouns as a declared section of a topic.",
+  "why": "The CLI's record grew that way to several times the signal: one review covered everything, and a design of one noun had to read all the others.",
+  "of": "D028"
 }

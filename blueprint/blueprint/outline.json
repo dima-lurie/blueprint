@@ -8,7 +8,7 @@
     {
       "topic": "conventions",
       "section": "lifecycle",
-      "description": "How a design moves through the steps: the hand-offs, who starts a step, how a record change lands, planned and built."
+      "description": "How the steps hand off and what they share with the CLI: the hand-offs, the words step and beat, and planned and built."
     },
     {
       "topic": "conventions",

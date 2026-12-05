@@ -1,8 +1,7 @@
 {
   "id": "D029.01",
-  "title": "The life of a unit's implementation: open, claimed, verified, stale",
-  "statement": "A unit is open until an implementer claims it, by attaching anchors, proofs and a justification. It is verified when an independent verifier confirms it. It is stale when the anchored code or a proof changes, or when the unit is revised, and is then claimed again.",
-  "why": "A change to the code, to a test or to the unit puts the implementation back in question, so a verified unit is never out of date without saying so.",
-  "topic": "conventions",
-  "section": "proofs"
+  "title": "About 20 top-level units is a signal that a record's noun is too broad",
+  "statement": "A record with more than about 20 top-level units, those without of, is a signal that its noun is too broad and should be cut. It is a signal, not a refusal: a record may stay over it while the pull request that leaves it there says why.",
+  "why": "A unit under another, such as a rejected approach, adds detail but not breadth, so only the top level is counted.",
+  "of": "D028"
 }

@@ -1,7 +1,8 @@
 {
   "id": "C002.01",
-  "title": "Large designs make large pull requests",
-  "statement": "A large design and its implementation are one large pull request. This cost is accepted.",
-  "why": "A built record and its code cannot land apart, so the size of the design is the size of the pull request.",
-  "of": "D025"
+  "title": "Nothing proves that the judge and the reviewer ran",
+  "statement": "It cannot be proven on a pull request that the judge and the reviewer ran. The user reading the record diff in the pull request is the backstop.",
+  "why": "Both run only inside a session, and the session folder is git-ignored, so nothing in it can be checked on the pull request.",
+  "topic": "conventions",
+  "section": "lifecycle"
 }

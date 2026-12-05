@@ -1,7 +1,7 @@
 {
   "id": "R007.01",
-  "title": "The system record grows as its components land",
-  "statement": "A system's units would be written only when the component that implements them lands.",
-  "why": "The overall design would have no home in the repository until the code exists.",
-  "of": "D026"
+  "title": "A refusal at 20 top-level units",
+  "statement": "The CLI would refuse a unit that takes a record past 20 top-level units.",
+  "why": "A record can be broad until a later design cuts it; a refusal would block the work instead of prompting the cut.",
+  "of": "D029"
 }
