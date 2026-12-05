@@ -26,10 +26,11 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 
 - A test of the CLI calls `main(argv)` and asserts on the reply, so it holds when the code behind the command is rearranged. Code that no command reaches yet, or a helper with no command of its own, may be tested directly. The launcher is tested by running `bin/blueprint` as a process.
 - Every error code a change introduces a producer for gets a test that produces it.
+- Each command has a test for an extra argument and, if it writes, for a repeated call: the CLI's record holds that a call has one spelling and that a repeat never acts twice (`commands`).
 - Tests mirror the code. The tests of `<path>/<module>.py` are in `tests/<path>/test_<module>.py`. A test folder holds only files that mirror the code, plus `__init__.py`, `conftest.py` for shared fixtures and `support.py` for shared helpers. A hook in `.githooks/` is tested with the script it runs, in that script's test file.
 - One test starts a real Claude Code session to prove the plugin's `bin` folder is on the path. It is skipped unless `BLUEPRINT_LIVE=1` is set, and is run by hand when the launcher or the plugin's layout changes.
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
-- **Enforced by:** the check `tests` (E2) runs pytest. Running the live test — nothing (judgement).
+- **Enforced by:** the check `tests` (E2) runs pytest; `tests/plugin/cli/blueprint/cli/test_main.py` runs every registered command with an unknown flag. That each command has its tests for an extra argument and a repeat, and running the live test — nothing (judgement).
 
 ## C4. Done means ruff, ty, pytest and coverage pass in CI; ruff and ty also run on each commit
 
@@ -39,17 +40,6 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
 - **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other. The short checks run on each commit, so their findings arrive before the code is presented as finished; the tests take over a minute, so they run in CI only, and a failing test can arrive after it (the user's decision, retrospective of 2026-11-25, #97). `protect-main` does not require a PR to be up to date with `main`, so two PRs that each pass can break `main` together; the run on each commit to `main` shows it at once (#197). A total alone lets a new file that no test runs hide behind the others (#81).
 - **Enforced by:** the hooks locally, on a clone where `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main` on PRs. Its run on a commit to `main` blocks nothing; a failure shows on the run and on the README's badge. The minimum and the file at 0% — the check `tests`; `scripts/uncovered.py` — `tests/scripts/test_uncovered.py`. Fixing and not silencing, and not skipping a hook — nothing (judgement).
-
-## C5. A command's arguments have one spelling
-
-- Commands are `blueprint <noun> <verb>`, matched exactly: no abbreviations, no default subcommand, no two verbs that mean nearly the same.
-- At most one positional argument, the thing acted on. Everything else is a long flag: `--name value`, or a bare `--name` for a switch; a list repeats the flag. Anything else is refused as `invalid_input`: `--name=value`, a short or abbreviated flag, an unknown flag, a repeated single-value flag, an extra argument.
-- Content goes in as JSON on standard input; flags only select and address.
-- A value that becomes a file or folder name is matched before use against a pattern that admits no path separator, no leading dot and no control character, and is refused as `invalid_input` otherwise.
-- A command validates everything before it writes. Running it twice is either harmless or refused with a code that says why (`conflict`, `not_found`); it never does the work a second time.
-- Each command has a test for an extra argument and, if it writes, for a repeated call.
-- **Why:** an agent guesses spellings and re-runs after a timeout; one spelling and a safe repeat make a wrong call fail loudly, not act on the wrong thing.
-- **Enforced by:** `tests/plugin/cli/blueprint/cli/test_main.py` runs every registered command with an unknown flag; the other tests, for the commands that have them. That each command has them, and the rest — nothing (judgement).
 
 ## C6. Until the design log is retired, a change to the plugin updates Blueprint's records, and the log takes no new decisions
 
