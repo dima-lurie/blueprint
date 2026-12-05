@@ -1,7 +1,0 @@
-{
-  "id": "R002.01",
-  "title": "Either order, with a state on each unit",
-  "statement": "A record change and its code could land in either order, and a state on each unit would tell a unit not built yet from a broken one.",
-  "why": "The check step would depend on that state being right.",
-  "of": "D007"
-}

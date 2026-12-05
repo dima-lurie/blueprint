@@ -2,6 +2,6 @@
   "id": "R002.01",
   "title": "A comment in the code that names the unit",
   "statement": "The link would be a comment in the code, naming the unit it implements.",
-  "why": "A comment cannot express an absence proof or a generated target, and it loses the fingerprint.",
+  "why": "A comment cannot express an absence proof or a generated target.",
   "of": "D001"
 }
