@@ -11,7 +11,7 @@ Read on demand, before filing or editing an issue; extends `env.md`. Each rule: 
 
 ## I2. Every issue follows a form in `.github/ISSUE_TEMPLATE/`
 
-- Forms: Ask, Drift, Chore, Phase, Proposal. Blank issues are disabled.
+- Forms: Ask, Drift, Chore, Phase, Proposal, Bug report. Blank issues are disabled.
 - An agent filing from the CLI bypasses the form, so its body uses the form's headings in order (`### Ask`, `### Done when`, `### Record`, …) and applies the form's label.
 - **Why:** issues read the same whoever filed them, and can later be linted.
 - **Enforced by:** the forms in the web UI; nothing for CLI-filed issues.

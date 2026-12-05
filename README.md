@@ -97,7 +97,7 @@ It is not for you if you want your own spec format or process, another agent or 
 
 ## Contributing
 
-Proposals are welcome as issues, through the Proposal form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in an issue.
+Proposals are welcome as issues, through the Proposal form, and so are bug reports, through the Bug report form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in an issue.
 
 ## Get in touch
 
