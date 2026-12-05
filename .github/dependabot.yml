@@ -1,0 +1,34 @@
+# Dependabot version updates (issue #54, #274). Its PRs come from dependabot/... branches with no issue; issue-link
+# lets a genuine one through (agent-contracts/env.md E1). Titles are Conventional Commits for commit-format (E7).
+# A cooldown keeps a release from being proposed in its first week, when a hijacked one is most likely caught.
+version: 2
+updates:
+  # The dev tools at the root, and the CLI's own lock in plugin/cli (#273). One PR per dependency covers both
+  # directories, so pydantic moves in both locks at once and tests/plugin/cli/test_run.py keeps passing.
+  - package-ecosystem: uv
+    directories: ["/", "/plugin/cli"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      uv:
+        group-by: dependency-name
+        patterns: ["*"]
+
+  # The actions the workflows pin by commit; Dependabot moves the pin and its version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

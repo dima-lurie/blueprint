@@ -15,7 +15,10 @@ permissions: {}
 
 jobs:
   lock:
-    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
+    # Dependabot's PRs too, whatever author association GitHub gives the bot: only collaborators comment there either.
+    if: >-
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
+      || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     # Lock an issue or a pull request. Nothing else.
     permissions:
