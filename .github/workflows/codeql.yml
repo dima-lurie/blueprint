@@ -1,7 +1,8 @@
 # CodeQL code scanning (issue #264): static analysis of the Python code (the plugin's CLI and the repo's scripts)
 # and of the workflows themselves. Its findings land on the Security tab beside the Scorecard's, and on each PR.
 # It follows GitHub's starter workflow (actions/starter-workflows, code-scanning/codeql.yml), with neither
-# language built (build-mode: none) and the permissions a public repo needs.
+# language built (build-mode: none), and the starter's read permissions kept (its actions: read and contents: read are
+# needed only on a private repo; they are read-only).
 # A workflow, not CodeQL's default setup (a setting with no file): the OpenSSF Scorecard's SAST check credits a
 # workflow that runs github/codeql-action/analyze at once, and default setup only through the merged PRs it
 # checked, of the last 30. It is not a required check: protect-main requires tests, commit-format and issue-link.
