@@ -33,6 +33,8 @@ parallel = true
 [tool.coverage.report]
 fail_under = 95
 skip_empty = true
+# A folder without __init__.py is still searched, so a file no test runs is listed there too (review of #282).
+include_namespace_packages = true
 
 # The user's own rule set (~/.config/ruff.toml), copied so the editor, the hook and CI agree.
 # The Python version comes from requires-python.
