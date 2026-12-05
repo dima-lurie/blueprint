@@ -3,13 +3,13 @@
 # the README's badge reads, and uploads the findings to the Security tab (code scanning).
 # It follows the action's own example (ossf/scorecard-action, examples/scorecard.yml). The Scorecard API refuses a
 # published result unless the workflow keeps its rules: no write permission, env or defaults at the top level, and
-# in the job only the actions used here. So this file takes no other step.
+# in the job only actions from its approved list. So this file takes no step of its own.
+# main is protected by a ruleset, and no workflow event follows a ruleset's edit, so the Branch-Protection check
+# is refreshed by the next push or the weekly run.
 # Every action is pinned to a commit: this job holds id-token: write.
 name: Scorecard
 
 on:
-  # Reruns the Branch-Protection check when the protection of main changes.
-  branch_protection_rule:
   # Keeps the Maintained check current in a week with no push.
   schedule:
     - cron: '23 6 * * 1'

@@ -1,7 +1,3 @@
 Closes #
 
-<!-- What changed and why, for the reviewer. -->
-
-### How it is shown
-
-### Not shown
+<!-- What changed and why, and how it was checked. -->
