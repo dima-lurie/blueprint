@@ -29,6 +29,6 @@ body:
     id: version
     attributes:
       label: Version
-      description: The `version` in the reply of `blueprint status show`, and your OS and `uv --version`.
+      description: The `version` in the reply of `blueprint status show` (or the version Claude Code shows for the plugin, if that command fails), and your OS and `uv --version`.
     validations:
       required: true
