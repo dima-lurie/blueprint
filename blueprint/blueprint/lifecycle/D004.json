@@ -2,6 +2,6 @@
   "id": "D004.01",
   "title": "The lifecycle has six components: four skills and two agents",
   "statement": "The components are the skills design, build, implement and check, one for each step, and the agents judge and reviewer. Each has a record of its own. The agents sit beside the skills, not under the skill that starts them.",
-  "why": "Each step has its own structure and instructions, and each agent is a fresh context with one job. An agent may be started by more than one skill, so it belongs to none of them.",
+  "why": "Each step has its own structure and instructions. Each agent is a fresh context with a job of its own, so it is a component, not a part of the skill that starts it.",
   "topic": "components"
 }

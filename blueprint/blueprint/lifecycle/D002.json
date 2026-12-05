@@ -2,6 +2,6 @@
   "id": "D002.01",
   "title": "The lifecycle judges, and keeps no books of its own",
   "statement": "The lifecycle covers what needs judgement: what a unit means, where it goes, and whether code matches it. Storing, numbering, checking and placing are the CLI's, which every skill and agent calls.",
-  "why": "Bookkeeping is mechanical, and judgement is what a model is for.",
+  "why": "What a design needs judged differs with each design; what is kept is kept the same way every time, so code can check it for every step alike.",
   "topic": "scope"
 }

@@ -1,7 +1,7 @@
 {
   "id": "D010.01",
-  "title": "The skills and the agents judge; the CLI keeps the books",
-  "statement": "Design settles what each unit means, with the user. Build places the units and commits the record. Implement writes the code. Check compares code and record. The judge judges one unit and the reviewer the set. The CLI checks, stores and places for all of them.",
+  "title": "The lifecycle judges, the CLI keeps the books, and the plugin carries them",
+  "statement": "The lifecycle settles, with the user, what each unit means, places it, implements it and compares the code with it. The CLI checks, stores and places for every part of the lifecycle. The plugin carries the lifecycle and the CLI to Claude Code.",
   "why": "Bookkeeping is mechanical, and judgement is what a model is for.",
   "topic": "components",
   "section": "responsibilities"

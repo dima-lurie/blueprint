@@ -1,0 +1,7 @@
+{
+  "id": "D007.01",
+  "title": "A record change and its implementation land in one pull request",
+  "statement": "Main never holds a built record that its code does not match. The design can still be reviewed first: the record change is committed first, and the pull request stays a draft until the implementation is added.",
+  "why": "The check step can then treat any mismatch on main between a built record and its code as a failure: whether code is expected at all is said by the record, planned or built, and never by a unit.",
+  "topic": "conventions"
+}

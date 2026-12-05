@@ -1,7 +1,7 @@
 {
   "id": "D031.01",
-  "title": "About 20 top-level units is a signal that a record's noun is too broad",
-  "statement": "A record with more than about 20 top-level units, those without of, is a signal that its noun is too broad and should be cut. It is a signal, not a refusal: a record may stay over it while the pull request that leaves it there says why.",
-  "why": "A unit under another, such as a rejected approach, adds detail but not breadth, so only the top level is counted.",
-  "of": "D030"
+  "title": "The top of every branch is a system that answers for its branch",
+  "statement": "A branch is a system record with every record beneath it. Its top record is of type system, and answers for the branch what the type requires: purpose, scope with its context, components with their responsibilities, and conventions. It may have a second type.",
+  "why": "A new branch then starts from one framework, and its children are designed from what its top says of them.",
+  "of": "D028"
 }

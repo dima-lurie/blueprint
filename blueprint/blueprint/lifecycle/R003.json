@@ -1,0 +1,7 @@
+{
+  "id": "R003.01",
+  "title": "The system record grows as its components land",
+  "statement": "A system's units would be written only when the component that implements them lands.",
+  "why": "The overall design would have no home in the repository until the code exists.",
+  "of": "D008"
+}

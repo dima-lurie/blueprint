@@ -1,7 +1,7 @@
 {
   "id": "R006.01",
-  "title": "Either order, with a state on each unit",
-  "statement": "A record change and its code could land in either order, and a state on each unit would tell a unit not built yet from a broken one.",
-  "why": "The check step would depend on that state being right.",
-  "of": "D024"
+  "title": "A fixed limit on the depth of the tree",
+  "statement": "A tree of records would have a fixed number of levels at most.",
+  "why": "A larger project may want more levels. Depth is better watched as a measure of what a unit relies on than refused at a fixed limit.",
+  "of": "D030"
 }

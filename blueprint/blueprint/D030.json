@@ -1,8 +1,7 @@
 {
   "id": "D030.01",
-  "title": "Records form a tree, cut by noun",
-  "statement": "Records are cut by noun: what a caller or a reader addresses. Each record sits in the folder of the system it is part of, and a new noun is a new child, so the tree grows without a redesign.",
-  "why": "One record for a whole program grew to over 200 units, too many to review or to design from. A cut by noun gives each thing one home, and a new thing its place.",
-  "topic": "conventions",
-  "section": "records"
+  "title": "A tree of records has no depth limit, and a shallow tree is preferred",
+  "statement": "No depth is set for a tree of records, and a shallow tree is preferred. Each level adds the units of a record above to what the units below it are held to, as do the records a record depends on.",
+  "why": "A shallow tree means fewer dependencies, a sign of a better design. How much a unit relies on can be measured, and shows where a design, or its code, needs breaking up.",
+  "of": "D028"
 }
