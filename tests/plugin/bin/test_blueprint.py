@@ -84,48 +84,95 @@ def test_the_command_runs_through_a_symlink(tmp_path):
     assert json.loads(result.stdout)["status"] == "ok"
 
 
-def test_a_lock_out_of_step_with_the_script_is_refused_not_rewritten(tmp_path):
+def copied_plugin(tmp_path: Path) -> Path:
     plugin = tmp_path / "plugin"
-    shutil.copytree(BIN.parent, plugin, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(BIN.parent, plugin, ignore=shutil.ignore_patterns("__pycache__", ".venv"))
+    return plugin
+
+
+def launch(plugin: Path, tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    """Runs the copied plugin's launcher from tmp_path. uv keeps its own cache, so packages are not fetched again."""
+    uv_cache = subprocess.run(["uv", "cache", "dir"], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        [plugin / "bin" / "blueprint", "status", "show"],
+        check=False,
+        env={**os.environ, "UV_CACHE_DIR": uv_cache, "XDG_CACHE_HOME": str(tmp_path / "cache"), **env},
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_a_lock_out_of_step_with_the_project_is_refused_not_rewritten(tmp_path):
+    plugin = copied_plugin(tmp_path)
     project = plugin / "cli" / "pyproject.toml"
     project.write_text(project.read_text().replace("pydantic>=2.12", "pydantic>=2.13"))
     lock = plugin / "cli" / "uv.lock"
     before = lock.read_text()
 
-    result = subprocess.run(
-        [plugin / "bin" / "blueprint", "status", "show"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+    result = launch(plugin, tmp_path)
 
     assert json.loads(result.stdout)["error"] == "environment"
     assert lock.read_text() == before
 
 
-def test_the_environment_is_kept_in_the_cache_and_nothing_is_written_into_the_plugin(tmp_path):
-    plugin = tmp_path / "plugin"
-    shutil.copytree(BIN.parent, plugin, ignore=shutil.ignore_patterns("__pycache__", ".venv"))
+def test_the_environment_is_kept_in_the_cache_of_a_read_only_plugin(tmp_path):
+    plugin = copied_plugin(tmp_path)
     files = sorted(plugin.rglob("*"))
     for path in [plugin, *files]:
         path.chmod(path.stat().st_mode & ~0o222)
-    cache = tmp_path / "cache"
     try:
-        result = subprocess.run(
-            [plugin / "bin" / "blueprint", "status", "show"],
-            check=False,
-            env={**os.environ, "XDG_CACHE_HOME": str(cache)},
-            cwd=tmp_path,
-            capture_output=True,
-            text=True,
-        )
-        assert sorted(plugin.rglob("*")) == files
+        result = launch(plugin, tmp_path)
     finally:
         for path in [plugin, *plugin.rglob("*")]:
             path.chmod(path.stat().st_mode | 0o200)
 
     assert json.loads(result.stdout)["status"] == "ok", result.stderr
-    assert [p.name for p in (cache / "blueprint" / "env").iterdir()] != []
+    assert [p.name for p in (tmp_path / "cache" / "blueprint" / "env").iterdir()] != []
+
+
+def test_nothing_is_written_into_a_writable_plugin(tmp_path):
+    plugin = copied_plugin(tmp_path)
+    files = sorted(plugin.rglob("*"))
+
+    result = launch(plugin, tmp_path)
+
+    assert json.loads(result.stdout)["status"] == "ok", result.stderr
+    assert sorted(plugin.rglob("*")) == files
+
+
+def test_a_relative_cache_home_is_ignored(tmp_path):
+    plugin = copied_plugin(tmp_path)
+    files = sorted(plugin.rglob("*"))
+    home = tmp_path / "home"
+
+    result = launch(plugin, tmp_path, XDG_CACHE_HOME="relative", HOME=str(home))
+
+    assert json.loads(result.stdout)["status"] == "ok", result.stderr
+    assert sorted(plugin.rglob("*")) == files
+    assert (home / ".cache" / "blueprint" / "env").is_dir()
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [{"UV_DEFAULT_INDEX": "https://index.invalid/simple"}, {"UV_NO_SYNC": "1"}, {"UV_NO_PROJECT": "1"}],
+)
+def test_the_users_uv_settings_do_not_stop_the_cli(tmp_path, setting):
+    plugin = copied_plugin(tmp_path)
+
+    result = launch(plugin, tmp_path, **setting)
+
+    assert json.loads(result.stdout)["status"] == "ok", result.stderr
+
+
+def test_an_unreadable_lock_is_an_environment_error(tmp_path):
+    plugin = copied_plugin(tmp_path)
+    (plugin / "cli" / "uv.lock").unlink()
+
+    result = launch(plugin, tmp_path)
+
+    assert json.loads(result.stdout)["error"] == "environment"
+    assert not (tmp_path / "cache" / "blueprint" / "env").exists()
 
 
 @pytest.mark.skipif(

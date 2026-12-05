@@ -20,14 +20,26 @@ command -v uv >/dev/null 2>&1 ||
     "Tell the user to install uv (https://docs.astral.sh/uv/), then run the command again."
 
 # cli/ is a uv project; uv installs its locked dependencies into an environment of its own.
-# The environment lives in the user's cache, one per lock, never in the plugin's folder: Claude Code manages that
-# folder, and it may be read-only.
-lock=$(cksum <"$root/cli/uv.lock")
-export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/blueprint/env/${lock%% *}"
+# The environment, and Python's bytecode cache, live in the user's cache, one environment per lock, never in the
+# plugin's folder: Claude Code manages that folder, and it may be read-only. A relative XDG_CACHE_HOME is ignored,
+# as the XDG spec says, or uv would place the environment relative to cli/.
+case ${XDG_CACHE_HOME-} in
+  /*) cache=$XDG_CACHE_HOME/blueprint ;;
+  *) cache=$HOME/.cache/blueprint ;;
+esac
+lock=$(cksum <"$root/cli/uv.lock") && [ -n "$lock" ] ||
+  refuse "The Blueprint CLI's lock file, cli/uv.lock, cannot be read." \
+    "The plugin's install is broken: tell the user to reinstall Blueprint. If it persists, it is a bug in Blueprint."
+export UV_PROJECT_ENVIRONMENT="$cache/env/${lock%% *}"
+export PYTHONPYCACHEPREFIX="$cache/pycache"
+# These would skip installing the environment or reading the project, and the CLI would start without pydantic.
+unset UV_NO_SYNC UV_NO_PROJECT
 
 # The CLI always prints its reply, so no output means it never got that far, whatever the exit status.
 # --locked: a lock out of step with cli/pyproject.toml is refused, never quietly re-resolved and rewritten.
-reply=$(uv run --quiet --locked --project "$root/cli" python "$root/cli/run.py" "$@")
+# --default-index: the lock names PyPI for every package; another index set by the user (UV_DEFAULT_INDEX, uv.toml)
+# would make uv re-resolve the lock against it on every call.
+reply=$(uv run --quiet --locked --default-index https://pypi.org/simple --project "$root/cli" python "$root/cli/run.py" "$@")
 status=$?
 [ -n "$reply" ] ||
   refuse "The Blueprint CLI stopped without a reply (exit status $status)." \
