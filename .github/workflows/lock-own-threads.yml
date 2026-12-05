@@ -1,4 +1,4 @@
-# Locks each issue and pull request that the repo's own people open, so only collaborators comment on them.
+# Locks each issue and pull request that the repo's own people open, and each pull request Dependabot opens, so only collaborators comment on them.
 # An outsider's issue, a Proposal (CONTRIBUTING.md, issue #136), stays open to its thread. GitHub has no setting
 # that limits comments alone; a locked conversation takes comments from collaborators only.
 # Threads opened before this workflow are locked once, at the visibility flip (#140).
@@ -15,7 +15,10 @@ permissions: {}
 
 jobs:
   lock:
-    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
+    # Dependabot's PRs too, whatever author association GitHub gives the bot: only collaborators comment there either.
+    if: >-
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
+      || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     # Lock an issue or a pull request. Nothing else.
     permissions:
