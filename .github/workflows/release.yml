@@ -40,7 +40,7 @@ jobs:
       BEFORE: ${{ github.event.before }}
       AFTER: ${{ github.event.after }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0  # all of main's history and every tag: the notes and the checks read them
       # The runner's python3: no setup action runs in a job that holds a write token.
