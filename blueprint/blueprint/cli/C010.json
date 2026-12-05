@@ -1,7 +1,0 @@
-{
-  "id": "C010.01",
-  "title": "The check must run against up-to-date main",
-  "statement": "A repository that uses Blueprint requires branches to be up to date with main, or reruns the check after a merge.",
-  "why": "The comparison of revisions is with current main, so a check run against an older main proves nothing. This cost is accepted.",
-  "of": "D117"
-}

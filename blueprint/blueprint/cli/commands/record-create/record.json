@@ -1,0 +1,14 @@
+{
+  "name": "record create",
+  "short_name": "record-create",
+  "types": [
+    "command"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 3,
+    "C": 1,
+    "R": 3
+  }
+}

@@ -1,7 +1,0 @@
-{
-  "id": "R047.01",
-  "title": "Anchor labels in the unit file",
-  "statement": "The unit file would hold the labels of the code that implements the unit.",
-  "why": "Code moves and design changes then look the same in a diff.",
-  "of": "D137"
-}

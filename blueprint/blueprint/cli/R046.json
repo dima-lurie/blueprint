@@ -1,7 +1,0 @@
-{
-  "id": "R046.01",
-  "title": "Temporary ids made from a hash of the content",
-  "statement": "A new unit's temporary id would be a hash of its content.",
-  "why": "A content hash changes each time a unit is reworded, which breaks `of`.",
-  "of": "D131"
-}

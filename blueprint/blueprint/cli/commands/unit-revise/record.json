@@ -1,0 +1,14 @@
+{
+  "name": "unit revise",
+  "short_name": "unit-revise",
+  "types": [
+    "command"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 2,
+    "C": 2,
+    "R": 1
+  }
+}

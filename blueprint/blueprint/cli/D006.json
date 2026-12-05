@@ -1,8 +1,7 @@
 {
   "id": "D006.01",
-  "title": "Everything between the agent and the CLI is JSON",
-  "statement": "Values go in as JSON on standard input, and the reply is always one JSON envelope.",
-  "why": "The agent acts on fields and should not parse sentences.",
-  "topic": "interface",
-  "section": "command-line"
+  "title": "The CLI calls no model",
+  "statement": "The CLI calls no model. It stays a deterministic program with no API key.",
+  "why": "A call to a model needs an API key, the network, a dependency and separate billing.",
+  "topic": "scope"
 }

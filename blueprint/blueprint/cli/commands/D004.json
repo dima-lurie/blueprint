@@ -1,0 +1,7 @@
+{
+  "id": "D004.01",
+  "title": "The commands",
+  "statement": "The commands are status show, tree init, record schema, record create, record show, record validate, unit schema, unit create, unit revise, outline schema and outline revise.",
+  "why": "Each is a noun and a verb matched exactly, so the list is the whole command line.",
+  "topic": "components"
+}

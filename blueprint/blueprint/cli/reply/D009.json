@@ -1,0 +1,8 @@
+{
+  "id": "D009.01",
+  "title": "The launcher answers failed when the program gives no reply",
+  "statement": "When the program stops without a reply, the launcher answers `failed` in its place. Otherwise it passes the exit status of the CLI through.",
+  "why": "The caller then reads one envelope, whoever answers.",
+  "topic": "interface",
+  "section": "failure"
+}

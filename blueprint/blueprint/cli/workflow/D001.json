@@ -1,0 +1,7 @@
+{
+  "id": "D001.01",
+  "title": "A workflow is a graph in the CLI, and each beat is its own instruction file",
+  "statement": "The CLI holds a skill's workflow as a graph of beats, each beat with its own instruction file. A skill knows only its current beat: the reply of the CLI names the file to read next. `start` returns an outline of the names of the beats, without their instructions.",
+  "why": "The context holds one beat at a time, the agent cannot jump to a beat it does not know, branches sit in one place, and the graph is tested without a model.",
+  "topic": "interface"
+}

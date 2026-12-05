@@ -1,0 +1,7 @@
+{
+  "id": "D006.01",
+  "title": "Past decisions are read from git on demand",
+  "statement": "At the Scope beat the CLI gives the session a list of the record's earlier unit forms and retired units, one line each: id, title, date. The full text of any of them comes on request. On a clone without history the CLI says so.",
+  "why": "A session that sees only the current state may re-propose what was already replaced.",
+  "topic": "interface"
+}

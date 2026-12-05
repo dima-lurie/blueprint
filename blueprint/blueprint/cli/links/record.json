@@ -1,0 +1,14 @@
+{
+  "name": "Links to the code",
+  "short_name": "links",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 9,
+    "C": 1,
+    "R": 5
+  }
+}

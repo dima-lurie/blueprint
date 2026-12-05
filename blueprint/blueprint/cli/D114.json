@@ -1,8 +1,0 @@
-{
-  "id": "D114.01",
-  "title": "record validate takes no lock",
-  "statement": "`record validate` takes no lock, and a repeated call is harmless.",
-  "why": "It only reads.",
-  "topic": "interface",
-  "section": "validate"
-}

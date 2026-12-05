@@ -2,13 +2,14 @@
   "name": "The CLI",
   "short_name": "cli",
   "types": [
+    "system",
     "code"
   ],
   "status": "planned",
   "schema_version": 1,
   "next_number": {
-    "D": 155,
-    "C": 12,
-    "R": 53
+    "D": 8,
+    "C": 1,
+    "R": 1
   }
 }

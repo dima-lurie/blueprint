@@ -1,8 +1,0 @@
-{
-  "id": "D044.01",
-  "title": "A write returns the unit it wrote",
-  "statement": "`unit create` and `unit revise` return the unit they wrote, as JSON.",
-  "why": "The agent acts on fields, such as the number the CLI picked.",
-  "topic": "interface",
-  "section": "units"
-}

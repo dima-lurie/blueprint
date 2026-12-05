@@ -1,7 +1,0 @@
-{
-  "id": "D047.01",
-  "title": "What a faulty file holds is returned only when the unit is asked for",
-  "statement": "The content of a faulty file is returned only when its unit is asked for by name, with `--unit`.",
-  "why": "A file can be large, and the agent needs it only to repair that unit.",
-  "of": "D046"
-}

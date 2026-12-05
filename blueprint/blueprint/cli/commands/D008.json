@@ -1,0 +1,7 @@
+{
+  "id": "D008.01",
+  "title": "Everything between the agent and the CLI is JSON",
+  "statement": "Values go in as JSON on standard input, and the reply is always one JSON envelope.",
+  "why": "The agent acts on fields and should not parse sentences.",
+  "topic": "conventions"
+}

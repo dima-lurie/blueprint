@@ -1,0 +1,14 @@
+{
+  "name": "The workflow",
+  "short_name": "workflow",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 16,
+    "C": 1,
+    "R": 3
+  }
+}

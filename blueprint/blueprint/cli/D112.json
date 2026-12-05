@@ -1,7 +1,0 @@
-{
-  "id": "D112.01",
-  "title": "Only a system holds other records",
-  "statement": "`record create` refuses `--under` naming a record that is not a system, as `invalid_input`. The place and the new short name are checked under the repository lock.",
-  "why": "A system is the type whose parts are other records, so a record that has parts says by its type what it is.",
-  "of": "D148"
-}

@@ -1,0 +1,7 @@
+{
+  "id": "D002.01",
+  "title": "The command line covers the call and the reply, not the thing acted on",
+  "statement": "It covers how a command is called and what a command's reply holds. What a command does to a record, a unit or an outline is in the record of that noun.",
+  "why": "A command and the thing it acts on change for different reasons.",
+  "topic": "scope"
+}

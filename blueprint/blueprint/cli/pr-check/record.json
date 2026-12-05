@@ -1,0 +1,14 @@
+{
+  "name": "The check of a pull request",
+  "short_name": "pr-check",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 4,
+    "C": 2,
+    "R": 3
+  }
+}

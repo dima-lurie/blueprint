@@ -1,0 +1,8 @@
+{
+  "id": "D003.01",
+  "title": "Around the commands are their callers, the launcher and the reply",
+  "statement": "Skills and agents call the commands through the launcher on the path, and act on each reply's status, fields and next. What every reply of the CLI follows, a command's included, is in `reply`.",
+  "why": "The reply is shared with the launcher and with a crash, which are not commands.",
+  "topic": "scope",
+  "section": "context"
+}

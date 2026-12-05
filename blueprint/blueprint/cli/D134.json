@@ -1,8 +1,0 @@
-{
-  "id": "D134.01",
-  "title": "The brief is one JSON file per unit, with open questions and notes",
-  "statement": "The CLI writes one structured JSON file for each unit of the brief. Beside units the brief holds open questions and investigation notes, which use the same calls as units. The build step reads the brief through the CLI.",
-  "why": "The brief has the shape of the record it is built into.",
-  "topic": "data",
-  "section": "session"
-}

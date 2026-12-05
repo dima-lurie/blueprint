@@ -1,7 +1,0 @@
-{
-  "id": "D023.01",
-  "title": "A record is data with a schema, written only by the CLI",
-  "statement": "A record is stored as JSON with a schema, and only the CLI writes it.",
-  "why": "The CLI then owns the validation and the migrations of the record, and the model keeps the judgement.",
-  "topic": "data"
-}

@@ -1,8 +1,0 @@
-{
-  "id": "D140.01",
-  "title": "An anchor is a pointer and a fingerprint",
-  "statement": "An anchor is a file, a line range and a hash of the range. The hash is taken on content with its whitespace normalised.",
-  "why": "The pointer says where the code is, and the fingerprint says whether it is still the same code.",
-  "topic": "data",
-  "section": "links"
-}

@@ -1,7 +1,0 @@
-{
-  "id": "D116.01",
-  "title": "The check reads valid, never the exit status",
-  "statement": "The check of a pull request reads `valid` in the reply of `record validate`, never the exit status.",
-  "why": "A record with faults is answered `ok`, with the exit status 0.",
-  "of": "D115"
-}
