@@ -5,11 +5,12 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 ## E1. Every change starts from an issue and lands through a reviewed PR
 
 - All work starts from an issue; with none yet, file one first (E3). The branch is created with `gh issue develop <n>` and named `<issue#>-<slug>`.
+- A PR that Dependabot opens is the exception: its branch is `dependabot/…`, and no issue asked for it.
 - An issue has at most one open PR at a time.
 - Nothing is committed to `main` directly.
-- **Why:** the PR review is where the user catches what agents write to the repo; every branch traces back to the issue that asked for it; two open PRs for one issue split its review and race to close it.
+- **Why:** the PR review is where the user catches what agents write to the repo; every branch traces back to the issue that asked for it; two open PRs for one issue split its review and race to close it. Dependabot proposes updates on its own schedule; an issue for each would be noise.
 - **Departs from:** a branch prefix that names the author or the kind of work (`<name>/…`, `feature/…`) — here the branch starts with the issue number.
-- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first and one open PR — the check `issue-link` (`.github/workflows/issue-link.yml`), required by `protect-main`: a PR merges only from branch `<n>-<slug>`, linked to open issue `n`, with no other open PR linked to it. The check runs as it is on `main` (`pull_request_target`), so a PR cannot edit its own check; `.github/workflows/issue-recheck.yml` reruns it on an issue's open PRs when one of them closes or the issue closes or reopens. A branch with no PR is not caught; it cannot reach `main`. Two PRs opened within seconds of each other can both pass.
+- **Enforced by:** PR-only `main` — repo ruleset `protect-main`. Issue-first and one open PR — the check `issue-link` (`.github/workflows/issue-link.yml`), required by `protect-main`: a PR merges only from branch `<n>-<slug>`, linked to open issue `n`, with no other open PR linked to it. The check runs as it is on `main` (`pull_request_target`), so a PR cannot edit its own check; `.github/workflows/issue-recheck.yml` reruns it on an issue's open PRs when one of them closes or the issue closes or reopens. A branch with no PR is not caught; it cannot reach `main`. Two PRs opened within seconds of each other can both pass. `issue-link` passes a PR whose author is `dependabot[bot]`, from this repo and a `dependabot/` branch; no person can be that author. Someone with write access can still push to its branch, and the review is where that is caught.
 
 ## E2. Standard tools are used directly; scripts exist for multi-step sequences
 
