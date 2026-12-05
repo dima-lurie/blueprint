@@ -1,0 +1,14 @@
+{
+  "name": "outline revise",
+  "short_name": "outline-revise",
+  "types": [
+    "command"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 5,
+    "C": 1,
+    "R": 2
+  }
+}

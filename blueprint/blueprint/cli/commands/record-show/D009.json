@@ -1,0 +1,7 @@
+{
+  "id": "D009.01",
+  "title": "Units asked for by name are shown flat",
+  "statement": "When units are named with `--unit`, only those are shown, flat, and one that has an `of` carries a line `Of: D001`.",
+  "why": "A unit asked for alone is shown without its tree, so the line says where it belongs.",
+  "of": "D005"
+}

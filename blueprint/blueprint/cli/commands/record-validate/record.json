@@ -1,0 +1,14 @@
+{
+  "name": "record validate",
+  "short_name": "record-validate",
+  "types": [
+    "command"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 24,
+    "C": 1,
+    "R": 7
+  }
+}

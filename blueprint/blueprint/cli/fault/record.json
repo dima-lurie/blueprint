@@ -1,0 +1,14 @@
+{
+  "name": "Faulty files",
+  "short_name": "fault",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 12,
+    "C": 1,
+    "R": 3
+  }
+}

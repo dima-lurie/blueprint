@@ -1,0 +1,7 @@
+{
+  "id": "R001.01",
+  "title": "Both forms in every reply",
+  "statement": "Every reply would hold its units as JSON and as plain text.",
+  "why": "Each unit is sent twice.",
+  "of": "D001"
+}

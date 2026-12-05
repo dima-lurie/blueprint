@@ -1,8 +1,7 @@
 {
   "id": "D012.01",
-  "title": "On a write, partial means written",
-  "statement": "A write that did not happen is always `failed`, so `partial` on a write means written. A write that repairs the last faulty file answers `ok`.",
-  "why": "An agent that reads `partial` after a write must not send the write a second time.",
-  "topic": "interface",
-  "section": "reply"
+  "title": "A partial reply has one hint",
+  "statement": "A partial reply has one `hint` for all its faulty files. What is wrong with each file stays with its item, in `problems`.",
+  "why": "Several faulty units then do not repeat one sentence.",
+  "topic": "conventions"
 }

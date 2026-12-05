@@ -1,7 +1,0 @@
-{
-  "id": "R015.01",
-  "title": "A hash of the commit the branch started from",
-  "statement": "A revised unit would store the hash of the commit its branch started from.",
-  "why": "It duplicates git and needs explaining.",
-  "of": "D037"
-}

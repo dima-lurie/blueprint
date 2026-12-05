@@ -1,8 +1,0 @@
-{
-  "id": "D035.01",
-  "title": "Each kind has its own counter",
-  "statement": "Decisions, constraints and rejected approaches are numbered apart, so `D003`, `C003` and `R003` can exist together.",
-  "why": "Ids stay small.",
-  "topic": "data",
-  "section": "ids"
-}

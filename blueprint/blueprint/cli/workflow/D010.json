@@ -1,0 +1,7 @@
+{
+  "id": "D010.01",
+  "title": "Some done checks are full, and some only check for evidence",
+  "statement": "Some conditions the CLI can check fully, such as no open questions and every topic covered. For others it can only check that evidence exists, such as that exploring left notes that name their sources.",
+  "why": "A program cannot tell whether the exploring was real, only whether it left something.",
+  "of": "D003"
+}

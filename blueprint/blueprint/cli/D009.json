@@ -1,8 +1,7 @@
 {
   "id": "D009.01",
-  "title": "A reply says ok, partial or failed",
-  "statement": "The first name of every reply is `status`, a closed list: `ok`, `partial` or `failed`.",
-  "why": "The caller is an agent, which needs an answer that lets it go on or hand the problem up.",
-  "topic": "interface",
-  "section": "reply"
+  "title": "A finding is not a fault: it sits in an ok reply",
+  "statement": "A rule the record breaks while every file was used, such as a misplaced unit or an empty required place, sits in an `ok` reply. So does all that `record validate` reports.",
+  "why": "Every file was used, so the reply can be relied on, and the list of faults is the answer of `record validate`.",
+  "topic": "conventions"
 }

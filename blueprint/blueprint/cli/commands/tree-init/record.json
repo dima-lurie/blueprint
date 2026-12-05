@@ -1,0 +1,14 @@
+{
+  "name": "tree init",
+  "short_name": "tree-init",
+  "types": [
+    "command"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 2,
+    "C": 1,
+    "R": 1
+  }
+}

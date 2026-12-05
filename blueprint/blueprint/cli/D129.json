@@ -1,7 +1,0 @@
-{
-  "id": "D129.01",
-  "title": "Overruled verdicts are listed for the reviewer",
-  "statement": "The CLI lists for the reviewer the verdicts the user overruled.",
-  "why": "The reviewer then sees where a rule was set aside.",
-  "of": "D128"
-}

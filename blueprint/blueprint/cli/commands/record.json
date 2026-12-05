@@ -1,0 +1,14 @@
+{
+  "name": "The command line",
+  "short_name": "commands",
+  "types": [
+    "system"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 14,
+    "C": 1,
+    "R": 4
+  }
+}

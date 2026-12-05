@@ -1,8 +1,0 @@
-{
-  "id": "D039.01",
-  "title": "The agent writes a unit's title, statement and why",
-  "statement": "The agent writes a unit's `title`, its `statement` (what is decided, required or rejected) and its `why`, and optionally `of`, `topic` and `section`. The CLI fills in the id.",
-  "why": "The CLI picks the number, so the id is not the agent's to write.",
-  "topic": "interface",
-  "section": "units"
-}

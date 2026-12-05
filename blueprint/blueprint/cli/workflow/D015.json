@@ -1,0 +1,7 @@
+{
+  "id": "D015.01",
+  "title": "In the brief a new unit has a temporary id",
+  "statement": "In the brief the CLI gives a new unit a temporary id, such as `D-new-1`, and the unit gets its number at build. The temporary id is what identifies the unit in the build step, so a repeated build is caught there.",
+  "why": "A brief belongs to one worktree, so the ids the CLI hands out in it collide with nothing.",
+  "of": "D008"
+}

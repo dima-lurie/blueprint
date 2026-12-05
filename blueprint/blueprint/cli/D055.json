@@ -1,8 +1,0 @@
-{
-  "id": "D055.01",
-  "title": "A command renumbers a unit on a branch",
-  "statement": "A command gives a unit on a branch a new number and rewrites every reference to it. The branch that merges second runs it.",
-  "why": "Two branches that add the same number meet as a conflict in git when the second merges.",
-  "topic": "interface",
-  "section": "units"
-}

@@ -1,0 +1,14 @@
+{
+  "name": "The unit",
+  "short_name": "unit",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 10,
+    "C": 4,
+    "R": 5
+  }
+}
