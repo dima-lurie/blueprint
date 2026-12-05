@@ -1,8 +1,7 @@
 {
   "id": "D011.01",
-  "title": "A finding is not a fault: it sits in an ok reply",
-  "statement": "A rule the record breaks while every file was used, such as a misplaced unit or an empty required place, sits in an `ok` reply. So does all that `record validate` reports.",
-  "why": "Every file was used, so the reply can be relied on, and the list of faults is the answer of `record validate`.",
-  "topic": "interface",
-  "section": "reply"
+  "title": "A partial reply names its cause",
+  "statement": "A partial reply is the command's fields with `status`, `hint` and `next`, and no error code or `message`. Its cause is the field `faulty`, `faulty_outline` or both: it names at least one file there, and an `ok` reply has neither. The CLI crashes rather than send a reply that breaks this.",
+  "why": "The status and the cause can then never disagree.",
+  "topic": "conventions"
 }

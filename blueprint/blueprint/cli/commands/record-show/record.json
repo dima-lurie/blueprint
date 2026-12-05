@@ -1,0 +1,14 @@
+{
+  "name": "record show",
+  "short_name": "record-show",
+  "types": [
+    "command"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 12,
+    "C": 1,
+    "R": 5
+  }
+}

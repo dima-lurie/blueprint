@@ -1,8 +1,0 @@
-{
-  "id": "D020.01",
-  "title": "An error lists every failing field at once",
-  "statement": "When what was sent does not fit, the error lists every failing field at once, each with the limit and the actual count.",
-  "why": "One reply then tells the model everything it has to fix, which keeps the session context small.",
-  "topic": "interface",
-  "section": "failure"
-}

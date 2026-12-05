@@ -1,0 +1,14 @@
+{
+  "name": "The session folder",
+  "short_name": "session",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 5,
+    "C": 2,
+    "R": 1
+  }
+}

@@ -1,8 +1,0 @@
-{
-  "id": "D133.01",
-  "title": "The session folder lives in the issue's worktree, git-ignored",
-  "statement": "The session folder holds the brief and a log. It lives in the worktree of the issue and is git-ignored: it survives restarts, never reaches main, and goes when the worktree is removed.",
-  "why": "The brief is the working material of one design, and investigation notes never reach the record.",
-  "topic": "data",
-  "section": "session"
-}

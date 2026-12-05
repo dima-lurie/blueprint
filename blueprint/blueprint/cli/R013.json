@@ -1,7 +1,0 @@
-{
-  "id": "R013.01",
-  "title": "Ids without counters",
-  "statement": "A unit's id would be made without a counter kept in the record.",
-  "why": "It loses short, ordered ids such as `D003`.",
-  "of": "D034"
-}

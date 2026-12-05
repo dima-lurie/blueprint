@@ -1,0 +1,7 @@
+{
+  "id": "D004.01",
+  "title": "The revision is set by the CLI, once per change that reaches main",
+  "statement": "The revision is zero-padded and starts at `.01`. The CLI sets it at build, once for each change of the unit that reaches main.",
+  "why": "A check can then require each changed unit to be exactly one revision higher than on main, so two branches that revise one unit cannot both merge.",
+  "topic": "data"
+}

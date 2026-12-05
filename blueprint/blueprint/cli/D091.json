@@ -1,8 +1,0 @@
-{
-  "id": "D091.01",
-  "title": "A faulty outline.json does not block the record",
-  "statement": "`record show` returns the record and its units, reports the outline as faulty, and computes coverage from the types alone. An outline that fits its model but breaks a rule against the record's types counts as one that cannot be used.",
-  "why": "The agent has to read the record to repair its outline.",
-  "topic": "interface",
-  "section": "outline"
-}

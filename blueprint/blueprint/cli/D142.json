@@ -1,7 +1,0 @@
-{
-  "id": "D142.01",
-  "title": "The states of an anchor",
-  "statement": "An anchor is intact, shifted, moved, changed or lost.",
-  "why": "The states tell an edit that left the code alone from one that changed it, and from one after which it cannot be found.",
-  "of": "D140"
-}

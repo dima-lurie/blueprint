@@ -1,0 +1,14 @@
+{
+  "name": "The record",
+  "short_name": "record",
+  "types": [
+    "code"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 10,
+    "C": 2,
+    "R": 4
+  }
+}

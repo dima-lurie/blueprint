@@ -1,7 +1,0 @@
-{
-  "id": "D027.01",
-  "title": "The CLI finds the repository from the current folder",
-  "statement": "The repository is the nearest folder, from the current one upwards, that holds `.git`.",
-  "why": "A flag that names the repository would be noise on the dozens of calls a session makes.",
-  "topic": "data"
-}

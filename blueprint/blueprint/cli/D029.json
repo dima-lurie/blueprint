@@ -1,7 +1,0 @@
-{
-  "id": "D029.01",
-  "title": "record.json holds the record's metadata",
-  "statement": "`record.json` holds the record's name, short name, schema version, types and status. Which record a record sits under is where its folder is, and no field says it.",
-  "why": "It is a snapshot of who the record is, and its format changes by migration. A field that repeated the folder's place would go stale on a `git mv`.",
-  "topic": "data"
-}

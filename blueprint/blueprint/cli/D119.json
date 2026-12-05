@@ -1,8 +1,0 @@
-{
-  "id": "D119.01",
-  "title": "A skill starts with one call that returns its contract",
-  "statement": "The first call of a skill, such as `design start`, returns the envelope every command shares, the commands this skill may use, and the schemas for what it writes.",
-  "why": "What a skill may call and write has one home, the CLI, and is not restated in the skill.",
-  "topic": "interface",
-  "section": "workflow"
-}

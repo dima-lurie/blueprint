@@ -1,7 +1,8 @@
 {
   "id": "D001.01",
-  "title": "The CLI owns the bookkeeping of records; the skills do the judgement",
-  "statement": "The CLI is a program bundled with the plugin. It owns the bookkeeping of records, their checks and their anchors. The skills that call it do the judgement work.",
-  "why": "Bookkeeping is mechanical, so a deterministic program does it, the same way every time. Judgement is what a model is for.",
-  "topic": "purpose"
+  "title": "Around the CLI are its callers, its launcher and the repository",
+  "statement": "The skills and the agents of the lifecycle call the CLI, as do the check of a pull request and a user at a terminal. The plugin's launcher runs it with uv. It reads and writes the records of the repository it is run in, and git holds their history.",
+  "why": "Each of these is a boundary the CLI depends on and does not own.",
+  "topic": "scope",
+  "section": "context"
 }

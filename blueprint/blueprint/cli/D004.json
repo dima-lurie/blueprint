@@ -1,7 +1,7 @@
 {
   "id": "D004.01",
-  "title": "The CLI is stateless",
-  "statement": "The CLI as a program remembers nothing between calls. Where things stand is worked out from the files.",
-  "why": "A stored stage can go out of sync with the files.",
-  "topic": "scope"
+  "title": "The CLI owns the bookkeeping of records; the skills do the judgement",
+  "statement": "The CLI is a program bundled with the plugin. It owns the bookkeeping of records, their checks and their anchors. The skills that call it do the judgement work.",
+  "why": "Bookkeeping is mechanical, so a deterministic program does it, the same way every time. Judgement is what a model is for.",
+  "topic": "purpose"
 }

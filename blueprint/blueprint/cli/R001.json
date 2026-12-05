@@ -1,7 +1,7 @@
 {
   "id": "R001.01",
-  "title": "The full path of the program in every call",
-  "statement": "A skill would call the program by its full path inside the plugin's folder.",
-  "why": "The call is long, and the plugin-folder variable is reported not to be available in shell commands.",
-  "of": "D005"
+  "title": "Partial for record validate when a broken file hides other checks",
+  "statement": "`record validate` would answer `partial` when a file it cannot read keeps it from running other checks.",
+  "why": "It would say again what `valid` says.",
+  "of": "D009"
 }
