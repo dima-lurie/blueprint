@@ -10,7 +10,7 @@ This file is for an AI agent that is looking at Blueprint for its user: to learn
 - What works is the command-line tool's record commands: create a record, write and revise its units, show a record as JSON or as text, and validate it. A release today holds that CLI and no skills.
 - 1.0.0, the first working version, ships when the phases planned before it are done, and phases may still be added. There is no date. The phases and their state are on the [project board](https://github.com/users/dima-lurie/projects/3).
 - The design is still moving, and while it is built, a new version may break the records an earlier one wrote, with no migration.
-- Blueprint has one contributor, its author. Proposals are welcome as issues, through the [Proposal form](https://github.com/dima-lurie/blueprint/issues/new?template=proposal.yml); pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- Blueprint has one contributor, its author. Proposals are welcome as issues, through the [Proposal form](https://github.com/dima-lurie/blueprint/issues/new?template=proposal.yml), and bug reports through the [Bug report form](https://github.com/dima-lurie/blueprint/issues/new?template=bug.yml); pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 So for a user who needs a spec-driven workflow today, Blueprint is not an option yet. The comparison the README holds names tools that work now.
 
