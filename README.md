@@ -14,22 +14,11 @@ A design-record system for AI coding agents: it keeps what a system should do, a
 
 ## What works today
 
-Blueprint is built in phases. Each is a GitHub issue; its sub-issues are its work, filed when the phase is planned. The table describes `main`; a release can be behind it.
+Blueprint is built in phases, each a GitHub issue with its work as sub-issues; where it stands is on the [project board](https://github.com/users/dima-lurie/projects/3). This page describes `main`; a release can be behind it.
 
-| Phase | What it brings | Status |
-| --- | --- | --- |
-| [1. The record core](https://github.com/dima-lurie/blueprint/issues/61) | The CLI's record commands: create a record, write and revise its units, show it as JSON or as text, and validate it | ✅ Done |
-| [2. Bootstrap](https://github.com/dima-lurie/blueprint/issues/62) | Blueprint's own design, written as its first records with those commands | 🚧 In progress |
-| [3. The design skill](https://github.com/dima-lurie/blueprint/issues/63) | A design session with the user that ends in an approved brief | ⬜ Not started |
-| [4. The build step and the PR check](https://github.com/dima-lurie/blueprint/issues/64) | Units placed and committed to the record, and records checked on every pull request | ⬜ Not started |
-| [5. The implement step](https://github.com/dima-lurie/blueprint/issues/65) | Code written against the record and proven by it | ⬜ Not started |
-| [6. The check step](https://github.com/dima-lurie/blueprint/issues/210) | Drift between code and record found | ⬜ Not started |
-| [7. The sync step](https://github.com/dima-lurie/blueprint/issues/211) | A record synced against the code: a new step, not yet in Blueprint's design | ⬜ Not started |
-| [8. The verify step](https://github.com/dima-lurie/blueprint/issues/212) | Code verified, and evals run, against a record's units: a new step, not yet in Blueprint's design | ⬜ Not started |
-| [9. Before 1.0.0](https://github.com/dima-lurie/blueprint/issues/213) | A place for the phases not planned yet | ⬜ Not started |
-| [10. Evals of the skills](https://github.com/dima-lurie/blueprint/issues/215) | After 1.0.0: evals of Blueprint's own skills, to improve them | ⬜ Not started |
+What works today is the CLI's record commands: create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it.
 
-1.0.0, the first working version, ships when every phase up to the placeholder for phases not planned yet is done; phases may still be added before 1.0.0. There is no date.
+1.0.0, the first working version, ships when the phases planned before it are done, and phases may still be added. There is no date.
 
 No skill exists yet, so nothing guides a design session.
 
@@ -61,7 +50,7 @@ Blueprint is one of several tools for spec-driven development, where an agent wr
 Blueprint's claim is that a deterministic engine keeps the books, and the model does the judgement. The engine is the CLI, which calls no model: given the same files, it gives the same answer. The model, through Blueprint's skills and agents, judges what a unit means and whether the code meets it, with tests as the proof.
 
 - **Today:** the engine keeps the record's format and structure. The CLI stores units and records, and refuses a unit that does not fit: well over its length limits, with a title another unit of its kind already has, or naming a unit that is not there. It reports the topics and sections a record's type requires and the record has not covered. These checks run the same way every time, with no model involved.
-- **Planned:** the engine is to keep the links from each unit to the code and tests that prove it, and to mark a unit stale when its code, a test or the unit itself changes (the implement step, phase 6). The judgement around them is the model's: an independent verifier is to confirm that the tests prove what the unit claims, and a check step is to compare code and record both ways (phase 7). A sync step (phase 8) is to start from what changed in version control and run both ways, from code to record and from record to code; it is still being built, and not designed yet ([#211](https://github.com/dima-lurie/blueprint/issues/211)). None of this works yet: today Blueprint holds no code to its record.
+- **Planned:** the engine is to keep the links from each unit to the code and tests that prove it, and to mark a unit stale when its code, a test or the unit itself changes (the implement step). The judgement around them is the model's: an independent verifier is to confirm that the tests prove what the unit claims, and a check step is to compare code and record both ways. A sync step is to start from what changed in version control and run both ways, from code to record and from record to code; it is still being built, and not designed yet ([#211](https://github.com/dima-lurie/blueprint/issues/211)). None of this works yet: today Blueprint holds no code to its record.
 
 In the four tools below, as their docs describe them, the bookkeeping is mostly files that a model reads and updates [[3]][3] [[11]][11] [[18]][18], with two partial exceptions: OpenSpec's CLI validates specs and changes and merges a change on archive [[9]][9], and BMAD's `tickets.py` checks the tickets' coverage and links [[14]][14]. Code is checked against the spec by a model, or by tests generated from the spec [[3]][3] [[10]][10] [[15]][15] [[20]][20] [[22]][22].
 
@@ -107,7 +96,7 @@ As the sources describe each tool on 2026-12-04. "Not described" means the sourc
 | OpenSpec | the CLI, `openspec validate` [[9]][9] | the model, verify, advisory [[10]][10] | a change folder [[9]][9] | change to spec on archive [[9]][9]; code to spec by editing [[11]][11] | not described in [[9]][9] [[10]][10] |
 | BMAD-METHOD | a script, `tickets.py trace` [[14]][14] | model reviewers on the diff [[15]][15] | yes, the diff since the build began [[15]][15] | code against the plan; a flaw in the plan amends it [[15]][15] | 5 repair loops, then the user [[15]][15] |
 | Kiro | Analyze Requirements [[19]][19] | generated property tests, optional [[20]][20]; in Crew, an independent reviewer of each step's git diff [[22]][22] | per step, in Crew's task runner [[22]][22] | requirements to tasks, and tasks marked done from the codebase [[21]][21]; a failing property can change the code or the spec [[20]][20] | in Crew, 3 retries per step, then up to 2 new plans [[22]][22] |
-| Blueprint | the CLI, no model (today) | planned: the model, with tests as the proof; the engine keeps the links (phases 6 and 7) | planned, still being built (phase 8, [#211](https://github.com/dima-lurie/blueprint/issues/211)) | planned: both ways ([#211](https://github.com/dima-lurie/blueprint/issues/211)) | not designed |
+| Blueprint | the CLI, no model (today) | planned: the model, with tests as the proof; the engine keeps the links | planned, still being built ([#211](https://github.com/dima-lurie/blueprint/issues/211)) | planned: both ways ([#211](https://github.com/dima-lurie/blueprint/issues/211)) | not designed |
 
 ### The closest pieces
 
