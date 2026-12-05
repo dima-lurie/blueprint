@@ -1,7 +1,20 @@
 #!/bin/sh
 # The tests, as the check `tests` runs them in CI (agent-contracts/code.md C4); run it by hand the same way.
 # Not a hook: git never runs a file of this name.
+# The tests run under coverage (issue #81): the total must reach fail_under in pyproject.toml, and no source file may
+# be left at 0%, which coverage itself does not check (scripts/uncovered.py).
 . "$(dirname "$0")/isolate.sh"
+report=$(mktemp)
+trap 'rm -rf "$XDG_CONFIG_HOME" "$report"' EXIT
+uv run --locked coverage erase
 echo "== pytest"
 # No terminal input: a test's subprocess that reads standard input gets none, as in CI.
-uv run --locked pytest </dev/null
+uv run --locked coverage run -m pytest </dev/null
+uv run --locked coverage combine --quiet
+echo "== coverage"
+failed=0
+uv run --locked coverage report || failed=1
+# fail_under is applied by the report alone, so the file check below still runs on a total under the minimum.
+uv run --locked coverage json --fail-under=0 --quiet -o "$report"
+uv run scripts/uncovered.py "$report" || failed=1
+exit "$failed"
