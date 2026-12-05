@@ -1,8 +1,8 @@
 {
   "id": "D005.01",
-  "title": "A failed reply carries a code, a message and a hint",
-  "statement": "`failed` is the reply to a command that did not do what was asked. It carries `error`, `message` and `hint`, and each hint says what can be done instead. After `internal` the state is unknown.",
-  "why": "The agent acts on a code and a hint, not on free text.",
+  "title": "The error codes are a fixed list",
+  "statement": "The error codes are `invalid_input`, `unknown_command`, `not_allowed_now`, `not_found`, `conflict`, `environment` and `internal`.",
+  "why": "A closed list lets a skill say what to do for each code.",
   "topic": "interface",
   "section": "failure"
 }

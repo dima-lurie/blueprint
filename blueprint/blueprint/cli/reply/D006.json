@@ -1,8 +1,8 @@
 {
   "id": "D006.01",
-  "title": "The error codes are a fixed list",
-  "statement": "The error codes are `invalid_input`, `unknown_command`, `not_allowed_now`, `not_found`, `conflict`, `environment` and `internal`.",
-  "why": "A closed list lets a skill say what to do for each code.",
+  "title": "An internal error asks the user to report it",
+  "statement": "After a crash no traceback is printed. The CLI saves the details to a local file, and the hint tells the agent to tell the user and offer to file a bug on the Blueprint repo. The agent does not file it unasked.",
+  "why": "The agent acts on a hint and not on a traceback, and the report leaves the user's project, so the user decides whether it is filed.",
   "topic": "interface",
   "section": "failure"
 }

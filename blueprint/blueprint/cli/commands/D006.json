@@ -1,7 +1,7 @@
 {
   "id": "D006.01",
-  "title": "Each command does one thing to one noun, and its record says how",
-  "statement": "Each command reads or writes one kind of thing: the tree, a record, a unit or an outline. Its record holds what it takes, what it returns and how it fails; what it shares with the others is here.",
+  "title": "Each command does one job, and its record, once it has one, says how",
+  "statement": "A command reads or writes the tree, a record, a unit or an outline, or reports what can be done or what can be sent. A command's record holds what it takes, what it returns and how it fails; what all of them share is here.",
   "why": "A caller then finds a command's behaviour in one place.",
   "topic": "components",
   "section": "responsibilities"
