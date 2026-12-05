@@ -1,8 +1,7 @@
 {
-  "id": "C003.01",
+  "id": "C001.01",
   "title": "Nothing proves that the judge and the reviewer ran",
   "statement": "It cannot be proven on a pull request that the judge and the reviewer ran. The user reading the record diff in the pull request is the backstop.",
   "why": "Both run only inside a session, and the session folder is git-ignored, so nothing in it can be checked on the pull request.",
-  "topic": "conventions",
-  "section": "lifecycle"
+  "topic": "conventions"
 }

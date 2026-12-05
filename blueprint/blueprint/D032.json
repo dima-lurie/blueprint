@@ -1,0 +1,7 @@
+{
+  "id": "D032.01",
+  "title": "A tree of records is at most five levels deep",
+  "statement": "A tree of records is at most five levels deep, its top record included.",
+  "why": "A record is designed from the units of every record above it, so each level adds to what a design has to read. Five levels hold a system, its parts and theirs, with room to grow.",
+  "of": "D030"
+}

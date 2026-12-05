@@ -1,7 +1,8 @@
 {
   "id": "D030.01",
-  "title": "An independent verifier confirms that the proofs test the claim",
-  "statement": "The verifier confirms that the proofs pass and that they actually test the claim, for example by breaking the anchored code.",
-  "why": "A writer judging its own work tends to approve it.",
-  "of": "D029"
+  "title": "Records form a tree, cut by noun",
+  "statement": "Records are cut by noun: what a caller or a reader addresses. Each record sits in the folder of the system it is part of, and a new noun is a new child, so the tree grows without a redesign.",
+  "why": "One record for a whole program grew to over 200 units, too many to review or to design from. A cut by noun gives each thing one home, and a new thing its place.",
+  "topic": "conventions",
+  "section": "records"
 }

@@ -3,5 +3,5 @@
   "title": "The record always lands first",
   "statement": "A record change would land in a pull request of its own, before the code.",
   "why": "It makes two pull requests for a one-line revision.",
-  "of": "D025"
+  "of": "D024"
 }

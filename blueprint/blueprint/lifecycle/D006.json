@@ -1,0 +1,7 @@
+{
+  "id": "D006.01",
+  "title": "The user starts each step",
+  "statement": "Each skill ends by naming the command for the next step, and the user starts it. The one exception is that design runs build after the user's approval.",
+  "why": "The draft pull request is where the design is reviewed before code is written, and one session does not carry every step's context.",
+  "topic": "conventions"
+}

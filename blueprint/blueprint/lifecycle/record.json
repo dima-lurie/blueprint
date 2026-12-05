@@ -1,0 +1,14 @@
+{
+  "name": "The lifecycle",
+  "short_name": "lifecycle",
+  "types": [
+    "system"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 7,
+    "C": 2,
+    "R": 1
+  }
+}

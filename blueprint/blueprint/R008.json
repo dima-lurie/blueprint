@@ -3,5 +3,5 @@
   "title": "The system and all its components in one pull request",
   "statement": "A system record would land together with every component it names.",
   "why": "Nothing ships until everything is built.",
-  "of": "D026"
+  "of": "D025"
 }
