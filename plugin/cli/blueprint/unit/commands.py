@@ -179,7 +179,7 @@ def revise(args: list[str]) -> dict[str, object] | Partial:
             check_of(folder, units.numbers, new, number)
             check_place(folder, record, outline, new, number)
             check_title(folder, units.titles(), new, Kind(number[0]), number)
-            # The id stays as it is, revision included, until the revision rule of decision 22 is built.
+            # The id stays as it is, revision included, until the revision rule of unit-id:D004 is built.
             unit = UnitFile(id=kept, **new.model_dump())
             store.write_unit(folder, unit)
     return reply(folder, unit, units, outline, number)

@@ -13,7 +13,7 @@ def answered(
     content_of: frozenset[str] = frozenset(),
     outline_content: bool = False,
 ) -> dict[str, object] | Partial:
-    # A reply computed from a file that is still faulty is partial (decision 97); otherwise the fields go as they are.
+    # A reply computed from a file that is still faulty is partial (cli:D008); otherwise the fields go as they are.
     cause: dict[str, object] = {}
     # The order is the order of repair: a faulty outline refuses a unit placed in a section it declares.
     hint = [] if wrote is None else [f"{wrote} It was checked only against the files that could be read."]

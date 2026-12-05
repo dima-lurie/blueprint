@@ -32,7 +32,7 @@ class Places:
         if topic not in self.topics:
             return PlaceProblem(f"the record's types do not require the topic {topic.value}", None)
         if section is not None and section not in {slot.name for slot in self.topics[topic]}:
-            # A section is not declared under a marked topic (decision 87), so the mark has to go as well.
+            # A section is not declared under a marked topic (outline-revise:D002), so the mark has to go as well.
             unmark = f"remove the mark on {topic.value} and " if self.marks.get((topic, None)) else ""
             return PlaceProblem(
                 f"the topic {topic.value} has no section {section}",

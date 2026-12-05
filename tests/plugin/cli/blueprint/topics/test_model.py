@@ -63,7 +63,7 @@ def test_a_command_beside_an_agent_puts_what_goes_in_and_out_before_the_handoff(
     assert [section.name for section in union[Topic.INTERFACE]] == ["trigger", "input", "output", "handoff", "failure"]
 
 
-# The texts are part of what a type requires: a unit is written to answer them (decisions 77, 79 and 81).
+# The texts are part of what a type requires: a unit is written to answer them (type:D002 and type:D004).
 TOPIC_TEXTS = {
     "purpose": "What it is for, and who uses it.",
     "scope": "What it covers, and what it deliberately leaves out.",

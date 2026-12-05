@@ -143,7 +143,7 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     short_name = record.short_name
     outline = outlines.read_outline(folder, record.types)
     if not isinstance(outline, Outline):
-        # Without the outline a unit may only seem misplaced and a place only seem uncovered (decision 95(a)).
+        # Without the outline a unit may only seem misplaced and a place only seem uncovered (record-validate:D004).
         return [
             Issue(
                 file=outlines.OUTLINE_FILE,
@@ -154,7 +154,7 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
         ]
     coverage = cover(outlines.places_of(outline, record.types), units.sound)
     found = place_issues(coverage, short_name)
-    # A planned record may be incomplete (decision 53).
+    # A planned record may be incomplete (record-validate:D014).
     return found + (coverage_issues(coverage, short_name) if record.status is Status.BUILT else [])
 
 
