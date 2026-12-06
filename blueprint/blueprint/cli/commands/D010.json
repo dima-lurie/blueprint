@@ -1,7 +1,7 @@
 {
   "id": "D010.01",
-  "title": "ok and status are reserved names",
-  "statement": "No command has a field named `ok` or `status` in its reply. A record's computed state sits inside `record`.",
-  "why": "`status` is the first name of every reply, and `ok` is the name it replaced, which no reply carries any more.",
+  "title": "The envelope's names are reserved",
+  "statement": "No command has a field named `status`, `ok`, `error`, `message`, `hint` or `next` in its reply. A record's computed state sits inside `record`.",
+  "why": "They are the envelope's names: `status`, `error`, `message`, `hint` and `next` are its fields, and `ok` is the name `status` replaced. A command field with one of them would clash with the envelope.",
   "topic": "conventions"
 }
