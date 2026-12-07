@@ -42,7 +42,7 @@ Paste these into Claude Code:
 
 - **A record is made of units.** Each decision, constraint or rejected approach is one numbered unit with its why. A record holds what was decided, never how the code works today, so it stays true when the code is rewritten.
 - **The model judges; a CLI keeps the books.** Skills and agents will do the judgement with you. A deterministic CLI, which calls no model, checks, stores and places the units, so the format never depends on a model getting it right.
-- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and check. Implement links each unit to its code and tests; check finds where code and record drifted apart. *(Planned: both are still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43) and [#44](https://github.com/dima-lurie/blueprint/issues/44).)*
+- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests or cited units changed, and blocks the merge until sync has judged each one. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
 
 ## How it compares
 
@@ -81,7 +81,7 @@ None of the four, as their docs describe them, has in its core a sync that start
 
 - **One way to record a decision:** a unit of one of three kinds (decision, constraint, rejected approach), each with a why, within length limits, under a closed list of topics.
 - **Decisions only:** a record never describes how the code works, and holds only the current state; git holds the history.
-- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and check, one skill each.
+- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and sync, one skill each.
 - **A strict CLI:** it refuses a unit that does not fit, rather than storing it with a warning.
 - **One pull request:** a record change and its code land together, so a large design makes a large pull request.
 - **Claude Code only,** on macOS and Linux.
