@@ -1,0 +1,7 @@
+{
+  "id": "D005.01",
+  "title": "One agent judges each stale unit and grades its own verdict",
+  "statement": "For each stale unit, one agent reads the unit, the changed lines and the changed cited units, and gives a verdict, clear, revise or conflict, with a confidence of low, medium or high.",
+  "why": "One agent is the simple start. Whether a second agent or a quorum catches enough more to pay for itself is for the evals to measure.",
+  "topic": "flow"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "D006.01",
+  "title": "Only a clear verdict of high confidence and low impact is applied alone",
+  "statement": "Sync returns a unit to implemented on its own only when the verdict is clear, its confidence is high and its impact is low. Every other verdict is raised with the user.",
+  "why": "A model's stated confidence runs high, so anything short of high goes to the user, and so does a mistake that would cost much or spread.",
+  "topic": "flow"
+}

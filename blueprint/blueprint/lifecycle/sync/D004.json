@@ -1,0 +1,8 @@
+{
+  "id": "D004.01",
+  "title": "A failing check starts a sync",
+  "statement": "Sync runs when the check fails on a pull request, or when the agent is warned before a push. A branch may collect several code commits before its records are brought up to date.",
+  "why": "The merge is where the code and its record must agree. Asking at every commit would force the records to be settled halfway through a change.",
+  "topic": "interface",
+  "section": "trigger"
+}

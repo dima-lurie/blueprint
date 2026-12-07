@@ -1,0 +1,14 @@
+{
+  "name": "The sync skill",
+  "short_name": "sync",
+  "types": [
+    "skill"
+  ],
+  "status": "planned",
+  "schema_version": 1,
+  "next_number": {
+    "D": 12,
+    "C": 1,
+    "R": 3
+  }
+}
