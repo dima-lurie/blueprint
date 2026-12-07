@@ -1,7 +1,7 @@
 {
   "id": "D005.01",
   "title": "Each skill does one step; the judge judges a unit and the reviewer the set",
-  "statement": "Design settles what each unit means, with the user. Build places the units and commits the record. Implement writes the code. Sync judges the units the CLI's check reports stale and brings the record up to date. The judge judges one unit, and the reviewer the set.",
+  "statement": "Design settles what each unit means, with the user. Build places the units and commits the record. Implement writes the code. Sync judges the units the stale check reports and brings the record up to date. The judge judges one unit, and the reviewer the set.",
   "why": "Each component then has one job, and its own record says how it does it.",
   "topic": "components",
   "section": "responsibilities"

@@ -2,6 +2,6 @@
   "id": "D003.01",
   "title": "An anchor is a file and a line range",
   "statement": "An anchor is a file and a line range.",
-  "why": "The anchor says where the code is, which narrows a diff to the lines that bear on the unit. Whether it is still the same code is for the CLI's check to tell.",
+  "why": "The anchor says where the code is, which narrows a diff to the lines that bear on the unit. Whether it is still the same code is for the stale check to tell.",
   "topic": "data"
 }

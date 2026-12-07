@@ -1,0 +1,7 @@
+{
+  "id": "D020.01",
+  "title": "The stale check is the command links check",
+  "statement": "The command `links check` computes, for every unit with a links file, whether it is stale and why, and each record's spread of states. It is the stale check, apart from the check of a pull request, which validates the records.",
+  "why": "One thing gets one name, and record-validate:D009 keeps the word check for this one.",
+  "topic": "data"
+}

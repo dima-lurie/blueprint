@@ -1,7 +1,7 @@
 {
   "id": "D010.01",
-  "title": "The check also runs before a push, as a warning",
-  "statement": "A Claude Code hook in the plugin runs the same check before the agent pushes, and only warns.",
+  "title": "The stale check also runs before a push, as a warning",
+  "statement": "A Claude Code hook in the plugin runs the stale check before the agent pushes, and only warns.",
   "why": "The agent then hears of a stale unit in the session that made it stale. The plugin cannot install git hooks in a user's clone; the hook was delegated (U4).",
   "topic": "conventions"
 }
