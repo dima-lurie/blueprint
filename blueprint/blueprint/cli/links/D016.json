@@ -1,0 +1,7 @@
+{
+  "id": "D016.01",
+  "title": "The check names why a unit is stale",
+  "statement": "The check gives the reasons a unit is stale from a closed list: a fingerprint changed, an anchor was lost, a proof changed, the unit was revised, a cited unit was revised.",
+  "why": "Sync and the rule for impact act on the reason. The list was delegated (U4).",
+  "topic": "data"
+}

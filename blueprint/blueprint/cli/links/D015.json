@@ -1,0 +1,7 @@
+{
+  "id": "D015.01",
+  "title": "A links file is written the same way every time",
+  "statement": "Lines count from 1, with both ends included, and paths run from the repository root with /. The CLI writes anchors sorted by file and line, keys in a fixed order, and no unit id inside.",
+  "why": "A rewrite then changes only what changed, so its diff shows it. This was delegated (U4).",
+  "topic": "data"
+}
