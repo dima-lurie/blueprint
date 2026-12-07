@@ -1,7 +1,7 @@
 {
   "id": "D007.01",
   "title": "A record change lands with its code or before it, never after",
-  "statement": "Main never holds a claimed or verified unit that its code does not match. A record change may land with its implementation or before it, its new units open until they are claimed; code never lands before the units it implements.",
-  "why": "The check step fails only a claimed unit that does not match and counts the open ones, so a design can be reviewed and merged on its own without main holding a broken claim. Code that lands first is code no unit explains.",
+  "statement": "Main never holds an implemented or verified unit that is stale. A record change may land with its implementation or before it, its new units planned until they are implemented; code never lands before the units it implements.",
+  "why": "The gate refuses only an implemented or verified unit that is stale and counts the planned ones, so a design can be reviewed and merged on its own. Code that lands first is code no unit explains.",
   "topic": "conventions"
 }
