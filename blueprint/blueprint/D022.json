@@ -1,7 +1,7 @@
 {
   "id": "D022.01",
   "title": "A step is a lifecycle step; a beat is a node in a skill's workflow",
-  "statement": "A step is one of design, build, implement and check. A beat is one node of the workflow of a skill.",
+  "statement": "A step is one of design, build, implement and sync. A beat is one node of the workflow of a skill.",
   "why": "Each thing has one word, in the records, the skills and the replies of the CLI.",
   "topic": "conventions",
   "section": "lifecycle"

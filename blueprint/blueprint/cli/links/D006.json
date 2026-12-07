@@ -1,7 +1,7 @@
 {
   "id": "D006.01",
   "title": "An anchor is followed through the diff since its baseline",
-  "statement": "The diff since the baseline classifies each changed block: one above the range shifts it, one below is ignored, and one that overlaps or directly adjoins it marks it touched. Renames are followed; code moved elsewhere loses its anchor.",
+  "statement": "The diff since the baseline moves each anchor: a changed block above the range shifts it, one below is ignored, and one inside it changes the lines, which the fingerprint shows. Renames are followed; code moved elsewhere loses its anchor.",
   "why": "An anchor then survives changes elsewhere in its file without being attached again.",
   "of": "D003"
 }

@@ -1,7 +1,7 @@
 {
   "id": "D008.01",
-  "title": "A revision of a unit's wording is approved by the user",
-  "statement": "When a unit's wording must change, sync writes the revision through the CLI into the pull request, and the user approves it in the review.",
-  "why": "A revision changes what the system must do, and the user approves the design (lifecycle:D003). The pull request is already where the user reviews, so no step is added.",
+  "title": "Sync revises a unit's wording on its own, and lists it",
+  "statement": "When a unit's wording must change and the verdict may be applied alone, sync writes the revision through the CLI and returns the unit to implemented against it. The revision is listed in the pull request like every other verdict.",
+  "why": "The user decided that a revision needs no review of its own for now. What is critical still reaches the user, and the list keeps every revision in sight.",
   "topic": "flow"
 }

@@ -1,0 +1,7 @@
+{
+  "id": "C001.01",
+  "title": "The first sync writes without the judge",
+  "statement": "Until the judge can rate a rewording, sync writes its rewordings without it.",
+  "why": "The user accepted the risk of an impure rewording so that sync can be built before the judge; the judge is added to sync's writes when it exists.",
+  "of": "D009"
+}

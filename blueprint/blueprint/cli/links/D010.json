@@ -1,7 +1,7 @@
 {
   "id": "D010.01",
   "title": "Each anchor and proof carries a fingerprint",
-  "statement": "A fingerprint is a hash of the lines an anchor or a proof covers, taken when the unit is implemented: SHA-256 over the lines with LF line endings, 16 hex characters. A change of whitespace counts.",
-  "why": "Returning a stale unit to implemented then always changes its links file, so git records it and the baseline moves. The hash was delegated (U4).",
+  "statement": "A fingerprint is a hash of the lines an anchor or a proof covers, taken when the unit is implemented.",
+  "why": "Returning a stale unit to implemented then always changes its links file, so git records it and the baseline moves.",
   "topic": "data"
 }
