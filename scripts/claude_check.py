@@ -55,7 +55,8 @@ POLL = 0.2
 # A session started from inside another would take its id or refuse to start; the check runs on its own.
 PARENT_VARIABLES = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT")
 FIX_HINT = "update running_sessions or last_active in scripts/issue.py to read this version's files"
-TITLE = "CI: issue.py does not read the session files of the latest Claude Code"
+# One title for every failure: the error in the body says whether issue.py or Claude Code itself failed.
+TITLE = "CI: the daily check of the latest Claude Code's session files fails"
 
 
 def claude_version() -> str:
@@ -104,7 +105,7 @@ def check_in(workdir: Path) -> dict[str, Any]:
     ]  # fmt: skip
     env = {k: v for k, v in os.environ.items() if k not in PARENT_VARIABLES}
     proc = subprocess.Popen(
-        argv, cwd=workdir, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        argv, cwd=workdir, env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
     )
     try:
         active_after = wait_until_active(proc, session)
@@ -137,12 +138,12 @@ class GitHub:
 
     def find_open(self, title: str) -> int | None:
         """The open issue this workflow filed under the title, if any."""
-        args = [
-            "issue", "list", "--state", "open", "--label", "chore", "--author", "app/github-actions",
-            "--limit", "100", "--json", "number,title",
-        ]  # fmt: skip
-        found = json.loads(self._gh(*args))
-        return next((i["number"] for i in found if i["title"] == title), None)
+        # The REST list, not gh issue list --label, which searches: an issue opened seconds ago is not indexed
+        # yet, and a quick rerun would open a second one.
+        query = "state=open&labels=chore&creator=github-actions%5Bbot%5D&per_page=100"
+        found = json.loads(self._gh("api", f"repos/{{owner}}/{{repo}}/issues?{query}"))
+        # The list holds pull requests too; they carry a pull_request key.
+        return next((i["number"] for i in found if i["title"] == title and "pull_request" not in i), None)
 
     def texts(self, n: int) -> list[str]:
         data = json.loads(self._gh("issue", "view", str(n), "--json", "body,comments"))
@@ -187,14 +188,16 @@ def report(gh: GitHub, text: str) -> dict[str, Any]:
         return {"issue": None, "action": "none"}
     url = run_url()
     version = f"Claude Code {reply['version']}" if reply.get("version") else "a Claude Code that gave no version"
-    failed = f"{version}: `{reply['error']}`: {reply['message']}"
+    # The message can quote Claude Code's error; in a code block, no @name in it notifies anyone.
+    failed = f"{version}: `{reply['error']}`\n\n```text\n{reply['message']}\n```"
     where = f"\n\nRun: {url}" if url else ""
     if (n := gh.find_open(TITLE)) is None:
         body = (
             "### What and why\n"
             f"The daily check (`.github/workflows/claude-check.yml`, issue #194) failed with {failed}{where}\n\n"
             f"{reply.get('hint', '')}\n\n"
-            "Once `scripts/issue.py` reads the files again, rerun the workflow to confirm it."
+            "Add this issue to the Blueprint project before `uv run scripts/issue.py start` on it: the workflow's"
+            " token cannot. Once the cause is fixed, rerun the workflow to confirm it."
         )
         return {"issue": gh.create(TITLE, body), "action": "created"}
     # A rerun of the report for the same run of the workflow adds nothing.

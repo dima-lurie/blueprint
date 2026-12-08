@@ -228,8 +228,8 @@ def test_report_outside_actions_names_no_run(tmp_path: Path, monkeypatch: pytest
     gh = FakeGitHub(open_issues={7: ["first"]}, titles={7: claude_check.TITLE})
     assert report(tmp_path, gh, FAILED)["action"] == "commented"
     assert report(tmp_path, gh, {**FAILED, "version": None})["action"] == "commented"
-    assert gh.open_issues[7][2] == "Failed again with a Claude Code that gave no version: `not_dormant`: " + str(
-        FAILED["message"]
+    assert gh.open_issues[7][2] == (
+        f"Failed again with a Claude Code that gave no version: `not_dormant`\n\n```text\n{FAILED['message']}\n```"
     )
 
 
@@ -240,16 +240,21 @@ def test_report_refuses_what_is_not_a_reply(tmp_path: Path, text: str) -> None:
 
 def test_github_runs_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[list[str]] = []
-    answers = {
-        "list": json.dumps([{"number": 3, "title": "other"}, {"number": 5, "title": claude_check.TITLE}]),
-        "view": json.dumps({"body": "b", "comments": [{"body": "c"}]}),
-        "create": "https://github.com/o/r/issues/12\n",
-        "comment": "",
-    }
+    listed = [
+        {"number": 3, "title": "other"},
+        {"number": 4, "title": claude_check.TITLE, "pull_request": {}},
+        {"number": 5, "title": claude_check.TITLE},
+    ]
+    answers = [
+        json.dumps(listed),
+        json.dumps({"body": "b", "comments": [{"body": "c"}]}),
+        "https://github.com/o/r/issues/12\n",
+        "",
+    ]
 
     def fake_run(argv: list[str], cwd: Path) -> str:
         calls.append(argv)
-        return answers[argv[2]]
+        return answers[len(calls) - 1]
 
     monkeypatch.setattr(claude_check.issue, "run", fake_run)
     gh = GitHub(tmp_path)
@@ -257,10 +262,10 @@ def test_github_runs_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert gh.texts(5) == ["b", "c"]
     assert gh.create("t", "b") == 12
     gh.comment(5, "c")
-    assert [c[:3] for c in calls] == [
-        ["gh", "issue", "list"],
-        ["gh", "issue", "view"],
-        ["gh", "issue", "create"],
-        ["gh", "issue", "comment"],
+    query = "state=open&labels=chore&creator=github-actions%5Bbot%5D&per_page=100"
+    assert calls == [
+        ["gh", "api", f"repos/{{owner}}/{{repo}}/issues?{query}"],
+        ["gh", "issue", "view", "5", "--json", "body,comments"],
+        ["gh", "issue", "create", "--title", "t", "--label", "chore", "--body", "b"],
+        ["gh", "issue", "comment", "5", "--body", "c"],
     ]
-    assert "app/github-actions" in calls[0]
