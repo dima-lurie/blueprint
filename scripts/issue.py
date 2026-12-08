@@ -357,6 +357,7 @@ def this_session() -> str | None:
 # The files of Claude Code read here are not documented: each running session keeps sessions/<pid>.json,
 # and each session's transcript is projects/<folder>/<session>.jsonl. They were read as they are in this
 # version; an older one is refused, and a newer one that writes them differently is refused by its shape.
+# .github/workflows/claude-check.yml checks each day that the latest version is still read (issue #194).
 CLAUDE_MIN_VERSION = "2.1.316"
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 

@@ -1,0 +1,70 @@
+# Checks each day that scripts/issue.py still reads the session files of the latest Claude Code (issue #194).
+# issue.py tells a running session from a dormant one by files Claude Code does not document (agent-contracts/env.md
+# E4), so a new version may write them differently; this finds it before a session needs them. The job check
+# installs the latest Claude Code and runs scripts/claude_check.py run: one short session on Haiku, which issue.py
+# must see as active while it runs and as dormant once it exits. When it fails, the job report opens an issue that
+# names the version, or comments on the one already open; rerun this workflow once issue.py is fixed.
+# It runs on a schedule and by hand only, never on a PR, so a fork's PR never reaches the secret ANTHROPIC_API_KEY.
+# GitHub disables a scheduled workflow in a public repo after 60 days without activity in the repo; it is then
+# enabled again from the Actions tab.
+name: Claude Code check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+# Each job holds its own permissions (Scorecard's Token-Permissions, #262).
+permissions: {}
+
+defaults:
+  run:
+    shell: bash  # with -eo pipefail, so a failed check piped through tee fails the step
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      reply: ${{ steps.reply.outputs.reply }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The latest release on purpose, unpinned: the check is of whatever version a session would run today.
+      - name: install the latest Claude Code
+        run: npm install -g @anthropic-ai/claude-code@latest
+      # The runner's python3: the scripts use the standard library only.
+      - name: check that issue.py sees a session run and then rest
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 scripts/claude_check.py run | tee "$RUNNER_TEMP/reply.json"
+      - id: reply
+        if: always()
+        run: |
+          if [[ -s $RUNNER_TEMP/reply.json ]]; then
+            echo "reply=$(jq -c . "$RUNNER_TEMP/reply.json")" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Apart from the check, so the job that holds the API key cannot write to the repo's issues, and the job that can
+  # holds no key.
+  report:
+    needs: check
+    if: failure() && needs.check.outputs.reply != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REPLY: ${{ needs.check.outputs.reply }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The reply reaches the script on its standard input, never as shell code.
+      - name: open or update the issue
+        run: printf '%s' "$REPLY" | python3 scripts/claude_check.py report
