@@ -1,8 +1,8 @@
 {
   "id": "D004.01",
-  "title": "A failing check starts a sync",
-  "statement": "Sync runs when the check fails on a pull request, or when the agent is warned before a push. A branch may collect several code commits before its records are brought up to date.",
-  "why": "The merge is where the code and its record must agree. Asking at every commit would force the records to be settled halfway through a change.",
+  "title": "Sync runs just before the merge, when the stale check blocks it",
+  "statement": "Sync runs when a pull request is ready to merge and the stale check refuses it. A warning before a commit or a push does not start it, so a branch may collect several code commits before its records are brought up to date.",
+  "why": "A pull request that is still changing would have sync judge code that moves again, which is noise. The merge is where the code and its record must agree.",
   "topic": "interface",
   "section": "trigger"
 }
