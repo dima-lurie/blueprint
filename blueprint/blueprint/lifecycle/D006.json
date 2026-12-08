@@ -1,7 +1,7 @@
 {
   "id": "D006.01",
   "title": "The user starts each step",
-  "statement": "Each skill ends by naming the command for the next step, and the user starts it. There are two exceptions: design runs build after the user's approval, and a failing check starts sync with no one asking.",
-  "why": "The draft pull request is where the design is reviewed before code is written, and one session does not carry every step's context.",
+  "statement": "Each skill ends by naming the command for the next step, and the user starts it. There are two exceptions: design runs build after the user's approval, and the session in charge of a pull request runs sync when the stale check refuses it as ready to merge.",
+  "why": "The draft pull request is where the design is reviewed before code is written, and one session does not carry every step's context. Sync answers the merge gate, which no one should have to remember.",
   "topic": "conventions"
 }
