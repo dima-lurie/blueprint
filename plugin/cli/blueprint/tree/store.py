@@ -11,10 +11,17 @@ TREE_INIT = "blueprint tree init"
 
 def records(root: Path) -> dict[str, list[Path]]:
     # The one walk of the tree, done on every command: nothing is stored that a `git mv` could leave stale.
-    top = root / RECORDS_FOLDER
-    if not top.is_dir():
-        return {}
     found: dict[str, list[Path]] = {}
+    for folder in records_under(root / RECORDS_FOLDER):
+        found.setdefault(folder.name, []).append(folder)
+    return {name: sorted(found[name]) for name in sorted(found)}
+
+
+def records_under(top: Path) -> list[Path]:
+    # Every record in the folders beneath top, at any depth; top itself is not one of them.
+    if not top.is_dir():
+        return []
+    found: list[Path] = []
     pending = [top]
     while pending:
         with os.scandir(pending.pop()) as entries:
@@ -26,9 +33,9 @@ def records(root: Path) -> dict[str, list[Path]]:
             ]
         for folder in folders:
             if (folder / RECORD_FILE).is_file():
-                found.setdefault(folder.name, []).append(folder)
+                found.append(folder)
             pending.append(folder)
-    return {name: sorted(found[name]) for name in sorted(found)}
+    return sorted(found)
 
 
 def find(root: Path, short_name: str) -> Path:

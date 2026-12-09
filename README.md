@@ -10,7 +10,7 @@
 
 <div align="center">
 
-[![Tests](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Fbadges%2Fcoverage.json)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Frelease%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=release&color=blue)](https://github.com/dima-lurie/blueprint/releases) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/dima-lurie/blueprint/badge)](https://scorecard.dev/viewer/?uri=github.com/dima-lurie/blueprint) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17510/badge)](https://www.bestpractices.dev/projects/17510)<br>
+[![Tests](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Fbadges%2Fcoverage.json)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Units implemented](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Fbadges%2Funits.json)](blueprint) [![Release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Frelease%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=release&color=blue)](https://github.com/dima-lurie/blueprint/releases) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/dima-lurie/blueprint/badge)](https://scorecard.dev/viewer/?uri=github.com/dima-lurie/blueprint) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17510/badge)](https://www.bestpractices.dev/projects/17510)<br>
 ![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux)<br>
 [![License](https://img.shields.io/github/license/dima-lurie/blueprint)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dimalurie)
 
@@ -42,7 +42,7 @@ Paste these into Claude Code:
 
 - **A record is made of units.** Each decision, constraint or rejected approach is one numbered unit with its why. A record holds what was decided, never how the code works today, so it stays true when the code is rewritten.
 - **The model judges; a CLI keeps the books.** Skills and agents will do the judgement with you. A deterministic CLI, which calls no model, checks, stores and places the units, so the format never depends on a model getting it right.
-- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and check. Implement links each unit to its code and tests; check finds where code and record drifted apart. *(Planned: both are still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43) and [#44](https://github.com/dima-lurie/blueprint/issues/44).)*
+- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests, wording or cited units changed, and blocks the merge until none of them is stale. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
 
 ## How it compares
 
@@ -53,8 +53,8 @@ Blueprint beside four well-known tools for spec-driven development, as their own
 | | Today | Planned |
 | --- | --- | --- |
 | **The record's format** | The CLI stores units and records, and refuses a unit that does not fit. It reports the topics a record has not covered. No model is involved. | No change |
-| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when its code, a test or the unit itself changes. The model judges whether the tests prove the unit. |
-| **Sync after a change** | Nothing. | Starts from what changed in version control and runs both ways, code to record and record to code. Not designed yet ([#211](https://github.com/dima-lurie/blueprint/issues/211)). |
+| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when its code, a test, the unit itself or a unit it cites changes. The model judges whether the tests prove the unit. |
+| **Sync after a change** | Nothing. | Just before the merge, judges each unit the CLI's check reports stale and brings the record up to date, raising with the user what it is unsure of. Designed; its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211). |
 
 ### The four tools
 
@@ -81,7 +81,7 @@ None of the four, as their docs describe them, has in its core a sync that start
 
 - **One way to record a decision:** a unit of one of three kinds (decision, constraint, rejected approach), each with a why, within length limits, under a closed list of topics.
 - **Decisions only:** a record never describes how the code works, and holds only the current state; git holds the history.
-- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and check, one skill each.
+- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and sync, one skill each.
 - **A strict CLI:** it refuses a unit that does not fit, rather than storing it with a warning.
 - **One pull request:** a record change and its code land together, so a large design makes a large pull request.
 - **Claude Code only,** on macOS and Linux.
@@ -95,7 +95,7 @@ It is not for you if you want your own spec format or process, another agent or 
 | [`plugin/`](plugin/) | What a user installs: the manifest, the `blueprint` launcher and the CLI, a Python program | Yes |
 | [`blueprint/`](blueprint/) | Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component | No |
 | [`agent-contracts/`](agent-contracts/) | The rules the agents working on this repo follow, each with its why and what enforces it | No |
-| [`scripts/`](scripts/), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | The steps of working on an issue and of a release, the checks, and the tests | No |
+| [`tend`](tend), [`Makefile`](Makefile), [`scripts/`](scripts/), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | `tend`, the repo's own CLI, which `make setup` puts on the PATH, the steps of working on an issue and of a release, the checks, and the tests | No |
 
 - Read the records as text: `plugin/bin/blueprint record show blueprint --format text | jq -r .text` (needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/)).
 - An agent that works on the repo starts from [`CLAUDE.md`](CLAUDE.md), which loads the contracts.

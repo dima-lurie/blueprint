@@ -4,11 +4,10 @@
   "types": [
     "code"
   ],
-  "status": "planned",
   "schema_version": 1,
   "next_number": {
-    "D": 9,
+    "D": 22,
     "C": 1,
-    "R": 6
+    "R": 10
   }
 }

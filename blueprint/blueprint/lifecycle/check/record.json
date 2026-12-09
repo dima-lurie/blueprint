@@ -4,7 +4,6 @@
   "types": [
     "skill"
   ],
-  "status": "planned",
   "schema_version": 1,
   "next_number": {
     "D": 5,

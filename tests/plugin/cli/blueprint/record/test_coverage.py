@@ -179,7 +179,16 @@ def test_the_text_form_names_what_is_misplaced_and_a_faulty_outline_in_fields(re
     outline_file(repo).write_text("[]")
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"status", "record", "folder", "text", "misplaced", "faulty_outline", "hint", "next"}
+    assert set(reply) == {
+        "status",
+        "record",
+        "folder",
+        "text",
+        "misplaced",
+        "faulty_outline",
+        "hint",
+        "next",
+    }
 
 
 @pytest.mark.parametrize(

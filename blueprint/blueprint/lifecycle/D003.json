@@ -1,7 +1,7 @@
 {
   "id": "D003.01",
   "title": "Around the lifecycle are the user, the CLI and git",
-  "statement": "The user approves the design and starts each step. The CLI is called by every skill and agent for what it keeps. Git and its pull requests are where a record change and its code land and are reviewed.",
+  "statement": "The user approves the design, except a revision sync applies on its own, and starts each step but sync, which the stale check starts by refusing a ready pull request. The CLI is called by every skill and agent. Pull requests are where a record change and its code land and are reviewed.",
   "why": "Each of these is a hand-off the lifecycle depends on and does not own.",
   "topic": "scope",
   "section": "context"

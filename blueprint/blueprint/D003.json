@@ -1,7 +1,7 @@
 {
   "id": "D003.01",
   "title": "A design goes through four steps, with one skill per step",
-  "statement": "The steps are design, build, implement and check, in that order. Each step is a skill, with its own structure and instructions.",
+  "statement": "The steps are design, build, implement and sync, in that order. Each step is a skill, with its own structure and instructions.",
   "why": "A session then holds the work of one step. The order follows architecture decision records, where the decision is written before the code.",
   "topic": "purpose"
 }

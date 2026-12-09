@@ -1,0 +1,88 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""The repo's own CLI, tend (agent-contracts/env.md E2): `tend <noun> <verb>`, each noun sent to the script behind it.
+
+    tend                          lists the commands
+    tend issue <verb> ...         scripts/issue.py (E4, E5)
+    tend release prepare|publish  scripts/release.py (E8)
+
+Run through the launcher `tend` at the repo root; `make setup` puts it on the PATH, and until then `./tend`
+from the repo root does the same.
+
+Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
+"""
+
+import json
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import issue
+import release
+
+COMMANDS = {
+    "issue": [
+        "start <n> <slug>",
+        "status <n>",
+        "claim <n> [--force]",
+        "next",
+        "list",
+        "ready <n>",
+        "draft <n>",
+        "finish <n> [--not-planned]",
+    ],
+    "release": ["prepare [--level patch|minor|major]", "publish <commit> --before <sha>"],
+}
+
+
+def listing() -> list[str]:
+    return [f"tend {noun} {verb}" for noun, verbs in COMMANDS.items() for verb in verbs]
+
+
+def usage(message: str) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "error": "usage",
+        "message": message,
+        "hint": "run tend with no arguments to list the commands",
+        "commands": listing(),
+    }
+
+
+def release_argv(verb: str, rest: list[str]) -> list[str] | None:
+    if verb == "publish":
+        return ["publish", *rest]
+    return rest if rest[:1] in ([], ["--level"]) else None  # prepare: release.py with no mode
+
+
+ROUTES: dict[str, Callable[[str, list[str], Path], dict[str, Any]]] = {
+    "issue": lambda verb, rest, cwd: issue.execute([verb, *rest], cwd),
+    "release": lambda verb, rest, cwd: (
+        release.execute(argv, cwd) if (argv := release_argv(verb, rest)) is not None else usage("unknown arguments")
+    ),
+}
+
+
+def execute(argv: list[str], cwd: Path) -> dict[str, Any]:
+    match argv:
+        case []:
+            return {"ok": True, "commands": listing()}
+        case [noun, verb, *rest] if verb in {v.split()[0] for v in COMMANDS.get(noun, [])}:
+            return ROUTES[noun](verb, rest, cwd)
+        case [noun, *_] if noun in COMMANDS:
+            return usage(f"tend {noun} has no such verb")
+        case _:
+            return usage(f"no such command: tend {' '.join(argv)}")
+
+
+def main() -> int:
+    result = execute(sys.argv[1:], Path.cwd())
+    sys.stdout.write(json.dumps(result, indent=2) + "\n")
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

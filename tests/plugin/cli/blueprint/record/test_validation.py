@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+from blueprint.record.state import RecordState
+
 from tests.plugin.cli.blueprint.support import (
     AUTH,
     NO_DATA,
@@ -53,9 +55,8 @@ def test_a_new_planned_record_is_valid(repo, auth, cli):
     assert (reply["folder"], reply["valid"], reply["issues"]) == (str(repo / "blueprint" / "auth"), True, [])
 
 
-def test_a_built_record_that_covers_its_outline_is_valid(repo, auth, cli):
+def test_a_built_record_that_covers_its_outline_is_valid(repo, auth, cli, built):
     cover_all(cli)
-    edit_record(repo, status="built")
     assert issues(cli) == []
 
 
@@ -65,9 +66,11 @@ def test_a_valid_unit_file_written_by_hand_passes(repo, auth, cli):
     assert issues(cli) == []
 
 
-def test_a_built_record_names_each_place_nothing_covers_and_a_planned_one_none(repo, auth, cli):
-    edit_record(repo, status="built")
+def test_a_built_record_names_each_place_nothing_covers_and_a_planned_one_none(repo, auth, cli, monkeypatch):
     outline_file(repo).write_text(json.dumps({"not_applicable": [NO_DATA]}))
+    assert issues(cli) == []
+
+    monkeypatch.setattr("blueprint.record.state.computed", lambda counts: RecordState.BUILT)
     found = issues(cli)
     assert kinds(found) == ["coverage"] * 4
     assert [issue["problem"].split(",")[0] for issue in found] == [
@@ -80,15 +83,18 @@ def test_a_built_record_names_each_place_nothing_covers_and_a_planned_one_none(r
     assert "outline revise auth" in found[0]["fix"]
     assert "file" not in found[0]
 
-    edit_record(repo, status="planned")
-    assert issues(cli) == []
+    monkeypatch.setattr("blueprint.record.state.computed", lambda counts: RecordState.PARTLY_BUILT)
+    assert kinds(issues(cli)) == ["coverage"] * 4
 
 
 @pytest.mark.parametrize(
     ("text", "named"),
     [
         ("{", "is not valid JSON"),
-        (json.dumps(AUTH | {"schema_version": 1, "next_number": {"D": 1, "C": 1, "R": 1}, "status": "done"}), "status"),
+        (
+            json.dumps(AUTH | {"schema_version": 1, "next_number": {"D": 1, "C": 1, "R": 1}, "status": "planned"}),
+            "status",
+        ),
         (json.dumps(AUTH | {"schema_version": 1, "next_number": {"D": 1, "C": 1, "R": 1}, "short_name": "b"}), "'b'"),
     ],
 )
@@ -217,8 +223,8 @@ def test_a_misplaced_unit_is_an_issue_with_the_problem_and_fix_of_record_show(re
     assert issue["problem"] == "data is marked not applicable"
 
 
-def test_a_faulty_outline_is_an_issue_and_hides_places_and_coverage(repo, auth, cli):
-    edit_record(repo, status="built", next_number={"D": 2, "C": 1, "R": 1})
+def test_a_faulty_outline_is_an_issue_and_hides_places_and_coverage(repo, auth, cli, built):
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
     add_unit(repo, "D001", topic="interface", section="retries")
     outline_file(repo).write_text(json.dumps({"declared_sections": [{"topic": "flow", "section": "x"}]}))
     [issue] = issues(cli)
@@ -228,8 +234,7 @@ def test_a_faulty_outline_is_an_issue_and_hides_places_and_coverage(repo, auth, 
     assert "places and the coverage were not checked" in issue["fix"]
 
 
-def test_every_fault_of_a_record_is_in_one_reply_in_a_fixed_order(repo, auth, cli):
-    edit_record(repo, status="built")
+def test_every_fault_of_a_record_is_in_one_reply_in_a_fixed_order(repo, auth, cli, built):
     add_unit(repo, "D001", topic="flow")
     add_unit(repo, "D002", title="")
     add_unit(repo, "C001", of="C005")
