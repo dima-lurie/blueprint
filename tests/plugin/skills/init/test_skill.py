@@ -1,0 +1,46 @@
+import json
+import re
+from pathlib import Path
+
+from blueprint.cli.index import COMMANDS
+from blueprint.cli.main import main
+
+SKILL = Path(__file__).parents[4] / "plugin" / "skills" / "init" / "SKILL.md"
+
+
+def frontmatter() -> dict[str, str]:
+    text = SKILL.read_text(encoding="utf-8")
+    match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+    assert match
+    return dict(line.split(": ", 1) for line in match.group(1).splitlines())
+
+
+def test_the_skill_is_named_after_its_folder_and_says_when_to_use_it():
+    fields = frontmatter()
+    assert fields["name"] == SKILL.parent.name
+    assert "blueprint tree init" in fields["description"]
+    assert len(fields["description"]) <= 1536  # Claude Code cuts a longer one in its listing
+
+
+def test_every_command_the_skill_names_exists():
+    named = set(re.findall(r"blueprint ([a-z]+) ([a-z]+)", SKILL.read_text(encoding="utf-8")))
+    assert {("tree", "init"), ("record", "create"), ("record", "validate")} <= named
+    assert named <= set(COMMANDS)
+
+
+def examples() -> list[tuple[list[str], dict]]:
+    """Each command the skill shows with JSON on standard input, with that JSON."""
+    text = SKILL.read_text(encoding="utf-8")
+    found = re.findall(r"blueprint ([a-z]+ [a-z]+(?: --[a-z]+ [a-z-]+)?) <<'EOF'\n(.*?)\nEOF", text, re.DOTALL)
+    return [(command.split(), json.loads(body)) for command, body in found]
+
+
+def test_the_skills_examples_set_up_a_valid_tree_in_an_empty_repository(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".git").mkdir()
+    monkeypatch.chdir(tmp_path)
+    steps = examples()
+    assert [argv[:2] for argv, _ in steps] == [["tree", "init"], ["record", "create"]]
+    for argv, body in steps:
+        monkeypatch.setattr("sys.stdin.read", lambda body=body: json.dumps(body))
+        assert main(argv) == 0, capsys.readouterr().out
+    assert main(["record", "validate"]) == 0
