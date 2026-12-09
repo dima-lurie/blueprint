@@ -1,16 +1,12 @@
 # The dev environment (agent-contracts/core.md E2, gate.md C4). The repo's commands run through caliper, not make.
-#   make setup   once per clone, and again when .caliper.toml pins another version: installs the caliper that
-#                .caliper.toml pins, as a uv tool, and points git at .githooks/. A step that fails stops it, saying which.
+#   make setup   once per clone: points git at .githooks/, and says how to get caliper, which the Claude Code plugin
+#                runs at the version .caliper.toml pins. It installs nothing: a caliper installed as a uv tool would
+#                come first on the PATH and run one version for every repo.
 
 .PHONY: setup
 setup:
-	@fail() { echo "make setup failed: $$1" >&2; exit 1; }; \
-	command -v uv >/dev/null 2>&1 || fail "uv is not installed: install it (https://docs.astral.sh/uv/), then rerun"; \
-	version=$$(uv run --no-project python -c 'import tomllib; print(tomllib.load(open(".caliper.toml", "rb"))["caliper"]["version"])') \
-	  || fail "could not read [caliper] version from .caliper.toml"; \
-	uv tool install --force "git+https://github.com/dima-lurie/caliper@caliper--v$$version" \
-	  || fail "could not install caliper $$version"; \
-	command -v caliper >/dev/null 2>&1 || echo "caliper is installed but not on the PATH: run uv tool update-shell, then open a new shell"; \
-	echo "caliper: $$version installed"; \
-	git config core.hooksPath .githooks || fail "could not point git at .githooks/"; \
-	echo "git: hooks in .githooks/"
+	@git config core.hooksPath .githooks || { echo "make setup failed: could not point git at .githooks/" >&2; exit 1; }
+	@echo "git: hooks in .githooks/"
+	@command -v uv >/dev/null 2>&1 || echo "uv is not installed: install it (https://docs.astral.sh/uv/); the hooks need it"
+	@echo "caliper: install the Claude Code plugin (/plugin marketplace add dima-lurie/workbench, then /plugin install caliper@workbench),"
+	@echo "         or run the pinned release with uvx --from git+https://github.com/dima-lurie/caliper@caliper--v<pin> caliper"

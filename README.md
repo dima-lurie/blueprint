@@ -100,7 +100,7 @@ It is not for you if you want your own spec format or process, another agent or 
 | [`plugin/`](plugin/) | What a user installs: the manifest, the `blueprint` launcher and the CLI, a Python program | Yes |
 | [`blueprint/`](blueprint/) | Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component | No |
 | [`agent-contracts/`](agent-contracts/) | The rules the agents working on this repo follow, each with its why and what enforces it | No |
-| [`.caliper.toml`](.caliper.toml), [`Makefile`](Makefile), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins, which `make setup` installs; most of `.githooks/` and `.github/` is written by `caliper repo setup`. The tests | No |
+| [`.caliper.toml`](.caliper.toml), [`Makefile`](Makefile), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins, which the caliper plugin runs; `make setup` points git at the hooks; most of `.githooks/` and `.github/` is written by `caliper repo setup`. The tests | No |
 
 - Read the records as text: `plugin/bin/blueprint record show blueprint --format text | jq -r .text` (needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/)).
 - An agent that works on the repo starts from [`CLAUDE.md`](CLAUDE.md), which loads the contracts.
