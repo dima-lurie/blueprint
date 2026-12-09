@@ -1,8 +1,10 @@
 # GitHub cannot limit an issue form to some people, so anyone can pick any form. An outsider comes in through Proposal
 # or Bug report, the two forms open to anyone (CONTRIBUTING.md, issues #136, #286); every other form is the
-# maintainer's, whichever forms a repo adds (#343). When someone who is not a collaborator opens an issue with neither
-# label, this explains why, labels it a proposal in place of the labels it had, and closes it (issue #295). Nothing
-# from the issue reaches the shell: only its number and labels.
+# maintainer's, whichever forms a repo adds (#343). When someone who is not a collaborator opens an issue through a
+# form other than those two (it has labels, but neither of theirs), this explains why, labels it a proposal in place
+# of the labels it had, and closes it (issue #295). An issue with no label, opened without a form, is left alone.
+# A repo needs the labels proposal and bug for its two open forms. Nothing from the issue reaches the shell: only
+# its number and labels.
 name: Outsider forms
 
 on:
@@ -15,6 +17,7 @@ jobs:
   close:
     if: >-
       !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+      && toJSON(github.event.issue.labels) != '[]'
       && !contains(github.event.issue.labels.*.name, 'proposal') && !contains(github.event.issue.labels.*.name, 'bug')
     runs-on: ubuntu-latest
     # Comment on, label and close an issue. Nothing else.
@@ -28,11 +31,9 @@ jobs:
     steps:
       - name: label as a proposal, close, comment
         run: |
-          # Remove the labels it has, which its form set; removing one it does not have fails, and an issue opened
-          # through the API may have none.
+          # Remove the labels it has, which its form set: removing one it does not have fails.
           remove=$(jq -r 'join(",")' <<<"$LABELS")
-          if [ -n "$remove" ]; then gh issue edit "$NUMBER" --remove-label "$remove"; fi
-          gh issue edit "$NUMBER" --add-label proposal
+          gh issue edit "$NUMBER" --add-label proposal --remove-label "$remove"
           gh issue close "$NUMBER" --reason "not planned"
           # The comment last, so it never says the issue is labelled and closed when it is not.
           gh issue comment "$NUMBER" --body "Thank you for opening this. The form you used is for the maintainer's own issues, so this one is labelled as a proposal and closed. To suggest something, open a [Proposal](https://github.com/$GH_REPO/issues/new?template=proposal.yml); to report a problem, a [Bug report](https://github.com/$GH_REPO/issues/new?template=bug.yml). See [CONTRIBUTING.md](https://github.com/$GH_REPO/blob/main/CONTRIBUTING.md)."

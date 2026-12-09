@@ -6,7 +6,7 @@ Proposals are welcome: open an issue with the **Proposal** form, and say what yo
 
 Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-To report a bug, open an issue with the **Bug report** form: what you ran, what it answered, what you expected, and the version. The author reads every bug report and replies on it.
+To report a bug, open an issue with the **Bug report** form: what you ran, what the project answered, what you expected, and the version. The author reads every bug report and replies on it.
 
 To report a security vulnerability, follow [SECURITY.md](SECURITY.md) and report it privately, never in a Proposal or a Bug report.
 
