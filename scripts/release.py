@@ -4,8 +4,8 @@
 # ///
 """Make a release of the plugin (agent-contracts/env.md E8).
 
-    uv run scripts/release.py [--level patch|minor|major]
-    uv run scripts/release.py publish <commit> --before <sha>
+    dev release prepare [--level patch|minor|major]
+    dev release publish <commit> --before <sha>
 
 With no mode, it opens the release PR, run on the user's machine when the user asks for a release: it
 computes the next version from the PR titles on main since the last tag `blueprint--v*` (`fix` patch,
@@ -49,11 +49,11 @@ FIRST = (Type.FEAT, Type.FIX)
 GROUPS = [*FIRST, *(t for t in Type if t not in FIRST)]
 OTHER = "other"
 USAGE = (
-    "Run `uv run scripts/release.py` to open the release PR, with `--level patch|minor|major` to choose the "
-    "step; or `uv run scripts/release.py publish <commit> --before <sha>`, each a full commit id."
+    "Run `dev release prepare` to open the release PR, with `--level patch|minor|major` to choose the "
+    "step; or `dev release publish <commit> --before <sha>`, each a full commit id."
 )
 RERUN = "Rerunning the workflow is harmless once that is fixed."
-AGAIN = "Running `uv run scripts/release.py` again finishes what this run started."
+AGAIN = "Running `dev release prepare` again finishes what this run started."
 PROJECT_TITLE = "Blueprint"
 TESTS_WORKFLOW = "tests.yml"
 # A run of the tests takes one to two minutes; the rest is room for GitHub's queue of runners.
@@ -496,7 +496,7 @@ def make_plan(repo: Repo, main: str, chosen: Level | None) -> Plan:
 
 
 def level_needed(previous: str | None) -> RefusalError:
-    choose = "Ask the user which level, then run `uv run scripts/release.py --level <patch|minor|major>`"
+    choose = "Ask the user which level, then run `dev release prepare --level <patch|minor|major>`"
     if previous is None:
         return RefusalError(
             ErrorCode.LEVEL_NEEDED,
@@ -556,7 +556,7 @@ def describe(plan: Plan) -> str:
 
 def issue_body(plan: Plan) -> str:
     return (
-        f"### What and why\n\n{describe(plan)} Made by `uv run scripts/release.py` when the user asked for a "
+        f"### What and why\n\n{describe(plan)} Made by `dev release prepare` when the user asked for a "
         f"release (E8); its PR changes the version line in `{MANIFEST}` alone.\n"
     )
 
@@ -632,13 +632,13 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
         raise RefusalError(
             ErrorCode.IN_WORKFLOW,
             "This runs in a GitHub workflow; a PR opened with a workflow's token starts no checks.",
-            "Run `uv run scripts/release.py` on the user's machine, logged in to gh as the user.",
+            "Run `dev release prepare` on the user's machine, logged in to gh as the user.",
         )
     if issue.this_session() is None:  # the release's issue is claimed for this session, after it is filed
         raise issue.RefusalError(
             issue.ErrorCode.NO_SESSION,
             "CLAUDE_CODE_SESSION_ID is not set: the release's issue is claimed for the session running this.",
-            hint="Run `uv run scripts/release.py` from a Claude Code session.",
+            hint="Run `dev release prepare` from a Claude Code session.",
         )
     starter = issue.Repo.at(cwd)
     repo = Repo(starter.main_dir)

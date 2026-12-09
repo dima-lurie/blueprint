@@ -324,7 +324,7 @@ def judge_version(gh: GitHub, n: int, subject: Subject | None, files: list[str])
         ErrorCode.VERSION_CHANGE,
         message,
         f"Put `version` back to {shown(old)} in a new commit. The version changes only in the release PR that "
-        "`uv run scripts/release.py` opens when the user asks for a release, titled `chore(release): <version>` (E8).",
+        "`dev release prepare` opens when the user asks for a release, titled `chore(release): <version>` (E8).",
     )
 
 
