@@ -2,5 +2,5 @@
   "name": "blueprint",
   "version": "0.4.0",
   "license": "Apache-2.0",
-  "description": "A unified design-record system: design, build, implement and check, with one record for what a system should do and why."
+  "description": "A unified design-record system: design, build, implement and sync, with one record for what a system should do and why."
 }
