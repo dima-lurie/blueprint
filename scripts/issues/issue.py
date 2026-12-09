@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Start or finish work on an issue (agent-contracts/env.md E4), and hand its PR to the user (E5).
+"""Start or finish work on an issue (agent-contracts/issues.md E4), and hand its PR to the user (E5).
 
     tend issue start <n> <slug>
     tend issue status <n>

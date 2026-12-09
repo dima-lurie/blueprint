@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""The repo's own settings for the Python gate (agent-contracts/code.md C4): the table `[gate]` in .tend.toml.
+"""The repo's own settings for the Python gate (agent-contracts/gate.md C4): the table `[gate]` in .tend.toml.
 
     uv run scripts/gate/gate.py unset
 

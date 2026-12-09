@@ -6,9 +6,17 @@ A unified design-record system, shipped as a Claude Code plugin. Repo: https://g
 
 Agent contracts are numbered rules with a why, each between the agent and one counterpart. They add to the agent's usual way of working and to any personal configuration it runs with, and win where they disagree. Where a rule departs from a practice the agent might otherwise follow, its **Departs from:** line names it.
 
+Blueprint's own rules (the plugin and its records):
+
 @agent-contracts/code.md
-@agent-contracts/env.md
-@agent-contracts/user.md
+
+The rules of the repo's tooling, one file for each piece of it, and the agreements between agent and user:
+
+@agent-contracts/core.md
+@agent-contracts/issues.md
+@agent-contracts/releases.md
+@agent-contracts/gate.md
+@agent-contracts/agreements.md
 
 Read on demand:
-- `agent-contracts/issues.md` — before filing or editing an issue.
+- `agent-contracts/issue-forms.md` — before filing or editing an issue.

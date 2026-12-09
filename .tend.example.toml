@@ -1,6 +1,6 @@
 # An example .tend.toml: every table and key tend reads, each with what it means and what to write.
 # Copy it to .tend.toml at the root of a repo and fill it in. tend refuses a table or key it does not know, a
-# missing key, and a value of the wrong kind, and names the key it refuses (agent-contracts/env.md E2).
+# missing key, and a value of the wrong kind, and names the key it refuses (agent-contracts/core.md E2).
 
 # The facts several pieces of the tooling read.
 [repo]
@@ -22,7 +22,7 @@ paths = ["src", "pyproject.toml"]
 # on a change to this file, so its path filter names the file too.
 version = { file = "pyproject.toml", key = "project.version" }
 
-# The Python gate's own settings: read by scripts/gate/gate.py for .githooks/pytest (agent-contracts/code.md C4).
+# The Python gate's own settings: read by scripts/gate/gate.py for .githooks/pytest (agent-contracts/gate.md C4).
 [gate]
 # Environment variables of the repo's own that the tests must not see, cleared before them, such as one that turns
 # on a test meant to run by hand only. Each is a plain name: letters, digits and `_`. An empty list clears none.
