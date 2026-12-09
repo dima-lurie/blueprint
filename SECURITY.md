@@ -9,7 +9,7 @@ If the button is missing or the form refuses you, email [dimalurie@gmail.com](ma
 ## What is covered
 
 - The plugin, the folder [`plugin/`](https://github.com/dima-lurie/blueprint/tree/main/plugin): what a user installs, which today is the `blueprint` launcher and its command-line tool.
-- What builds and publishes it: the workflows in [`.github/`](https://github.com/dima-lurie/blueprint/tree/main/.github), the release step of [caliper](https://github.com/dima-lurie/caliper), at the version [`.caliper.toml`](https://github.com/dima-lurie/blueprint/blob/main/.caliper.toml) pins, and its entry in the marketplace, [dima-lurie/claude-plugins](https://github.com/dima-lurie/claude-plugins). A flaw there can reach what users install.
+- What builds and publishes it: the workflows in [`.github/`](https://github.com/dima-lurie/blueprint/tree/main/.github), the release step of [caliper](https://github.com/dima-lurie/caliper), at the version [`.caliper.toml`](https://github.com/dima-lurie/blueprint/blob/main/.caliper.toml) pins, and its entry in the marketplace, [dima-lurie/toolbox](https://github.com/dima-lurie/toolbox). A flaw there can reach what users install.
 
 A flaw in the latest release, or on `main` before it is released, is looked at, and a fix ships in a new release; an older release is not patched.
 
