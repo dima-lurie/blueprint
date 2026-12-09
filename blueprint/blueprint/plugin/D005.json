@@ -1,0 +1,7 @@
+{
+  "id": "D005.01",
+  "title": "Each session start warns when what Blueprint needs is missing",
+  "statement": "At the start of every session, a resumed, cleared or forked one included, the plugin checks that uv is installed and that the system is macOS or Linux. When one is not, it shows the user one note with a fix for each, and tells Claude the same; when both hold, it says nothing. The check never fails the session.",
+  "why": "Without uv the blueprint command cannot run at all, and the failure would come later, at the first command, with less to go on. A note only when something is wrong keeps a healthy session quiet. Like the other hooks, it needs only the shell and POSIX tools (R001).",
+  "topic": "interface"
+}
