@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Set up the Blueprint project board (agent-contracts/env.md E3): its fields, its views and its build order.
+"""Set up the repo's project board (agent-contracts/env.md E3): its fields, its views and its build order.
 
     tend project sync [--dry-run]
 
@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Any
 
 import issue
-from issue import OWNER, PROJECT, WRITERS
+import settings
+from issue import WRITERS
 
 PHASE_LABEL = "phase"
 PHASE_TITLE = re.compile(r"Phase (\d+): ")
@@ -254,8 +255,10 @@ mutation($project: ID!, $item: ID!, $after: ID) {
 
 
 class GitHub:
-    def __init__(self, repo_dir: Path) -> None:
+    def __init__(self, repo_dir: Path, repo: settings.RepoSettings) -> None:
         self.repo_dir = repo_dir
+        self.owner = repo.owner
+        self.project = repo.project
         self._name: str | None = None
 
     def _graphql(self, query: str, variables: dict[str, Any]) -> Any:
@@ -281,7 +284,7 @@ class GitHub:
         return self._name
 
     def board(self) -> Board:
-        p = self._graphql(PROJECT_QUERY, {"owner": OWNER, "number": int(PROJECT)})["user"]["projectV2"]
+        p = self._graphql(PROJECT_QUERY, {"owner": self.owner, "number": self.project})["user"]["projectV2"]
         fields = [f for f in p["fields"]["nodes"] if f]
         views = [
             LiveView(
@@ -291,7 +294,9 @@ class GitHub:
             )
             for v in p["views"]["nodes"]
         ]  # fmt: skip
-        nodes = self._pages(ITEMS_QUERY, ".data.user.projectV2.items.nodes[]", owner=OWNER, number=PROJECT)
+        nodes = self._pages(
+            ITEMS_QUERY, ".data.user.projectV2.items.nodes[]", owner=self.owner, number=str(self.project)
+        )
         name = self.repo_name()
         items = []
         for n in nodes:
@@ -450,8 +455,8 @@ def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
     if STATUS not in board.selects:
         raise RefusalError(
             ErrorCode.NO_STATUS_FIELD,
-            f"project {PROJECT} has no Status field",
-            hint="a new project has one; check the project number in scripts/issue.py",
+            f"project {gh.project} has no Status field",
+            hint="a new project has one; check repo.project in .tend.toml",
         )
     result: dict[str, Any] = {"dry_run": dry_run}
     ids_of = {view.name: field_ids(board, view) for view in VIEWS}  # every view is checked before anything is written
@@ -508,9 +513,8 @@ def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
     missing = unplanned_missing(phases, board.items)
     result["not_on_project"] = missing
     if missing:
-        manual.append(
-            f"add each to the project, then rerun: gh project item-add {PROJECT} --owner {OWNER} --url <issue url>"
-        )
+        add = f"gh project item-add {gh.project} --owner {gh.owner} --url <issue url>"
+        manual.append(f"add each to the project, then rerun: {add}")
     result["manual"] = manual
     return result
 
@@ -525,12 +529,14 @@ def dispatch(argv: list[str], gh: GitHub) -> dict[str, Any]:
 
 def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, Any]:
     try:
-        return {"ok": True, **dispatch(argv, gh or GitHub(cwd))}
+        return {"ok": True, **dispatch(argv, gh or GitHub(cwd, settings.load(cwd).repo))}
     except RefusalError as e:
         envelope: dict[str, Any] = {"ok": False, "error": e.code, "message": e.message}
         if e.hint:
             envelope["hint"] = e.hint
         return envelope
+    except settings.SettingsError as e:
+        return e.envelope()
     except issue.CommandFailedError as e:
         return {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e)}
     except KeyboardInterrupt:

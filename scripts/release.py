@@ -38,6 +38,7 @@ from typing import Any
 
 import commits
 import issue
+import settings
 from commits import MANIFEST, VERSION, Type
 
 TAG_PREFIX = "blueprint--v"
@@ -642,7 +643,7 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
         )
     starter = issue.Repo.at(cwd)
     repo = Repo(starter.main_dir)
-    gh = gh or GitHub(starter.main_dir)
+    gh = gh or GitHub(starter.main_dir, settings.load(cwd).repo)
     repo.git("fetch", "--quiet", "--tags", "origin")  # main and the tags as they are on GitHub now
     main = repo.git("rev-parse", "--verify", f"{MAIN}^{{commit}}").strip()
     plan = make_plan(repo, main, chosen)
@@ -678,7 +679,7 @@ def dispatch(argv: list[str], cwd: Path, gh: GitHub | None, clock: Clock | None)
         case ["publish", commit, "--before", before] if SHA.fullmatch(commit) and (
             SHA.fullmatch(before) or NO_COMMIT.fullmatch(before)
         ):
-            return publish(Repo(cwd), commit, before, gh or GitHub(cwd), clock or Clock())
+            return publish(Repo(cwd), commit, before, gh or GitHub(cwd, settings.load(cwd).repo), clock or Clock())
         case _:
             raise RefusalError(ErrorCode.USAGE, "Unknown arguments.", USAGE)
 
@@ -689,6 +690,8 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None, clock: Clock |
         return {"ok": True, **dispatch(argv, cwd, gh, clock)}
     except RefusalError as e:
         return {"ok": False, "error": e.code, "message": e.message, "hint": e.hint}
+    except settings.SettingsError as e:
+        return e.envelope()
     except issue.RefusalError as e:  # from starting the release's issue, as issue.py start refuses it
         return {"ok": False, "error": e.code, "message": e.message, "hint": e.hint or f"Read the message. {then}"}
     except (CommandFailedError, issue.CommandFailedError) as e:

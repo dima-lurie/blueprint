@@ -6,7 +6,15 @@ from pathlib import Path
 
 import pytest
 
+import settings
 from issue import PR, REVIEWED, Comment, GitHub, Issue, Phase
+
+SETTINGS = settings.RepoSettings("octocat", 7)
+
+
+def write_settings(folder: Path) -> None:
+    """A .tend.toml with SETTINGS, as a repo the scripts run in has."""
+    (folder / settings.FILE).write_text('[repo]\nowner = "octocat"\nproject = 7\n')
 
 
 def git(cwd: Path, *args: str) -> str:

@@ -23,7 +23,7 @@ from issue import (
     execute,
     run_steps,
 )
-from tests.scripts.support import FakeGitHub, FakePR, clear_git_variables, git
+from tests.scripts.support import SETTINGS, FakeGitHub, FakePR, clear_git_variables, git
 
 
 @dataclass
@@ -2047,7 +2047,7 @@ def test_github_marks_a_pr_reviewed_and_ready(monkeypatch: pytest.MonkeyPatch) -
             "run list": '[{"status": "completed"}, {"status": "in_progress"}]',
         },
     )
-    gh = GitHub(Path())
+    gh = GitHub(Path(), SETTINGS)
 
     assert gh.pr_head(12) == ("12-work", "f39d0b8")
     assert gh.labels_runs("f39d0b8") == ["completed", "in_progress"]
@@ -2081,7 +2081,7 @@ def test_github_reads_issue_and_pr_state(monkeypatch: pytest.MonkeyPatch) -> Non
             ]""",
         },
     )
-    gh = GitHub(Path())
+    gh = GitHub(Path(), SETTINGS)
 
     assert gh.issue_state(10) == ("OPEN", "")
     assert gh.open_prs_linked(10) == [27, 26]
@@ -2094,7 +2094,7 @@ def test_github_reads_prs_of_a_branch(monkeypatch: pytest.MonkeyPatch) -> None:
         {"pr list": '[{"headRefOid": "f39d0b8", "number": 12, "state": "MERGED"}]'},
     )
 
-    assert GitHub(Path()).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
+    assert GitHub(Path(), SETTINGS).prs_of_branch("5-x") == [PR(12, "MERGED", "f39d0b8")]
 
 
 PROJECT_OUTPUTS = {
@@ -2120,7 +2120,7 @@ def test_github_reads_and_writes_comments(monkeypatch: pytest.MonkeyPatch) -> No
             '{"author_association":"NONE","body":"x","id":12}\n'
         },
     )
-    gh = GitHub(Path())
+    gh = GitHub(Path(), SETTINGS)
 
     assert gh.comments(5) == [Comment(11, "first\nline", "OWNER"), Comment(12, "x", "NONE")]
     gh.add_comment(5, "hello")
@@ -2139,8 +2139,9 @@ def test_github_set_status_edits_the_issue_item(
 ) -> None:
     calls = recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
-    GitHub(Path()).set_status(10, "In Progress")
+    GitHub(Path(), SETTINGS).set_status(10, "In Progress")
 
+    assert calls[0][:6] == ["gh", "project", "field-list", "7", "--owner", "octocat"]  # the repo's settings
     assert calls[-1] == [
         "gh", "project", "item-edit", "--project-id", "P_1", "--id", "I_10",
         "--field-id", "F_status", "--single-select-option-id", "o_prog",
@@ -2153,7 +2154,7 @@ def test_github_set_status_refuses_an_issue_not_on_the_project(
     recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
     with pytest.raises(RefusalError) as e:
-        GitHub(Path()).set_status(99, "In Progress")
+        GitHub(Path(), SETTINGS).set_status(99, "In Progress")
     assert e.value.code == "not_on_project"
 
 
@@ -2163,7 +2164,7 @@ def test_github_set_status_names_a_missing_option(
     recorded_gh(monkeypatch, PROJECT_OUTPUTS)
 
     with pytest.raises(RuntimeError, match="no Status option 'Blocked'"):
-        GitHub(Path()).set_status(10, "Blocked")
+        GitHub(Path(), SETTINGS).set_status(10, "Blocked")
 
 
 def test_github_reads_open_phases_with_their_authors(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2175,7 +2176,7 @@ def test_github_reads_open_phases_with_their_authors(monkeypatch: pytest.MonkeyP
         },
     )
 
-    assert GitHub(Path()).open_phases() == [
+    assert GitHub(Path(), SETTINGS).open_phases() == [
         Phase(Issue(62, "OPEN", "Phase 2: Bootstrap"), "OWNER"),
         Phase(Issue(61, "OPEN", "Phase 1: Mine"), "NONE"),
     ]
@@ -2195,7 +2196,7 @@ def test_github_reads_open_issues_with_their_comments_in_one_query(monkeypatch: 
     lines = [issue_node(51, "Bootstrap", [(301, "a claim"), (302, "later")]), issue_node(52, "Other", [])]
     calls = recorded_gh(monkeypatch, {"api graphql": "\n".join(lines) + "\n"})
 
-    assert GitHub(Path()).open_issues_with_comments() == [
+    assert GitHub(Path(), SETTINGS).open_issues_with_comments() == [
         (Issue(51, "OPEN", "Bootstrap"), [Comment(301, "a claim", "OWNER"), Comment(302, "later", "OWNER")]),
         (Issue(52, "OPEN", "Other"), []),
     ]
@@ -2215,7 +2216,7 @@ def test_github_reads_all_comments_of_an_issue_with_more_than_one_page(monkeypat
         },
     )
 
-    assert GitHub(Path()).open_issues_with_comments() == [
+    assert GitHub(Path(), SETTINGS).open_issues_with_comments() == [
         (Issue(51, "OPEN", "Long"), [Comment(301, "a claim", "OWNER"), Comment(399, "the last", "OWNER")])
     ]
     assert calls[1][:4] == ["gh", "api", "--paginate", "repos/{owner}/{repo}/issues/51/comments"]
@@ -2235,21 +2236,24 @@ def test_github_reads_sub_issues_in_order(monkeypatch: pytest.MonkeyPatch) -> No
         },
     )
 
-    assert GitHub(Path()).sub_issues(61) == [Issue(45, "CLOSED", "Record core 1"), Issue(46, "OPEN", "Record core 2")]
+    assert GitHub(Path(), SETTINGS).sub_issues(61) == [
+        Issue(45, "CLOSED", "Record core 1"),
+        Issue(46, "OPEN", "Record core 2"),
+    ]
     assert calls[0] == ["gh", "issue", "view", "61", "--json", "subIssues"]
 
 
 def test_github_reads_the_parent(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = recorded_gh(monkeypatch, {"issue view": f'{{"parent": {node(61, "OPEN", "Phase 1: Record core")}}}'})
 
-    assert GitHub(Path()).parent(47) == Issue(61, "OPEN", "Phase 1: Record core")
+    assert GitHub(Path(), SETTINGS).parent(47) == Issue(61, "OPEN", "Phase 1: Record core")
     assert calls[0] == ["gh", "issue", "view", "47", "--json", "parent"]
 
 
 def test_github_reads_no_parent(monkeypatch: pytest.MonkeyPatch) -> None:
     recorded_gh(monkeypatch, {"issue view": '{"parent": null}'})
 
-    assert GitHub(Path()).parent(47) is None
+    assert GitHub(Path(), SETTINGS).parent(47) is None
 
 
 def test_github_reads_blockers(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2258,7 +2262,7 @@ def test_github_reads_blockers(monkeypatch: pytest.MonkeyPatch) -> None:
         {"issue view": f"""{{"blockedBy": {{"nodes": [{node(46, "OPEN", "Record core 2")}], "totalCount": 1}}}}"""},
     )
 
-    assert GitHub(Path()).blockers(47) == [Issue(46, "OPEN", "Record core 2")]
+    assert GitHub(Path(), SETTINGS).blockers(47) == [Issue(46, "OPEN", "Record core 2")]
     assert calls[0] == ["gh", "issue", "view", "47", "--json", "blockedBy"]
 
 
@@ -2269,7 +2273,7 @@ def test_github_refuses_a_list_gh_cut_short(monkeypatch: pytest.MonkeyPatch) -> 
     )
 
     with pytest.raises(RuntimeError, match="51 blockedBy, more than gh returned"):
-        GitHub(Path()).blockers(47)
+        GitHub(Path(), SETTINGS).blockers(47)
 
 
 def logging_step(name: str, *, refuse: bool = False, fail: bool = False) -> Step[list[str]]:
@@ -2323,3 +2327,14 @@ def test_a_step_may_have_only_a_check_or_only_an_apply() -> None:
     run_steps(steps, log)
 
     assert log == ["check", "check a", "apply a", "apply"]
+
+
+def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    (tmp_path / ".tend.toml").write_text('[repo]\nowner = "octocat"\n')
+
+    reply = execute(["status", "1"], tmp_path)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "bad_settings"
+    assert reply["field"] == "repo.project"
