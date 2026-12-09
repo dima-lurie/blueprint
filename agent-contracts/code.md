@@ -1,6 +1,6 @@
-# Contract: agent ↔ code
+# Contract: agent ↔ code (Blueprint)
 
-Architecture, conventions, how to test, and what "done" means. Each rule: claim, why, and how it is enforced.
+Blueprint's own architecture, conventions and how its plugin is tested. The tooling's rules are in the other files here, by piece. Each rule: claim, why, and how it is enforced.
 
 ## C1. The plugin is the `plugin/` folder; everything else is repo tooling
 
@@ -32,26 +32,9 @@ Architecture, conventions, how to test, and what "done" means. Each rule: claim,
 - **Why:** the reply is the contract the skills depend on; the internals are free to change.
 - **Enforced by:** the check `tests` (E2) runs pytest; `tests/plugin/cli/blueprint/cli/test_main.py` runs every registered command with an unknown flag. That each command has its tests for an extra argument and a repeat, and running the live test — nothing (judgement).
 
-## C4. Done means ruff, ty, pytest and coverage pass in CI; ruff and ty also run on each commit
-
-- The configuration of ruff, ty, pytest and coverage lives in `pyproject.toml` and nowhere else in the repo. `.python-version` sets the Python the tests run on (the oldest the repo supports) and `required-version` in `pyproject.toml` the uv; both are read locally and by CI.
-- `.githooks/pre-commit` runs `ruff format --check`, `ruff check` and `ty check`; `.githooks/commit-msg` checks the form of the commit message (E7); a push runs no check. `.githooks/pytest` runs pytest under coverage; it is not a hook: CI runs it, and so does a developer who runs the tests by hand. All three run each tool on the repo's config alone: they clear git's `GIT_*` variables, `PYTEST_ADDOPTS` and `COVERAGE_*`, `.githooks/pytest` also the repo's own variables that `[gate] unset` in `.tend.toml` names (`BLUEPRINT_LIVE` here), and point `XDG_CONFIG_HOME` at an empty folder, which hides user-level ruff, ty and uv config. `make setup` and `tend issue start` point git at `.githooks/`. CI runs `pre-commit` and `pytest` on each PR and again on each commit to `main`, on Linux (`ubuntu-latest`) only; macOS is checked by the author's own use, and Windows is not supported.
-- Coverage counts the lines of `plugin/cli/` and `scripts/` that the tests run, the scripts they start as processes with the tests' own Python included. The total must reach `fail_under` in `pyproject.toml`, and no source file may have statements of which none ran (`scripts/gate/uncovered.py`). A line no test can reach is marked `# pragma: no cover - <reason>`, as a deliberate exception is marked for ruff.
-- A finding is fixed, not silenced. A deliberate exception is a `# noqa: <RULE> - <reason>` on the line. A hook is never skipped with `--no-verify`.
-- **Why:** a check that runs differently on a laptop and in CI passes in one and fails in the other. The short checks run on each commit, so their findings arrive before the code is presented as finished; the tests take over a minute, so they run in CI only, and a failing test can arrive after it (the user's decision, retrospective of 2026-11-25, #97). `protect-main` does not require a PR to be up to date with `main`, so two PRs that each pass can break `main` together; the run on each commit to `main` shows it at once (#197). A total alone lets a new file that no test runs hide behind the others (#81).
-- **Enforced by:** the hooks locally, on a clone where `make setup` or `start` has run and a branch that has `.githooks/`; the check `tests`, required by `protect-main` on PRs. Its run on a commit to `main` blocks nothing; a failure shows on the run and on the README's badge. The minimum and the file at 0% — the check `tests`; `scripts/gate/uncovered.py` — `tests/scripts/gate/test_uncovered.py`. `[gate]` and the variables `.githooks/pytest` clears — `tests/scripts/gate/test_gate.py`. Fixing and not silencing, and not skipping a hook — nothing (judgement).
-
 ## C6. A change to the plugin updates Blueprint's records in the same PR
 
 - A PR that changes what the plugin does adds or revises the units of the records that describe it, anywhere in Blueprint's tree of records in `blueprint/`, in the same PR. A change no unit describes gets one; a unit the change makes untrue is revised.
 - A decision about the plugin is written to a record. A decision about the repo's tooling or the agent's way of working is a contract rule (U2), and the smaller choices of that work are kept in its issue (U4).
 - **Why:** Blueprint's records describe Blueprint, and are what it will be built from. The CLI's record was written after its code (#182, #184–#186), so its design was reviewed after it was built; a PR that skips the record widens that gap again. Until #166 a design log held the decisions the records could not hold yet; it is retired, so a record is the only home of a decision about the plugin.
 - **Enforced by:** nothing (judgement); the PR's review is where a missing unit is caught.
-
-## C7. A time is ISO-8601, to the second, with its zone; English is the only language
-
-- A time the code writes, stores or compares is ISO-8601, to the second, in UTC (`2026-12-04T09:13:51Z`). A time read in another form is converted to it first, never compared as text.
-- The code sets the form itself: a tool whose output depends on the locale or the time zone runs under `LC_ALL=C` and `TZ=UTC`.
-- English is the only language supported. That is an assumption, and it is not tested.
-- **Why:** in the review of PR 206, `ps` printed a process's start in the caller's language, so a running session read as dormant and could be taken over without `--force` (#98). One form, set by the code, leaves nothing to the machine it runs on.
-- **Enforced by:** nothing (judgement).

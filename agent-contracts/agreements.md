@@ -1,6 +1,6 @@
 # Contract: agent ↔ user
 
-Each rule: claim, why, and how it is enforced. Beside them, a message that explains, weighs options or asks for a decision opens with a short plain-language summary, before the detail.
+The working agreements between the agent and the user, and the conventions of any code it writes (C7), which no check enforces. Each rule: claim, why, and how it is enforced. Beside them, a message that explains, weighs options or asks for a decision opens with a short plain-language summary, before the detail.
 
 ## U1. Settled decisions are written to their home in the same turn
 
@@ -62,4 +62,12 @@ Each rule: claim, why, and how it is enforced. Beside them, a message that expla
 - A message raises at most one question or decision. Other open items wait in a queue and are raised in turn; a message does not list them again at its end.
 - The queue is one checklist comment on the issue being worked, which the agent edits as items are settled or added. Finished work is still reported in full. A review's findings, and U4's list of delegated decisions, are raised as one item.
 - **Why:** in #77, bundled questions left the marketplace name unanswered three times, and lists of open items repeated in each message pull the user's attention apart (retrospective of 2026-11-25). A queue on the issue is still there in the next session.
+- **Enforced by:** nothing (judgement).
+
+## C7. A time is ISO-8601, to the second, with its zone; English is the only language
+
+- A time the code writes, stores or compares is ISO-8601, to the second, in UTC (`2026-12-04T09:13:51Z`). A time read in another form is converted to it first, never compared as text.
+- The code sets the form itself: a tool whose output depends on the locale or the time zone runs under `LC_ALL=C` and `TZ=UTC`.
+- English is the only language supported. That is an assumption, and it is not tested.
+- **Why:** in the review of PR 206, `ps` printed a process's start in the caller's language, so a running session read as dormant and could be taken over without `--force` (#98). One form, set by the code, leaves nothing to the machine it runs on.
 - **Enforced by:** nothing (judgement).

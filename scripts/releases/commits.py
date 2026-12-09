@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Check that commit messages and PR titles are Conventional Commits (agent-contracts/env.md E7).
+"""Check that commit messages and PR titles are Conventional Commits (agent-contracts/releases.md E7).
 
     uv run scripts/releases/commits.py message <file>
     uv run scripts/releases/commits.py pr <number>

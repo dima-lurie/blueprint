@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["tomlkit>=0.15,<0.16"]
 # ///
-"""The repo's own CLI, tend (agent-contracts/env.md E2): `tend <noun> <verb>`, each noun sent to the script behind it.
+"""The repo's own CLI, tend (agent-contracts/core.md E2): `tend <noun> <verb>`, each noun sent to the script behind it.
 
     tend                          lists the commands
     tend issue <verb> ...         scripts/issues/issue.py (E4, E5)

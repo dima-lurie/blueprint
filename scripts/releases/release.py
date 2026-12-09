@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["tomlkit>=0.15,<0.16"]
 # ///
-"""Make a release of the project (agent-contracts/env.md E8), as `[release]` in .tend.toml describes it.
+"""Make a release of the project (agent-contracts/releases.md E8), as `[release]` in .tend.toml describes it.
 
     tend release prepare [--level patch|minor|major]
     tend release publish <commit> --before <sha>
