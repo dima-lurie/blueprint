@@ -2350,3 +2350,14 @@ def test_a_bad_argument_is_refused_before_the_settings_are_read(tmp_path: Path) 
     reply = execute(["status", "abc"], tmp_path)
 
     assert reply["error"] == "usage"
+
+
+def test_the_script_run_as_a_file_finds_the_other_pieces(tmp_path: Path) -> None:
+    # As finish's rerun starts it: only its own folder is on the path until it puts scripts/ there.
+    script = Path(__file__).parents[3] / "scripts" / "issues" / "issue.py"
+    result = subprocess.run(
+        [sys.executable, "-S", str(script), "nope"], cwd=tmp_path, check=False, capture_output=True, text=True
+    )
+
+    assert "Traceback" not in result.stderr
+    assert json.loads(result.stdout)["ok"] is False  # an envelope: every import resolved
