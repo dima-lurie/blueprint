@@ -24,4 +24,4 @@ Read on demand, before filing or editing an issue; extends `env.md`. Each rule: 
 - An issue filed for a planned phase uses its form's headings (I2), gets `--parent <phase>`, is moved to its place in the order, and gets its "blocked by" links. A phase filed from the CLI uses the Phase form's headings, `### Goal` and `### Done when`, and the label `phase`.
 - The `finish` of a phase's last open sub-issue closes the phase (E9).
 - **Why:** the order is decided once and anyone, a fresh session included, can read the next step from GitHub without asking.
-- **Enforced by:** nothing (judgement), except that an outsider's phase or claim is ignored — `tests/scripts/test_issue.py`.
+- **Enforced by:** nothing (judgement), except that an outsider's phase or claim is ignored — `tests/scripts/issues/test_issue.py`.

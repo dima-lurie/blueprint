@@ -32,9 +32,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import issue
-import settings
-from issue import WRITERS
+# Run as a file, a script has only its own folder on the path: the folder above it holds the pieces it imports.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from issues import issue
+from core import settings
+from issues.issue import WRITERS
 
 PHASE_LABEL = "phase"
 PHASE_TITLE = re.compile(r"Phase (\d+): ")
@@ -445,7 +448,7 @@ def field_ids(board: Board, view: View) -> list[str]:
         raise RefusalError(
             ErrorCode.UNKNOWN_FIELD,
             f"view {view.name!r} shows fields the project does not have: {', '.join(missing)}",
-            hint="add the field to the project, or remove it from VIEWS in scripts/project.py",
+            hint="add the field to the project, or remove it from VIEWS in scripts/issues/project.py",
         )
     return [board.fields[f] for f in view.fields]
 

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-import settings
-from issue import PR, REVIEWED, Comment, GitHub, Issue, Phase
+from core import settings
+from issues.issue import PR, REVIEWED, Comment, GitHub, Issue, Phase
 
 SETTINGS = settings.RepoSettings("octocat", 7)
 MANIFEST = "plugin/.claude-plugin/plugin.json"

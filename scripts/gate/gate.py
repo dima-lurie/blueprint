@@ -4,7 +4,7 @@
 # ///
 """The repo's own settings for the Python gate (agent-contracts/code.md C4): the table `[gate]` in .tend.toml.
 
-    uv run scripts/gate.py unset
+    uv run scripts/gate/gate.py unset
 
 `unset` names the environment variables of the repo's own that .githooks/pytest clears before the tests, beside
 the ones every repo's gate clears (git's GIT_*, PYTEST_ADDOPTS, COVERAGE_*), which .githooks/isolate.sh holds.
@@ -22,12 +22,15 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import settings
+# Run as a file, a script has only its own folder on the path: the folder above it holds the pieces it imports.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core import settings
 
 TABLE = "gate"
 # A name the shell can unset, and that .githooks/pytest can read out of this script's JSON as it is.
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-USAGE = "Run `uv run scripts/gate.py unset`."
+USAGE = "Run `uv run scripts/gate/gate.py unset`."
 
 
 class ErrorCode(StrEnum):
@@ -61,7 +64,7 @@ def execute(argv: list[str], cwd: Path | None = None) -> dict[str, Any]:
             "ok": False,
             "error": ErrorCode.INTERNAL,
             "message": f"{type(e).__name__}: {e}",
-            "hint": "This is a bug in scripts/gate.py.",
+            "hint": "This is a bug in scripts/gate/gate.py.",
         }
 
 

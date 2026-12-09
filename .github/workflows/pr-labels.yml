@@ -22,7 +22,7 @@ jobs:
     steps:
       # First, so a failure below cannot leave a stale label. Labels are read from the
       # event, but a run that starts late still removes a label re-added after its push:
-      # scripts/issue.py ready refuses until this run has finished (E5).
+      # scripts/issues/issue.py ready refuses until this run has finished (E5).
       - name: new commits remove pr:ai-reviewed
         if: github.event.action != 'opened' && contains(github.event.pull_request.labels.*.name, 'pr:ai-reviewed')
         run: gh pr edit "$PR" --remove-label pr:ai-reviewed

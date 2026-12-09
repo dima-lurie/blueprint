@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-import commits
-from commits import HOOK, Commit, CommandFailedError, GitHub, Type, execute
+from releases import commits
+from releases.commits import HOOK, Commit, CommandFailedError, GitHub, Type, execute
 from tests.scripts.support import MANIFEST, write_settings
 
-REPO = Path(__file__).parents[2]
+REPO = Path(__file__).parents[3]
 
 
 def check(tmp_path: Path, message: str) -> dict:
@@ -196,9 +196,13 @@ def git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """A git repo whose commits pass through this repo's commit-msg hook."""
-    (tmp_path / ".githooks").mkdir()
-    (tmp_path / "scripts").mkdir()
-    for name in (".githooks/commit-msg", ".githooks/isolate.sh", "scripts/commits.py", "scripts/settings.py"):
+    for name in (
+        ".githooks/commit-msg",
+        ".githooks/isolate.sh",
+        "scripts/releases/commits.py",
+        "scripts/core/settings.py",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / name, tmp_path / name)
     for args in (
         ["init", "-q", "-b", "main"],

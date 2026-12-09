@@ -1,17 +1,17 @@
 # The root of a repo that tend acts on, and the repo's settings for its tooling (agent-contracts/env.md E2).
-# tend, run from here or any folder below, runs this repo's scripts/tend.py. scripts/settings.py reads this file.
+# tend, run from here or any folder below, runs this repo's scripts/core/tend.py. scripts/core/settings.py reads this file.
 
 # The facts several pieces of the tooling read.
 [repo]
 owner = "dima-lurie"  # the account the GitHub Project belongs to
 project = 3  # the number of that Project, the board of E3
 
-# What the repo releases, read by scripts/commits.py and scripts/release.py (E7, E8).
+# What the repo releases, read by scripts/releases/commits.py and scripts/releases/release.py (E7, E8).
 [release]
 name = "blueprint"  # tags are blueprint--v<version>, releases are titled "blueprint <version>"
 paths = ["plugin"]  # the project: a feat or fix changes it, and a release needs a change in it
 version = { file = "plugin/.claude-plugin/plugin.json", key = "version" }  # .github/workflows/release.yml names the file too
 
-# The Python gate's own settings, read by scripts/gate.py (agent-contracts/code.md C4).
+# The Python gate's own settings, read by scripts/gate/gate.py (agent-contracts/code.md C4).
 [gate]
 unset = ["BLUEPRINT_LIVE"]  # the live Claude Code test runs by hand only (C3), never in .githooks/pytest or CI

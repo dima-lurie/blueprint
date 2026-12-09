@@ -3,7 +3,7 @@
 # then tags the commit <name>--v<version> (`[release] name`), fast-forwards the branch release to it (users
 # install from release), and creates the GitHub release, whose notes are the PR titles on main since the
 # previous tag; while the version's major is 0 it is a pre-release and never Latest (#198, #238).
-# scripts/release.py does the checks, the tag and the branch and gives the release's flags; this file adds the
+# scripts/releases/release.py does the checks, the tag and the branch and gives the release's flags; this file adds the
 # GitHub release. A rerun is harmless.
 # The path filter fires on any change to the version file; the script compares the version before and after.
 # A workflow cannot read .tend.toml, so the filter names the file again: keep it equal to `[release] version.file`.
@@ -49,7 +49,7 @@ jobs:
       # Waits for the tests first: once they fail or do not finish, it refuses before it writes, and a rerun
       # of this workflow after they pass makes the release.
       - name: wait for the tests, check, tag, fast-forward release
-        run: python3 scripts/release.py publish "$AFTER" --before "$BEFORE" | tee "$RUNNER_TEMP/release.json"
+        run: python3 scripts/releases/release.py publish "$AFTER" --before "$BEFORE" | tee "$RUNNER_TEMP/release.json"
       # Text from PR titles reaches gh only through a file and quoted variables, never as shell code.
       - name: create the GitHub release
         run: |

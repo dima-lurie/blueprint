@@ -1,6 +1,6 @@
 #!/bin/sh
 # tend: the way into a repo's own tooling (agent-contracts/env.md E2). From the folder it is run in, it walks up to
-# the first that holds .tend.toml, the repo tend acts on, and runs that repo's scripts/tend.py, so a worktree runs
+# the first that holds .tend.toml, the repo tend acts on, and runs that repo's scripts/core/tend.py, so a worktree runs
 # its own copy. With no .tend.toml above, or one above the root of the git repo it is run in (repos do not nest), it
 # refuses. `make setup` links it onto the PATH.
 refuse() {
@@ -25,17 +25,17 @@ top=$(cd -- "$here" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR git rev
   top=$(cd -- "$top" && pwd -P) && [ "$top" != "$root" ] &&
   refuse nested_repo "$top is a git repo inside $root, which holds the .tend.toml; tend does not act on nested repos." \
     "Run tend in a repo with .tend.toml at its own root."
-[ -f "$root/scripts/tend.py" ] || refuse no_repo "$root has .tend.toml but no scripts/tend.py." \
-  "Check out a branch of the repo that has scripts/tend.py."
+[ -f "$root/scripts/core/tend.py" ] || refuse no_repo "$root has .tend.toml but no scripts/core/tend.py." \
+  "Check out a branch of the repo that has scripts/core/tend.py."
 
 command -v uv >/dev/null 2>&1 ||
   refuse environment "uv is not installed or not on the path." \
     "Install uv (https://docs.astral.sh/uv/), then run the command again."
 # The CLI always prints its reply, so no output means it never got that far, whatever the exit status.
-reply=$(uv run --quiet "$root/scripts/tend.py" "$@")
+reply=$(uv run --quiet "$root/scripts/core/tend.py" "$@")
 status=$?
 [ -n "$reply" ] ||
   refuse environment "tend stopped without a reply (exit status $status)." \
-    "Read the error printed above: uv or Python failed before scripts/tend.py could answer."
+    "Read the error printed above: uv or Python failed before scripts/core/tend.py could answer."
 printf '%s\n' "$reply"
 exit "$status"

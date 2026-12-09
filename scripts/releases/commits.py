@@ -4,8 +4,8 @@
 # ///
 """Check that commit messages and PR titles are Conventional Commits (agent-contracts/env.md E7).
 
-    uv run scripts/commits.py message <file>
-    uv run scripts/commits.py pr <number>
+    uv run scripts/releases/commits.py message <file>
+    uv run scripts/releases/commits.py pr <number>
 
 `message` judges a commit message (the hook .githooks/commit-msg). `pr` judges a pull request
 through the GitHub API (the check .github/workflows/commit-format.yml): its title, its commits,
@@ -34,7 +34,10 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import settings
+# Run as a file, a script has only its own folder on the path: the folder above it holds the pieces it imports.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core import settings
 
 
 class Type(StrEnum):
@@ -73,7 +76,7 @@ MERGE = re.compile(r"Merge (branch|branches|tag|tags|commit|commits|remote-track
 HOOK = ".githooks/commit-msg"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 RELEASE_SCOPE = "release"
-USAGE = "Run `uv run scripts/commits.py message <file>` or `uv run scripts/commits.py pr <number>`."
+USAGE = "Run `uv run scripts/releases/commits.py message <file>` or `uv run scripts/releases/commits.py pr <number>`."
 TABLE = "release"
 NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")  # safe in a tag and a file name
 VERSION_FORMATS = (".json", ".toml")
@@ -499,7 +502,7 @@ def execute(argv: list[str], gh: GitHub | None = None, cwd: Path | None = None) 
             "ok": False,
             "error": ErrorCode.INTERNAL,
             "message": f"{type(e).__name__}: {e}",
-            "hint": "This is a bug in scripts/commits.py.",
+            "hint": "This is a bug in scripts/releases/commits.py.",
         }
 
 

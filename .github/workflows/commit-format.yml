@@ -3,7 +3,7 @@
 # in .tend.toml), and that only a release PR (titled chore(release): <version>) changes the version in
 # `[release] version`, and only to that version.
 # pull_request_target runs this file as it is on main, and the step runs main's copy of
-# scripts/commits.py with main's .tend.toml, so a PR cannot edit its own check. It never checks out or runs
+# scripts/releases/commits.py with main's .tend.toml, so a PR cannot edit its own check. It never checks out or runs
 # the PR's code: the script reads the PR through the GitHub API, so its title, messages, file names and the
 # version file it reads at the two ends of the diff never reach a shell. `edited` reruns it on a new title, with no push.
 name: Commit format
@@ -31,9 +31,9 @@ jobs:
       - name: title, commits, feat or fix changes the project, version only in a release PR
         run: |
           reply=$RUNNER_TEMP/reply.json
-          uv run scripts/commits.py pr "$PR" >"$reply" && status=0 || status=$?
+          uv run scripts/releases/commits.py pr "$PR" >"$reply" && status=0 || status=$?
           cat "$reply"
-          [[ -s $reply ]] || { echo "::error::scripts/commits.py gave no reply (exit $status)"; exit 1; }
+          [[ -s $reply ]] || { echo "::error::scripts/releases/commits.py gave no reply (exit $status)"; exit 1; }
           # One annotation per problem. %, CR and LF are escaped as workflow commands require, so text
           # from the PR cannot end an annotation and start a command of its own.
           jq -r 'if .ok then empty else (.problems // [.])[] | "\(.error): \(.message) \(.hint)" end

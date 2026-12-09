@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-import gate
-from gate import execute
+from gate import gate
+from gate.gate import execute
 
-REPO = Path(__file__).parents[2]
-SCRIPT = REPO / "scripts" / "gate.py"
+REPO = Path(__file__).parents[3]
+SCRIPT = REPO / "scripts" / "gate" / "gate.py"
 REPO_TABLE = '[repo]\nowner = "octocat"\nproject = 7\n'
 
 
@@ -100,7 +100,7 @@ def test_the_script_prints_one_json_object_and_exits_by_its_status(tmp_path: Pat
 FAKE_UV = """#!/bin/sh
 # Runs gate.py for real; in place of the tests, prints the variables they would see.
 case "$*" in
-  "run scripts/gate.py unset") exec "{python}" scripts/gate.py unset ;;
+  "run scripts/gate/gate.py unset") exec "{python}" scripts/gate/gate.py unset ;;
   *"-m pytest"*) env | grep -E '^(MY_LIVE|MY_OTHER|KEPT|PYTEST_ADDOPTS)=' > seen.txt ;;
 esac
 exit 0
@@ -111,7 +111,7 @@ exit 0
 def hooked(tmp_path: Path) -> Path:
     """A git repo with this repo's .githooks/pytest and gate.py, and a uv that stands in for the tools."""
     repo = tmp_path / "repo"
-    for name in (".githooks/pytest", ".githooks/isolate.sh", "scripts/gate.py", "scripts/settings.py"):
+    for name in (".githooks/pytest", ".githooks/isolate.sh", "scripts/gate/gate.py", "scripts/core/settings.py"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / name, repo / name)
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)

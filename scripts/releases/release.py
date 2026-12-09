@@ -39,10 +39,13 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import commits
-import issue
-import settings
-from commits import VERSION, ReleaseSettings, Type, UnreadableVersionError, VersionSpec, read_version
+# Run as a file, a script has only its own folder on the path: the folder above it holds the pieces it imports.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from releases import commits
+from issues import issue
+from core import settings
+from releases.commits import VERSION, ReleaseSettings, Type, UnreadableVersionError, VersionSpec, read_version
 
 BRANCH = "release"
 MAIN = "refs/remotes/origin/main"
@@ -752,7 +755,7 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None, clock: Clock |
             "ok": False,
             "error": ErrorCode.INTERNAL,
             "message": f"{type(e).__name__}: {e}",
-            "hint": "This is a bug in scripts/release.py.",
+            "hint": "This is a bug in scripts/releases/release.py.",
         }
 
 

@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-import release
-import issue
-from issue import Issue
-from release import TESTS_LIMIT, TESTS_POLL, CommandFailedError, WorkflowRun, execute, release_notes
+from releases import release
+from issues import issue
+from issues.issue import Issue
+from releases.release import TESTS_LIMIT, TESTS_POLL, CommandFailedError, WorkflowRun, execute, release_notes
 from tests.scripts.support import MANIFEST, FakeGitHub, FakePR, write_settings
 
-REPO = Path(__file__).parents[2]
+REPO = Path(__file__).parents[3]
 ZERO = "0" * 40
 
 # Every test in this file is kept off the real git config and Claude Code folder.
@@ -480,7 +480,7 @@ def fake_gh(tmp: Path, monkeypatch: pytest.MonkeyPatch, runs: list[dict]) -> Pat
 
 
 def run_as_the_workflow(world: World, commit: str, before: str) -> subprocess.CompletedProcess[str]:
-    argv = [sys.executable, str(REPO / "scripts" / "release.py"), "publish", commit, "--before", before]
+    argv = [sys.executable, str(REPO / "scripts" / "releases" / "release.py"), "publish", commit, "--before", before]
     checkout = world.checkout()
     return subprocess.run(argv, cwd=checkout, capture_output=True, text=True, check=False)
 
