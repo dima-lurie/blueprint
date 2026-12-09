@@ -1,7 +1,10 @@
-# GitHub cannot limit an issue form to some people, so anyone can pick Ask, Chore, Drift or Phase. Those forms are
-# the author's; an outsider comes in through Proposal or Bug report (CONTRIBUTING.md, issues #136, #286). When someone
-# who is not a collaborator opens an issue with one of them, this explains why, labels it a proposal in place of the
-# form's label, and closes it (issue #295). Nothing from the issue reaches the shell: only its number and labels.
+# GitHub cannot limit an issue form to some people, so anyone can pick any form. An outsider comes in through Proposal
+# or Bug report, the two forms open to anyone (CONTRIBUTING.md, issues #136, #286); every other form is the
+# maintainer's, whichever forms a repo adds (#343). When someone who is not a collaborator opens an issue through a
+# form other than those two (it has labels, but neither of theirs), this explains why, labels it a proposal in place
+# of the labels it had, and closes it (issue #295). An issue with no label, opened without a form, is left alone.
+# A repo needs the labels proposal and bug for its two open forms. Nothing from the issue reaches the shell: only
+# its number and labels.
 name: Outsider forms
 
 on:
@@ -14,8 +17,8 @@ jobs:
   close:
     if: >-
       !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
-      && (contains(github.event.issue.labels.*.name, 'ask') || contains(github.event.issue.labels.*.name, 'chore')
-      || contains(github.event.issue.labels.*.name, 'drift') || contains(github.event.issue.labels.*.name, 'phase'))
+      && toJSON(github.event.issue.labels) != '[]'
+      && !contains(github.event.issue.labels.*.name, 'proposal') && !contains(github.event.issue.labels.*.name, 'bug')
     runs-on: ubuntu-latest
     # Comment on, label and close an issue. Nothing else.
     permissions:
@@ -28,8 +31,8 @@ jobs:
     steps:
       - name: label as a proposal, close, comment
         run: |
-          # Remove only the form labels it has: removing one it does not have fails.
-          remove=$(jq -r 'map(select(. == "ask" or . == "chore" or . == "drift" or . == "phase")) | join(",")' <<<"$LABELS")
+          # Remove the labels it has, which its form set: removing one it does not have fails.
+          remove=$(jq -r 'join(",")' <<<"$LABELS")
           gh issue edit "$NUMBER" --add-label proposal --remove-label "$remove"
           gh issue close "$NUMBER" --reason "not planned"
           # The comment last, so it never says the issue is labelled and closed when it is not.
