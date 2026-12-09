@@ -6,7 +6,7 @@
 
 > [!WARNING]
 > # 🚧 Work in progress
-> **Blueprint is under construction.** Its lifecycle skills, the part you would use, do not exist yet. Installing it today brings the command-line tool, a skill that tells Claude how to use it, and hooks that keep Claude from editing records by hand.
+> **Blueprint is under construction.** Its lifecycle skills, the part you would use, do not exist yet. Installing it today brings the command-line tool, and a skill and a session-start note that tell Claude to change records only through it.
 
 <div align="center">
 
@@ -20,7 +20,7 @@ A design-record system for AI coding agents: it keeps what a system should do, a
 
 ## What works today
 
-- **Works:** the CLI's record commands. Create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it. In a repository with records, the plugin tells Claude to change them only through the CLI, with the skill `/blueprint:records` to say how, and denies an edit to a record's file.
+- **Works:** the CLI's record commands. Create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it. In a repository with records, the plugin tells Claude to change them only through the CLI, with the skill `/blueprint:records` to say how.
 - **Not yet:** the lifecycle skills, so nothing guides a design session.
 - **The plan:** phases, each a GitHub issue, on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0, the first working version, ships when the phases planned before it are done; phases may still be added. There is no date.
 

@@ -32,11 +32,11 @@ def run_registered(group: dict, tmp_path: Path, stdin: str) -> subprocess.Comple
     )
 
 
-def test_the_plugin_registers_its_three_hooks():
-    assert [group["hooks"][0]["command"] for event in ("SessionStart", "PreToolUse") for group in groups(event)] == [
+def test_the_plugin_registers_its_two_hooks():
+    assert set(json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]) == {"SessionStart"}
+    assert [group["hooks"][0]["command"] for group in groups("SessionStart")] == [
         "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
         "${CLAUDE_PLUGIN_ROOT}/hooks/records-note.sh",
-        "${CLAUDE_PLUGIN_ROOT}/hooks/records-guard.sh",
     ]
 
 
@@ -63,19 +63,3 @@ def test_the_records_note_runs_when_a_session_starts_and_after_a_compaction(sour
 def test_the_registered_records_note_runs_from_the_plugin_root(tmp_path):
     result = run_registered(group_running("SessionStart", "records-note.sh"), tmp_path, "{}")
     assert result.returncode == 0, result.stderr
-
-
-@pytest.mark.parametrize("tool", ["Edit", "Write", "MultiEdit"])
-def test_the_guard_runs_before_each_tool_that_edits_a_file(tool):
-    assert tool in group_running("PreToolUse", "records-guard.sh")["matcher"].split("|")
-
-
-def test_the_registered_guard_runs_from_the_plugin_root(tmp_path):
-    record = tmp_path / "repo" / "blueprint" / "top"
-    record.mkdir(parents=True)
-    (tmp_path / "repo" / ".git").mkdir()
-    (record / "record.json").write_text("{}", encoding="utf-8")
-    stdin = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(record / "D001.json")}})
-    result = run_registered(group_running("PreToolUse", "records-guard.sh"), tmp_path, stdin)
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"

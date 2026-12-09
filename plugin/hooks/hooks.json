@@ -1,5 +1,5 @@
 {
-  "description": "Warns at the start of each session that this release of Blueprint is not usable yet; in a repository with Blueprint records, tells Claude that they change only through the blueprint command, and denies an Edit or Write to their files.",
+  "description": "Warns at the start of each session that this release of Blueprint is not usable yet; in a repository with Blueprint records, tells Claude that they change only through the blueprint command.",
   "hooks": {
     "SessionStart": [
       {
@@ -19,19 +19,6 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/records-note.sh",
-            "args": [],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/records-guard.sh",
             "args": [],
             "timeout": 10
           }

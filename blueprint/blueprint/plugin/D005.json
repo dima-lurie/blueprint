@@ -1,7 +1,0 @@
-{
-  "id": "D005.01",
-  "title": "An Edit or Write to a record's file is denied",
-  "statement": "Before an Edit or Write, the plugin denies one whose file is a record.json beneath blueprint/, or any file in a folder there that holds one, and names the commands to use instead. Every other file is left alone, and so is a call it cannot read.",
-  "why": "A hand edit skips the numbering, the ids and the checks the CLI does; denying it makes the rule hold even when the agent forgets it. A fault in the guard must not stop work on other files.",
-  "topic": "interface"
-}
