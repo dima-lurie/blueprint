@@ -4,7 +4,7 @@
 # ///
 """Set up the Blueprint project board (agent-contracts/env.md E3): its views, its statuses and its build order.
 
-    uv run scripts/project.py sync [--dry-run]
+    tend project sync [--dry-run]
 
 sync makes the project match what this file describes, and changes only what differs, so a second run
 changes nothing:
@@ -87,7 +87,7 @@ class ErrorCode(StrEnum):
     INTERNAL = "internal"
 
 
-USAGE = "uv run scripts/project.py sync [--dry-run]"
+USAGE = "tend project sync [--dry-run]"
 
 
 class RefusalError(Exception):
