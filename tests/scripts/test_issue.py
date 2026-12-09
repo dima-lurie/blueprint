@@ -323,7 +323,7 @@ def test_start_refuses_an_issue_another_session_holds(world: World, monkeypatch:
     assert result["error"] == "claimed"
     assert "session s-1" in result["message"]
     assert "claude --resume s-1" in result["hint"]
-    assert "issue.py claim 7" in result["hint"]
+    assert "tend issue claim 7" in result["hint"]
     assert world.branches() == (["7-work", "main"], ["7-work", "main"])
     assert len(world.gh.bodies(7)) == 1
 
@@ -459,14 +459,14 @@ def test_start_leaves_its_claim_even_when_the_issue_is_not_on_the_project(
 
     assert world.run("start", "7", "work")["error"] == "not_on_project"
     assert world.run("status", "7")["claim"]["session"] == "s-1"
-    assert "issue.py claim 7" in world.run("start", "7", "work")["hint"]
+    assert "tend issue claim 7" in world.run("start", "7", "work")["hint"]
 
 
 def test_claim_refuses_an_issue_with_no_branch(world: World) -> None:
     result = world.run("claim", "7")
 
     assert result["error"] == "not_started"
-    assert "issue.py start 7" in result["hint"]
+    assert "tend issue start 7" in result["hint"]
     assert world.gh.bodies(7) == []
 
 
@@ -766,9 +766,9 @@ def test_a_start_on_a_one_digit_day_matches_its_process() -> None:
 @pytest.mark.parametrize(
     ("state", "hint"),
     [
-        ("active", "ask the user whether to take it over with uv run scripts/issue.py claim 7 --force"),
-        ("dormant", "ask it with claude --resume s-1; or, if the user agrees, uv run scripts/issue.py claim 7"),
-        ("gone", "if the user agrees, uv run scripts/issue.py claim 7"),
+        ("active", "ask the user whether to take it over with tend issue claim 7 --force"),
+        ("dormant", "ask it with claude --resume s-1; or, if the user agrees, tend issue claim 7"),
+        ("gone", "if the user agrees, tend issue claim 7"),
     ],
 )
 def test_start_says_how_to_take_over_by_the_holders_state(
@@ -809,7 +809,7 @@ def test_claim_refuses_an_active_holder_without_force(world: World, monkeypatch:
 
     assert result["error"] == "claim_active"
     assert "s-1" in result["message"]
-    assert result["hint"] == "ask the user whether to take it over with uv run scripts/issue.py claim 7 --force"
+    assert result["hint"] == "ask the user whether to take it over with tend issue claim 7 --force"
     assert world.gh.bodies(7) == before
 
 
@@ -913,7 +913,7 @@ def test_next_names_the_state_of_a_holder_and_how_to_take_over_a_gone_one(
     assert (skip["reason"], skip["claim"]["state"]) == ("held", state)
     assert ("hint" in skip) == (state == "gone")
     if state == "gone":
-        assert skip["hint"].endswith("if the user agrees, uv run scripts/issue.py claim 7")
+        assert skip["hint"].endswith("if the user agrees, tend issue claim 7")
 
 
 def test_next_takes_a_branch_without_a_claim_as_held(world: World) -> None:
@@ -981,7 +981,7 @@ def test_next_never_returns_an_issue_without_a_phase(world: World) -> None:
         "phase": {"number": 30, "title": "Phase 1: first"},
         "next": None,
         "skipped": [],
-        "note": "phase #30 has no open sub-issues; close it with uv run scripts/issue.py finish 30, then rerun",
+        "note": "phase #30 has no open sub-issues; close it with tend issue finish 30, then rerun",
     }
     del world.gh.subs[30]
     assert world.run("next") == {"ok": True, "phase": None, "next": None, "skipped": []}
@@ -1063,7 +1063,7 @@ def test_next_passes_a_split_issue_whose_sub_issues_are_all_closed(world: World)
             "issue": 7,
             "title": "issue 7",
             "reason": "sub_issues_closed",
-            "hint": "uv run scripts/issue.py finish 7",
+            "hint": "tend issue finish 7",
         }
     ]
     assert result["next"]["number"] == 8
@@ -1438,7 +1438,7 @@ def test_start_refuses_an_issue_with_open_sub_issues(world: World) -> None:
     assert result["error"] == "open_sub_issues"
     assert "#72" in result["message"]
     assert "#71" not in result["message"]
-    assert result["hint"] == "uv run scripts/issue.py start 72 <slug>"
+    assert result["hint"] == "tend issue start 72 <slug>"
     assert world.gh.calls == []
 
 
@@ -1449,7 +1449,7 @@ def test_start_refuses_an_issue_whose_sub_issues_are_all_closed(world: World) ->
     result = world.run("start", "7", "work")
 
     assert result["error"] == "sub_issues_closed"
-    assert "uv run scripts/issue.py finish 7" in result["hint"]
+    assert "tend issue finish 7" in result["hint"]
     assert world.gh.calls == []
 
 

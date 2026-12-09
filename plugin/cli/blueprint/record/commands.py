@@ -13,6 +13,7 @@ from blueprint.outline.model import Outline
 from blueprint.record import store
 from blueprint.record.coverage import cover
 from blueprint.record.model import SYSTEM, NewRecord
+from blueprint.record.state import state_of
 from blueprint.record.text import flat_text, outline_text
 from blueprint.record.structure import structure_issues
 from blueprint.record.validation import issues_of
@@ -146,16 +147,21 @@ def show(args: list[str]) -> dict[str, object] | Partial:
         # With --unit the reply is about the units asked for: no other file is read, and none makes it partial.
         units = read_units(folder, asked)
         outline = Outline() if flat else outlines.read_outline(folder, loaded.types)
-    shown: dict[str, object] = {"record": loaded.model_dump(mode="json"), "folder": str(folder)}
+    record: dict[str, object] = loaded.model_dump(mode="json")
+    shown: dict[str, object] = {"record": record, "folder": str(folder)}
     stored = {"units": {number: unit.stored() for number, unit in units.sound.items()}}
     faulty = list(units.faulty)
     if flat:
         shown |= {"text": flat_text(loaded, units.sound, faulty)} if shape is Format.TEXT else stored
     else:
+        # The state of a system is read from every record beneath it, so a call about some units skips it.
+        with repo.file_errors_refused():
+            state = state_of(folder, loaded)
+        record |= state.fields()
         coverage = cover(outlines.places_of(outline, loaded.types), units.sound)
         shown |= coverage.misplaced_fields(short_name, isinstance(outline, Faulty))
         shown |= (
-            {"text": outline_text(loaded, coverage, faulty, outline_faulty=isinstance(outline, Faulty))}
+            {"text": outline_text(loaded, state.state, coverage, faulty, outline_faulty=isinstance(outline, Faulty))}
             if shape is Format.TEXT
             else stored | coverage.outline_fields()
         )
