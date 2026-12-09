@@ -1,7 +1,7 @@
 {
   "id": "D021.01",
   "title": "The stale check names the commit that made a unit stale",
-  "statement": "For each stale unit, the stale check names the first commit since the unit's baseline that made it stale, as git shows it.",
-  "why": "The user can trace which commit on a branch put a unit in question.",
+  "statement": "The stale check reads the working tree. For each stale unit, it names the first commit since the unit's baseline that made it stale, or says that a change not yet committed did.",
+  "why": "The user can trace which commit on a branch put a unit in question, and a warning before a commit can point at the change being made.",
   "topic": "data"
 }

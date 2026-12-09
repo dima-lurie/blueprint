@@ -42,7 +42,7 @@ Paste these into Claude Code:
 
 - **A record is made of units.** Each decision, constraint or rejected approach is one numbered unit with its why. A record holds what was decided, never how the code works today, so it stays true when the code is rewritten.
 - **The model judges; a CLI keeps the books.** Skills and agents will do the judgement with you. A deterministic CLI, which calls no model, checks, stores and places the units, so the format never depends on a model getting it right.
-- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests or cited units changed, and blocks the merge until sync has judged each one. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
+- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests, wording or cited units changed, and blocks the merge until none of them is stale. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
 
 ## How it compares
 
@@ -53,8 +53,8 @@ Blueprint beside four well-known tools for spec-driven development, as their own
 | | Today | Planned |
 | --- | --- | --- |
 | **The record's format** | The CLI stores units and records, and refuses a unit that does not fit. It reports the topics a record has not covered. No model is involved. | No change |
-| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when its code, a test or the unit itself changes. The model judges whether the tests prove the unit. |
-| **Sync after a change** | Nothing. | Starts from what changed in version control and runs both ways, code to record and record to code. Not designed yet ([#211](https://github.com/dima-lurie/blueprint/issues/211)). |
+| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when its code, a test, the unit itself or a unit it cites changes. The model judges whether the tests prove the unit. |
+| **Sync after a change** | Nothing. | Just before the merge, judges each unit the CLI's check reports stale and brings the record up to date, raising with the user what it is unsure of. Designed; its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211). |
 
 ### The four tools
 
