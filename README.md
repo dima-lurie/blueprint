@@ -31,13 +31,13 @@ This page describes `main`; a release can be behind it.
 Paste these into Claude Code:
 
 ```
-/plugin marketplace add dima-lurie/toolbox
-/plugin install blueprint@toolbox
+/plugin marketplace add dima-lurie/workbench
+/plugin install blueprint@workbench
 ```
 
 - Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
 - Installs the latest release, from the `release` branch. Today that is 0.5.0: the CLI, and a skill and a session-start note that steer Claude to it for records; no lifecycle skills yet.
-- The marketplace, [dima-lurie/toolbox](https://github.com/dima-lurie/toolbox), also lists [caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on.
+- The marketplace, [dima-lurie/workbench](https://github.com/dima-lurie/workbench), also lists [caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on.
 
 ## The idea
 
