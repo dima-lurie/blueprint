@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-import project
-from project import (
+from issues import project
+from issues.project import (
     CREATE_FIELD,
     CREATE_VIEW,
     ITEMS_QUERY,
@@ -29,7 +29,7 @@ from project import (
 )
 from tests.scripts.support import SETTINGS, write_settings
 
-REPO = Path(__file__).parents[2]
+REPO = Path(__file__).parents[3]
 NAME = "dima-lurie/blueprint"
 FIELDS = sorted({f for v in VIEWS for f in v.fields} | set(SELECTS))
 
@@ -522,7 +522,7 @@ def test_the_script_runs_as_a_file_against_gh(tmp_path: Path, monkeypatch: pytes
     )
 
     proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "project.py"), "sync"],
+        [sys.executable, str(REPO / "scripts" / "issues" / "project.py"), "sync"],
         cwd=tmp_path, capture_output=True, text=True, check=False,
     )  # fmt: skip
 
@@ -540,7 +540,7 @@ def test_a_failing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     fake_gh(tmp_path, monkeypatch, {})
 
     proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "project.py"), "sync"],
+        [sys.executable, str(REPO / "scripts" / "issues" / "project.py"), "sync"],
         cwd=tmp_path, capture_output=True, text=True, check=False,
     )  # fmt: skip
 

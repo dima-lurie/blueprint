@@ -3,7 +3,7 @@
 # worktree and passes the message's file, as a path from there or an absolute one.
 . "$(dirname "$0")/isolate.sh"
 # Quiet when the message passes; the refusal says what to write.
-reply=$(uv run scripts/commits.py message "$1") || {
+reply=$(uv run scripts/releases/commits.py message "$1") || {
   printf '%s\n' "$reply" >&2
   exit 1
 }

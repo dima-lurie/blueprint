@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from uncovered import execute
+from gate.uncovered import execute
 
-SCRIPT = Path(__file__).parents[2] / "scripts" / "uncovered.py"
+SCRIPT = Path(__file__).parents[3] / "scripts" / "gate" / "uncovered.py"
 
 
 def report(tmp_path: Path, files: dict[str, tuple[int, int]]) -> str:

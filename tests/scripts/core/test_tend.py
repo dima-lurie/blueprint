@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 
-import tend
-from tend import COMMANDS, execute
+from core import tend
+from core.tend import COMMANDS, execute
 from tests.scripts.support import git
 
-REPO = Path(__file__).parents[2]
+REPO = Path(__file__).parents[3]
 SYSTEM_PATH = "/usr/bin:/bin"
 
 # Every test in this file is kept off the real git config and Claude Code folder.
@@ -141,10 +141,10 @@ def launch(*argv: str, cwd: Path, path: str | None = None, launcher: Path = REPO
 
 
 def marked(folder: Path, script: str = 'print(\'{"ok": true, "this": "repo"}\')\n') -> Path:
-    """A repo tend acts on: .tend.toml at its root, and its own scripts/tend.py."""
-    (folder / "scripts").mkdir(parents=True)
+    """A repo tend acts on: .tend.toml at its root, and its own scripts/core/tend.py."""
+    (folder / "scripts" / "core").mkdir(parents=True)
     (folder / ".tend.toml").write_text("")
-    (folder / "scripts" / "tend.py").write_text(script)
+    (folder / "scripts" / "core" / "tend.py").write_text(script)
     return folder
 
 
@@ -177,8 +177,8 @@ def test_a_refusal_exits_with_1() -> None:
 
 
 def test_outside_a_marked_repo_the_launcher_refuses(clone: Path) -> None:
-    (clone / "scripts").mkdir()
-    (clone / "scripts" / "tend.py").write_text("raise SystemExit(3)\n")
+    (clone / "scripts" / "core").mkdir(parents=True)
+    (clone / "scripts" / "core" / "tend.py").write_text("raise SystemExit(3)\n")
 
     status, reply = launch(cwd=clone)
 
@@ -195,7 +195,7 @@ def test_a_marked_repo_without_the_script_is_refused(tmp_path: Path) -> None:
 
     assert status == 1
     assert reply["error"] == "no_repo"
-    assert "scripts/tend.py" in reply["message"]
+    assert "scripts/core/tend.py" in reply["message"]
 
 
 def test_a_git_repo_inside_a_marked_repo_is_refused(tmp_path: Path) -> None:
@@ -289,7 +289,7 @@ def test_a_reply_keeps_the_scripts_exit_status(tmp_path: Path) -> None:
 
 def test_the_script_runs_as_a_file(tmp_path: Path) -> None:
     proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "tend.py"), "nope"],
+        [sys.executable, str(REPO / "scripts" / "core" / "tend.py"), "nope"],
         cwd=tmp_path, capture_output=True, text=True, check=False,
     )  # fmt: skip
 

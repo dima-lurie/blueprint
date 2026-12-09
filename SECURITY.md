@@ -9,7 +9,7 @@ If the button is missing or the form refuses you, email [dimalurie@gmail.com](ma
 ## What is covered
 
 - The plugin, the folder [`plugin/`](https://github.com/dima-lurie/blueprint/tree/main/plugin): what a user installs, which today is the `blueprint` launcher and its command-line tool.
-- What builds and publishes it: the workflows in [`.github/`](https://github.com/dima-lurie/blueprint/tree/main/.github), [`scripts/release.py`](https://github.com/dima-lurie/blueprint/blob/main/scripts/release.py) and the marketplace entry, [`.claude-plugin/marketplace.json`](https://github.com/dima-lurie/blueprint/blob/main/.claude-plugin/marketplace.json). A flaw there can reach what users install.
+- What builds and publishes it: the workflows in [`.github/`](https://github.com/dima-lurie/blueprint/tree/main/.github), [`scripts/releases/release.py`](https://github.com/dima-lurie/blueprint/blob/main/scripts/releases/release.py) and the marketplace entry, [`.claude-plugin/marketplace.json`](https://github.com/dima-lurie/blueprint/blob/main/.claude-plugin/marketplace.json). A flaw there can reach what users install.
 
 A flaw in the latest release, or on `main` before it is released, is looked at, and a fix ships in a new release; an older release is not patched.
 

@@ -4,7 +4,7 @@
 # ///
 """Refuse a source file the tests never run (agent-contracts/code.md C4, issue #81).
 
-    uv run scripts/uncovered.py <coverage.json>
+    uv run scripts/gate/uncovered.py <coverage.json>
 
 Reads the report of `coverage json`. coverage's own `fail_under` checks only the total, so a new
 file with no test can hide behind the others; this names every measured file with statements of
@@ -29,7 +29,7 @@ class ErrorCode(StrEnum):
     INTERNAL = "internal"
 
 
-USAGE = "Run `uv run scripts/uncovered.py <coverage.json>`, the report `coverage json` writes."
+USAGE = "Run `uv run scripts/gate/uncovered.py <coverage.json>`, the report `coverage json` writes."
 
 
 class RefusalError(Exception):
@@ -96,7 +96,7 @@ def execute(argv: list[str]) -> dict[str, Any]:
             "ok": False,
             "error": ErrorCode.INTERNAL,
             "message": f"{type(e).__name__}: {e}",
-            "hint": "This is a bug in scripts/uncovered.py.",
+            "hint": "This is a bug in scripts/gate/uncovered.py.",
         }
 
 

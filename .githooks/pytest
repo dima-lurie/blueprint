@@ -2,11 +2,11 @@
 # The tests, as the check `tests` runs them in CI (agent-contracts/code.md C4); run it by hand the same way.
 # Not a hook: git never runs a file of this name.
 # The tests run under coverage (issue #81): the total must reach fail_under in pyproject.toml, and no source file may
-# be left at 0%, which coverage itself does not check (scripts/uncovered.py).
+# be left at 0%, which coverage itself does not check (scripts/gate/uncovered.py).
 . "$(dirname "$0")/isolate.sh"
 # The repo's own variables to clear, `[gate] unset` in .tend.toml, such as one that turns on a test run by hand only.
-# scripts/gate.py prints each name on a line of its own, quoted, and checks that it is a plain variable name.
-reply=$(uv run scripts/gate.py unset) || {
+# scripts/gate/gate.py prints each name on a line of its own, quoted, and checks that it is a plain variable name.
+reply=$(uv run scripts/gate/gate.py unset) || {
   printf '%s\n' "$reply" >&2
   exit 1
 }
@@ -23,5 +23,5 @@ failed=0
 uv run --locked coverage report || failed=1
 # fail_under is applied by the report alone, so the file check below still runs on a total under the minimum.
 uv run --locked coverage json --fail-under=0 --quiet -o "$report"
-uv run scripts/uncovered.py "$report" || failed=1
+uv run scripts/gate/uncovered.py "$report" || failed=1
 exit "$failed"

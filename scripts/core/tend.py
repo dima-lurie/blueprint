@@ -5,9 +5,9 @@
 """The repo's own CLI, tend (agent-contracts/env.md E2): `tend <noun> <verb>`, each noun sent to the script behind it.
 
     tend                          lists the commands
-    tend issue <verb> ...         scripts/issue.py (E4, E5)
-    tend project sync             scripts/project.py (E3)
-    tend release prepare|publish  scripts/release.py (E8)
+    tend issue <verb> ...         scripts/issues/issue.py (E4, E5)
+    tend project sync             scripts/issues/project.py (E3)
+    tend release prepare|publish  scripts/releases/release.py (E8)
 
 Run through the launcher `tend` at the repo root; `make setup` puts it on the PATH, and until then `./tend`
 from the repo root does the same.
@@ -21,9 +21,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import issue
-import project
-import release
+# Run as a file, a script has only its own folder on the path: the folder above it holds the pieces it imports.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from issues import issue
+from issues import project
+from releases import release
 
 COMMANDS = {
     "issue": [

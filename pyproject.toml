@@ -25,7 +25,7 @@ testpaths = ["tests"]
 pythonpath = ["scripts", "plugin/cli"]
 
 # .githooks/pytest runs the tests under coverage (agent-contracts/code.md C4, issue #81). The scripts the tests start as
-# processes are measured too (patch); a file at 0% is refused by scripts/uncovered.py, which coverage cannot do.
+# processes are measured too (patch); a file at 0% is refused by scripts/gate/uncovered.py, which coverage cannot do.
 [tool.coverage.run]
 source = ["plugin/cli", "scripts"]
 patch = ["subprocess"]

@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-import issue
-from issue import (
+from issues import issue
+from issues.issue import (
     PR,
     CommandFailedError,
     Comment,
@@ -1694,15 +1694,15 @@ class Exec(BaseException):  # not an Exception, so execute lets it through
 
 
 def merge_a_change_to_the_script(world: World, monkeypatch: pytest.MonkeyPatch) -> Path:
-    script = world.main / "scripts" / "issue.py"
-    script.parent.mkdir()
+    script = world.main / "scripts" / "issues" / "issue.py"
+    script.parent.mkdir(parents=True)
     script.write_text("old\n")
     git(world.main, "add", "scripts")
     git(world.main, "commit", "-q", "-m", "the script")
     git(world.main, "push", "-q", "origin", "main")
     monkeypatch.setattr(issue, "SCRIPT", script)
     wt = world.worktree(started(world))
-    (wt / "scripts" / "issue.py").write_text("new\n")
+    (wt / "scripts" / "issues" / "issue.py").write_text("new\n")
     git(wt, "commit", "-q", "-am", "change the script")
     world.merge(world.open_pr("7-work"))
     return script
@@ -1726,15 +1726,15 @@ def test_finish_reruns_the_new_script_when_the_merge_changed_it(world: World, mo
 
 def test_finish_carries_on_when_the_merge_removed_the_script(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(issue.RERUN, raising=False)
-    script = world.main / "scripts" / "issue.py"
-    script.parent.mkdir()
+    script = world.main / "scripts" / "issues" / "issue.py"
+    script.parent.mkdir(parents=True)
     script.write_text("old\n")
     git(world.main, "add", "scripts")
     git(world.main, "commit", "-q", "-m", "the script")
     git(world.main, "push", "-q", "origin", "main")
     monkeypatch.setattr(issue, "SCRIPT", script)
     wt = world.worktree(started(world))
-    git(wt, "mv", "scripts/issue.py", "scripts/work.py")
+    git(wt, "mv", "scripts/issues/issue.py", "scripts/work.py")
     git(wt, "commit", "-q", "-m", "move the script")
     world.merge(world.open_pr("7-work"))
 

@@ -9,7 +9,7 @@ owner = "octocat"
 # The number of that Project, as its URL shows it: github.com/users/octocat/projects/7.
 project = 7
 
-# What the repo releases: read by the commit check (scripts/commits.py, E7) and the release (scripts/release.py, E8).
+# What the repo releases: read by the commit check (scripts/releases/commits.py, E7) and the release (scripts/releases/release.py, E8).
 [release]
 # The project's name. Tags are <name>--v<version> (example--v1.2.0); GitHub releases are titled "<name> <version>".
 # Letters, digits and inner `.`, `_` or `-`.
@@ -22,7 +22,7 @@ paths = ["src", "pyproject.toml"]
 # on a change to this file, so its path filter names the file too.
 version = { file = "pyproject.toml", key = "project.version" }
 
-# The Python gate's own settings: read by scripts/gate.py for .githooks/pytest (agent-contracts/code.md C4).
+# The Python gate's own settings: read by scripts/gate/gate.py for .githooks/pytest (agent-contracts/code.md C4).
 [gate]
 # Environment variables of the repo's own that the tests must not see, cleared before them, such as one that turns
 # on a test meant to run by hand only. Each is a plain name: letters, digits and `_`. An empty list clears none.

@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-import settings
-from settings import RepoSettings, Settings, SettingsError, load
+from core import settings
+from core.settings import RepoSettings, Settings, SettingsError, load
 
 GOOD = '[repo]\nowner = "octocat"\nproject = 7\n'
 
@@ -135,11 +135,11 @@ def test_the_refusal_is_an_envelope_with_the_key() -> None:
 
 
 def test_the_repos_own_file_is_valid() -> None:
-    assert load(Path(__file__).parents[2]).repo.project >= 1
+    assert load(Path(__file__).parents[3]).repo.project >= 1
 
 
 def test_the_example_file_is_valid_and_has_every_table(tmp_path: Path) -> None:
-    example = (Path(__file__).parents[2] / settings.EXAMPLE).read_text()
+    example = (Path(__file__).parents[3] / settings.EXAMPLE).read_text()
 
     loaded = load(write(tmp_path, example))
 

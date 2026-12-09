@@ -36,7 +36,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import settings
+# Run as a file, a script has only its own folder on the path: the folder above it holds the pieces it imports.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core import settings
 
 REVIEWED = "pr:ai-reviewed"
 LABELS_WORKFLOW = "pr-labels.yml"  # removes REVIEWED when a PR gets new commits
@@ -383,7 +386,7 @@ def unsupported(message: str, hint: str | None = None) -> RefusalError:
         message,
         hint=hint
         or f"rerun; if it stays, this Claude Code keeps its session files differently from {CLAUDE_MIN_VERSION}: "
-        "update running_sessions in scripts/issue.py to read them",
+        "update running_sessions in scripts/issues/issue.py to read them",
     )
 
 
