@@ -1,0 +1,2 @@
+# Marks the root of a repo that tend acts on (agent-contracts/env.md E2): tend, run from here or any folder below,
+# runs this repo's scripts/tend.py. The repo's own settings for its scripts are to come here.

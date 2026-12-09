@@ -1,24 +1,23 @@
 #!/bin/sh
-# tend: the way into the repo's own tooling (agent-contracts/env.md E2). It runs scripts/tend.py of the
-# checkout the caller stands in, so a worktree runs its own copy, else of the checkout this file lives in.
-# `make setup` links it onto the PATH. The `# tend:` line marks a checkout that has it.
-self=$0
-while [ -L "$self" ]; do
-  target=$(readlink "$self")
-  case $target in
-    /*) self=$target ;;
-    *) self=$(dirname -- "$self")/$target ;;
-  esac
-done
-root=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
-
-top=$(git rev-parse --show-toplevel 2>/dev/null) &&
-  [ -f "$top/scripts/tend.py" ] && grep -q '^# tend:' "$top/tend" 2>/dev/null ||
-  top=$root
-
-command -v uv >/dev/null 2>&1 || {
-  printf '{"ok": false, "error": "environment", "message": "%s", "hint": "%s"}\n' \
-    "uv is not installed or not on the path." "Install uv (https://docs.astral.sh/uv/), then run the command again."
+# tend: the way into a repo's own tooling (agent-contracts/env.md E2). From the folder it is run in, it walks up to
+# the first that holds .tend.toml, the repo tend acts on, and runs that repo's scripts/tend.py, so a worktree runs
+# its own copy. With no .tend.toml above, it refuses. `make setup` links it onto the PATH.
+refuse() {
+  printf '{"ok": false, "error": "%s", "message": "%s", "hint": "%s"}\n' "$1" "$2" "$3"
   exit 1
 }
-exec uv run --quiet "$top/scripts/tend.py" "$@"
+
+here=$(pwd -P) || refuse no_repo "cannot read the current folder." "Run tend from inside a repo that has .tend.toml."
+root=$here
+until [ -f "$root/.tend.toml" ]; do
+  [ "$root" = / ] && refuse no_repo "$here is not in a repo tend acts on: no .tend.toml in it or any folder above." \
+    "Run tend from inside a repo that has .tend.toml at its root."
+  root=$(dirname -- "$root")
+done
+[ -f "$root/scripts/tend.py" ] || refuse no_repo "$root has .tend.toml but no scripts/tend.py." \
+  "Check out a branch of the repo that has scripts/tend.py."
+
+command -v uv >/dev/null 2>&1 ||
+  refuse environment "uv is not installed or not on the path." \
+    "Install uv (https://docs.astral.sh/uv/), then run the command again."
+exec uv run --quiet "$root/scripts/tend.py" "$@"

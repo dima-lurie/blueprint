@@ -128,57 +128,78 @@ def launch(*argv: str, cwd: Path, path: str | None = None, launcher: Path = REPO
     return proc.returncode, json.loads(proc.stdout)
 
 
-def test_the_launcher_runs_from_outside_a_checkout(tmp_path: Path) -> None:
-    status, reply = launch(cwd=tmp_path)
+def marked(folder: Path, script: str = 'print(\'{"ok": true, "this": "repo"}\')\n') -> Path:
+    """A repo tend acts on: .tend.toml at its root, and its own scripts/tend.py."""
+    (folder / "scripts").mkdir(parents=True)
+    (folder / ".tend.toml").write_text("")
+    (folder / "scripts" / "tend.py").write_text(script)
+    return folder
+
+
+def test_the_launcher_runs_the_scripts_of_the_repo_it_is_run_in(tmp_path: Path) -> None:
+    repo = marked(tmp_path / "repo")
+    (repo / "a" / "b").mkdir(parents=True)
+
+    assert launch(cwd=repo / "a" / "b") == (0, {"ok": True, "this": "repo"})
+
+
+def test_the_nearest_tend_toml_wins(tmp_path: Path) -> None:
+    marked(tmp_path / "outer")
+    inner = marked(tmp_path / "outer" / "inner", script='print(\'{"ok": true, "this": "inner"}\')\n')
+
+    assert launch(cwd=inner) == (0, {"ok": True, "this": "inner"})
+
+
+def test_this_repo_is_marked(tmp_path: Path) -> None:
+    status, reply = launch(cwd=REPO / "tests")
 
     assert status == 0
     assert "tend issue next" in reply["commands"]
 
 
-def test_a_refusal_exits_with_1(tmp_path: Path) -> None:
-    status, reply = launch("nope", cwd=tmp_path)
+def test_a_refusal_exits_with_1() -> None:
+    status, reply = launch("nope", cwd=REPO)
 
     assert status == 1
     assert reply["error"] == "usage"
 
 
-def test_the_launcher_runs_the_scripts_of_the_checkout_it_stands_in(clone: Path, tmp_path: Path) -> None:
-    shutil.copy(REPO / "tend", clone / "tend")
-    (clone / "scripts").mkdir()
-    (clone / "scripts" / "tend.py").write_text('print(\'{"ok": true, "this": "checkout"}\')\n')
-    (clone / "sub").mkdir()
-
-    status, reply = launch(cwd=clone / "sub")
-
-    assert (status, reply) == (0, {"ok": True, "this": "checkout"})
-
-
-def test_a_repo_that_is_not_blueprint_runs_the_launchers_own_scripts(clone: Path) -> None:
-    (clone / "tend").write_text("#!/bin/sh\n")
+def test_outside_a_marked_repo_the_launcher_refuses(clone: Path) -> None:
     (clone / "scripts").mkdir()
     (clone / "scripts" / "tend.py").write_text("raise SystemExit(3)\n")
 
     status, reply = launch(cwd=clone)
 
-    assert status == 0
-    assert "tend issue next" in reply["commands"]
+    assert status == 1
+    assert reply["error"] == "no_repo"
+    assert str(clone.resolve()) in reply["message"]
+    assert ".tend.toml" in reply["hint"]
+
+
+def test_a_marked_repo_without_the_script_is_refused(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").write_text("")
+
+    status, reply = launch(cwd=tmp_path)
+
+    assert status == 1
+    assert reply["error"] == "no_repo"
+    assert "scripts/tend.py" in reply["message"]
 
 
 def test_the_launcher_runs_through_a_symlink(tmp_path: Path) -> None:
     link = tmp_path / "bin" / "tend"
     link.parent.mkdir()
     link.symlink_to(os.path.relpath(REPO / "tend", link.parent))  # relative, as ln -s may leave it
+    repo = marked(tmp_path / "repo")
 
-    status, reply = launch(cwd=tmp_path, launcher=link)
-
-    assert status == 0
-    assert "tend issue next" in reply["commands"]
+    assert launch(cwd=repo, launcher=link) == (0, {"ok": True, "this": "repo"})
 
 
 def test_without_uv_the_launcher_answers_in_the_envelope(tmp_path: Path) -> None:
     assert shutil.which("uv", path=SYSTEM_PATH) is None
+    repo = marked(tmp_path / "repo")
 
-    status, reply = launch(cwd=tmp_path, path=SYSTEM_PATH)
+    status, reply = launch(cwd=repo, path=SYSTEM_PATH)
 
     assert status == 1
     assert reply["error"] == "environment"
