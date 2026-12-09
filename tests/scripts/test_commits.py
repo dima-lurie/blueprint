@@ -1,13 +1,15 @@
 import json
 import shutil
 import subprocess
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 
 import commits
-from commits import HOOK, MANIFEST, Commit, CommandFailedError, GitHub, Type, execute
+from commits import HOOK, Commit, CommandFailedError, GitHub, Type, execute
+from tests.scripts.support import MANIFEST, write_settings
 
 REPO = Path(__file__).parents[2]
 
@@ -196,7 +198,7 @@ def repo(tmp_path: Path) -> Path:
     """A git repo whose commits pass through this repo's commit-msg hook."""
     (tmp_path / ".githooks").mkdir()
     (tmp_path / "scripts").mkdir()
-    for name in (".githooks/commit-msg", ".githooks/isolate.sh", "scripts/commits.py"):
+    for name in (".githooks/commit-msg", ".githooks/isolate.sh", "scripts/commits.py", "scripts/settings.py"):
         shutil.copy(REPO / name, tmp_path / name)
     for args in (
         ["init", "-q", "-b", "main"],
@@ -295,6 +297,7 @@ class World:
     def __init__(self, root: Path) -> None:
         self.repo = root
         self.gh = FakeGitHub(root)
+        write_settings(root)  # untracked: read from the checkout, as commit-format.yml reads main's
         for args in (["init", "-q", "-b", "main"], ["config", "user.name", "test"], ["config", "user.email", "t@x"]):
             assert git(root, *args).returncode == 0
 
@@ -329,7 +332,7 @@ class World:
     def check(self, title: str | None = None) -> dict:
         if title is not None:
             self.gh.pr_title = title
-        return execute(["pr", "1"], self.gh)
+        return execute(["pr", "1"], self.gh, self.repo)
 
 
 @pytest.fixture
@@ -455,25 +458,25 @@ def test_once_main_brings_the_rule_in_the_next_commits_are_judged(old_world):
 
 
 @pytest.mark.parametrize("title", ["feat: a command", "fix: a crash", "feat(cli)!: a new reply", "fix(unit): x"])
-def test_a_feat_or_fix_pr_that_changes_nothing_under_plugin_fails(world, title):
+def test_a_feat_or_fix_pr_that_changes_nothing_under_the_paths_fails(world, title):
     world.commit("chore: one", "scripts/x.py", "plugins.md", "docs/plugin/x.md")
 
     reply = world.check(title)
 
-    assert reply["error"] == "no_plugin_change"
-    assert "plugin/" in reply["message"]
+    assert reply["error"] == "no_project_change"
+    assert "under plugin." in reply["message"]
     assert "chore" in reply["hint"]
     assert "gh pr edit 1 --title" in reply["hint"]
 
 
 @pytest.mark.parametrize("title", ["feat: a command", "fix: a crash"])
-def test_a_feat_or_fix_pr_that_changes_plugin_passes(world, title):
+def test_a_feat_or_fix_pr_that_changes_the_paths_passes(world, title):
     world.commit("feat: one", "plugin/cli/x.py")
 
     assert world.check(title)["ok"] is True
 
 
-def test_deleting_a_file_under_plugin_changes_plugin(world):
+def test_deleting_a_file_under_the_paths_changes_them(world):
     world.switch("main")
     world.commit("chore: a file", "plugin/old.py")
     world.switch("work")
@@ -500,7 +503,7 @@ def test_a_failed_read_of_github_is_command_failed(world):
         def title(self, n: int) -> str:
             raise CommandFailedError(["gh", "api", "repos/o/r/pulls/1"], "HTTP 502\n")
 
-    reply = execute(["pr", "1"], Down(world.repo))
+    reply = execute(["pr", "1"], Down(world.repo), world.repo)
 
     assert reply["ok"] is False
     assert reply["error"] == "command_failed"
@@ -601,7 +604,7 @@ def test_a_manifest_whose_version_cannot_be_read_fails(released_world, text):
 
     assert reply["error"] == "version_unreadable"
     assert MANIFEST in reply["message"]
-    assert "valid JSON" in reply["hint"]
+    assert "valid again" in reply["hint"]
 
 
 def test_a_manifest_that_is_not_text_cannot_be_read(released_world):
@@ -612,7 +615,7 @@ def test_a_manifest_that_is_not_text_cannot_be_read(released_world):
 
     released_world.set_version("chore: one", "0.1.0", description="other")
 
-    reply = execute(["pr", "1"], Binary(released_world.repo, pr_title="chore: one"))
+    reply = execute(["pr", "1"], Binary(released_world.repo, pr_title="chore: one"), released_world.repo)
 
     assert reply["error"] == "version_unreadable"
 
@@ -628,3 +631,129 @@ def test_a_branch_behind_a_release_on_main_is_judged_from_its_merge_base(release
 
     assert reply["ok"] is True, reply
     assert reply["version"] is None
+
+
+# What ships and where its version is: [release] in .tend.toml.
+
+
+def test_the_example_files_release_table_is_valid():
+    example = tomllib.loads((REPO / ".tend.example.toml").read_text())
+
+    found = commits.parse_release(example["release"])
+
+    assert found.version == commits.VersionSpec("pyproject.toml", "project.version")
+    assert found.tag_prefix == "example--v"
+
+
+def test_the_repos_own_release_table_names_its_version_file():
+    found = commits.load_release(REPO)
+
+    assert (REPO / found.version.file).is_file()
+    assert found.paths == ("plugin",)
+
+
+VERSION_TABLE = '{ file = "plugin/v.json", key = "version" }'
+
+
+@pytest.mark.parametrize(
+    ("table", "field"),
+    [
+        ("", "release"),
+        (f'name = "x"\npaths = ["plugin"]\nversion = {VERSION_TABLE}\ntag = "v"\n', "release.tag"),
+        (f'paths = ["plugin"]\nversion = {VERSION_TABLE}\n', "release.name"),
+        (f'name = "a b"\npaths = ["plugin"]\nversion = {VERSION_TABLE}\n', "release.name"),
+        (f'name = "-x"\npaths = ["plugin"]\nversion = {VERSION_TABLE}\n', "release.name"),
+        (f'name = 3\npaths = ["plugin"]\nversion = {VERSION_TABLE}\n', "release.name"),
+        (f'name = "x"\npaths = "plugin"\nversion = {VERSION_TABLE}\n', "release.paths"),
+        (f'name = "x"\npaths = []\nversion = {VERSION_TABLE}\n', "release.paths"),
+        (f'name = "x"\npaths = ["/plugin"]\nversion = {VERSION_TABLE}\n', "release.paths"),
+        (f'name = "x"\npaths = ["../plugin"]\nversion = {VERSION_TABLE}\n', "release.paths"),
+        (f'name = "x"\npaths = ["a//b"]\nversion = {VERSION_TABLE}\n', "release.paths"),
+        (f'name = "x"\npaths = ["a\\\\b"]\nversion = {VERSION_TABLE}\n', "release.paths"),
+        (f'name = "x"\npaths = [""]\nversion = {VERSION_TABLE}\n', "release.paths"),
+        ('name = "x"\npaths = ["plugin"]\nversion = "plugin/v.json"\n', "release.version"),
+        ('name = "x"\npaths = ["plugin"]\nversion = { file = "plugin/v.json" }\n', "release.version.key"),
+        ('name = "x"\npaths = ["plugin"]\nversion = { file = "v.yaml", key = "version" }\n', "release.version.file"),
+        ('name = "x"\npaths = ["plugin"]\nversion = { file = "./v.json", key = "version" }\n', "release.version.file"),
+        ('name = "x"\npaths = ["plugin"]\nversion = { file = "v.json", key = "a..b" }\n', "release.version.key"),
+        ('name = "x"\npaths = ["plugin"]\nversion = { file = "v.json", key = 1 }\n', "release.version.key"),
+    ],
+)
+def test_a_bad_release_table_is_refused_naming_its_key(world, table, field):
+    write_settings(world.repo, f"[release]\n{table}" if table else "")
+    world.commit("feat: one", "plugin/x.py")
+
+    reply = world.check("feat: one")
+
+    assert reply["error"] == "bad_settings"
+    assert reply["field"] == field
+    assert reply["hint"]
+
+
+def test_the_paths_decide_what_a_feat_must_change(world):
+    write_settings(world.repo, f'[release]\nname = "x"\npaths = ["src", "LICENSE"]\nversion = {PYPROJECT}\n')
+    world.commit("feat: one", "plugin/x.py")
+    assert world.check("feat: one")["error"] == "no_project_change"
+
+    world.commit("feat: two", "LICENSE")
+    assert world.check("feat: two")["ok"] is True
+
+
+def test_a_path_is_matched_whole_not_as_a_prefix(world):
+    world.commit("feat: one", "plugins/x.py")
+
+    assert world.check("feat: one")["error"] == "no_project_change"
+
+
+PYPROJECT = '{ file = "pyproject.toml", key = "project.version" }'
+
+
+def set_pyproject(world: World, message: str, version: object) -> str:
+    text = f'# the package\n[project]\nname = "x"\nversion = {json.dumps(version)}\n'
+    (world.repo / "pyproject.toml").write_text(text)
+    assert git(world.repo, "add", "pyproject.toml").returncode == 0
+    assert git(world.repo, "commit", "-q", "-m", message).returncode == 0
+    return text
+
+
+@pytest.fixture
+def toml_world(tmp_path: Path) -> World:
+    """As released_world, with the version in pyproject.toml under [project]."""
+    w = World(tmp_path)
+    write_settings(tmp_path, f'[release]\nname = "x"\npaths = ["src"]\nversion = {PYPROJECT}\n')
+    w.commit("chore: start", "README")
+    w.commit("chore: the rule", HOOK)
+    set_pyproject(w, "chore: the package", "0.1.0")
+    w.switch("work", new=True)
+    return w
+
+
+def test_a_version_in_a_toml_file_is_guarded_like_one_in_json(toml_world):
+    set_pyproject(toml_world, "chore: bump it", "0.2.0")
+
+    assert toml_world.check("chore: bump it")["error"] == "version_change"
+    assert toml_world.check("chore(release): 0.2.0")["version"] == {"from": "0.1.0", "to": "0.2.0"}
+
+
+@pytest.mark.parametrize("version", [2, {"a": 1}])
+def test_a_toml_version_that_is_not_a_string_cannot_be_read(toml_world, version):
+    set_pyproject(toml_world, "chore: break it", version)
+
+    reply = toml_world.check("chore: break it")
+
+    assert reply["error"] == "version_unreadable"
+    assert "pyproject.toml" in reply["message"]
+
+
+def test_a_toml_file_that_is_not_toml_cannot_be_read(toml_world):
+    (toml_world.repo / "pyproject.toml").write_text("[project\n")
+    assert git(toml_world.repo, "commit", "-q", "-am", "chore: break it").returncode == 0
+
+    assert toml_world.check("chore: break it")["error"] == "version_unreadable"
+
+
+def test_a_key_through_a_value_that_is_not_a_table_cannot_be_read(toml_world):
+    (toml_world.repo / "pyproject.toml").write_text('project = "x"\n')
+    assert git(toml_world.repo, "commit", "-q", "-am", "chore: break it").returncode == 0
+
+    assert toml_world.check("chore: break it")["error"] == "version_unreadable"

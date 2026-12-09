@@ -1,10 +1,11 @@
 # The required check of agent-contracts/env.md E7 and E8, set in the ruleset protect-main: the PR title,
-# every commit of the PR made under the rule, that a feat or fix PR changes plugin/, and that only a
-# release PR (titled chore(release): <version>) changes the plugin's version, and only to that version.
+# every commit of the PR made under the rule, that a feat or fix PR changes the project (`[release] paths`
+# in .tend.toml), and that only a release PR (titled chore(release): <version>) changes the version in
+# `[release] version`, and only to that version.
 # pull_request_target runs this file as it is on main, and the step runs main's copy of
-# scripts/commits.py, so a PR cannot edit its own check. It never checks out or runs the PR's code:
-# the script reads the PR through the GitHub API, so its title, messages, file names and the plugin.json
-# it reads at the two ends of the diff never reach a shell. `edited` reruns it on a new title, with no push.
+# scripts/commits.py with main's .tend.toml, so a PR cannot edit its own check. It never checks out or runs
+# the PR's code: the script reads the PR through the GitHub API, so its title, messages, file names and the
+# version file it reads at the two ends of the diff never reach a shell. `edited` reruns it on a new title, with no push.
 name: Commit format
 on:
   pull_request_target:
@@ -27,7 +28,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
           enable-cache: false  # nothing to cache, and no cache written from a run a PR triggers
-      - name: title, commits, feat or fix changes plugin/, version only in a release PR
+      - name: title, commits, feat or fix changes the project, version only in a release PR
         run: |
           reply=$RUNNER_TEMP/reply.json
           uv run scripts/commits.py pr "$PR" >"$reply" && status=0 || status=$?

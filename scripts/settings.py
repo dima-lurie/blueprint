@@ -7,17 +7,21 @@ a table it does not know and a key a table does not know.
     [repo]
     owner = "dima-lurie"   # the user account the GitHub Project belongs to
     project = 3            # the number of that Project
+
+The tables of the pieces are handed over as they are read; each piece checks its own (`[release]`: commits.py).
+.tend.example.toml lists every table and key.
 """
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 FILE = ".tend.toml"
+EXAMPLE = ".tend.example.toml"
 ERROR = "bad_settings"
-TABLES = ("repo",)
+TABLES = ("repo", "release")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")  # a GitHub account name
 INT_MAX = 2**31 - 1  # GraphQL's Int
 
@@ -45,6 +49,16 @@ class RepoSettings:
 @dataclass(frozen=True)
 class Settings:
     repo: RepoSettings
+    tables: dict[str, dict[str, Any]] = field(default_factory=dict)  # the pieces' tables, unchecked
+
+    def table(self, name: str) -> dict[str, Any]:
+        if name not in self.tables:
+            raise SettingsError(
+                message=f"{FILE} has no [{name}] table.",
+                hint=f"Add [{name}]; {EXAMPLE} shows its keys.",
+                field=name,
+            )
+        return self.tables[name]
 
 
 def check_keys(table: str, values: dict[str, Any], known: set[str]) -> None:
@@ -123,4 +137,5 @@ def load(cwd: Path) -> Settings:
         raise SettingsError(
             message=f"{path} has no [repo] table.", hint="Add [repo] with owner and project.", field="repo"
         )
-    return Settings(repo=parse_repo(data["repo"]))
+    tables = {name: value for name, value in data.items() if name != "repo"}
+    return Settings(repo=parse_repo(data["repo"]), tables=tables)
