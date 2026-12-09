@@ -1,0 +1,7 @@
+{
+  "id": "D006.01",
+  "title": "A verdict of high confidence and low impact is applied without the user",
+  "statement": "Sync applies a clear or a revise verdict on its own, through the CLI, when its confidence is high and its impact is low, and returns the unit to implemented. Every other verdict is raised with the user.",
+  "why": "A model's stated confidence runs high, so anything short of high goes to the user, and so does a mistake that would cost much or spread.",
+  "topic": "flow"
+}

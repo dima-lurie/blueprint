@@ -1,7 +1,7 @@
 {
   "id": "D004.01",
-  "title": "A link goes stale when the code, a proof or the unit changes",
-  "statement": "The unit is tracked by its revision. A link goes stale when an anchored range or a proof changes, or when the unit's revision is no longer the one that was verified; how a changed range is found is the sync step's.",
-  "why": "A hash of the unit's content would duplicate the revision, which already changes whenever the content does.",
+  "title": "A unit goes stale when its code, a proof, the unit or a cited unit changes",
+  "statement": "A unit is stale when an anchor or a proof changed or was lost, its revision is newer than its links file's, or a unit it cites is newer than the revision kept for it. The stale check computes it and never stores it.",
+  "why": "A stored stale would be wrong as soon as the code changed, since a commit that changes the code does not touch the links file.",
   "topic": "data"
 }
