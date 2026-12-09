@@ -206,6 +206,32 @@ def test_without_uv_the_launcher_answers_in_the_envelope(tmp_path: Path) -> None
     assert "Install uv" in reply["hint"]
 
 
+@pytest.mark.parametrize("status", [0, 2])
+def test_when_uv_gives_no_reply_the_launcher_answers(tmp_path: Path, status: int) -> None:
+    fake = tmp_path / "bin" / "uv"
+    fake.parent.mkdir()
+    fake.write_text(f"#!/bin/sh\necho 'error: no network' >&2\nexit {status}\n")
+    fake.chmod(0o755)
+    repo = marked(tmp_path / "repo")
+
+    proc = subprocess.run(
+        [str(REPO / "tend")], cwd=repo, env={**os.environ, "PATH": f"{fake.parent}:{SYSTEM_PATH}"},
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+
+    assert proc.returncode == 1
+    reply = json.loads(proc.stdout)
+    assert reply["error"] == "environment"
+    assert f"exit status {status}" in reply["message"]
+    assert "no network" in proc.stderr
+
+
+def test_a_reply_keeps_the_scripts_exit_status(tmp_path: Path) -> None:
+    repo = marked(tmp_path / "repo", script="print('{\"ok\": false}'); raise SystemExit(1)\n")
+
+    assert launch(cwd=repo) == (1, {"ok": False})
+
+
 def test_the_script_runs_as_a_file(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "tend.py"), "nope"],
@@ -216,7 +242,7 @@ def test_the_script_runs_as_a_file(tmp_path: Path) -> None:
     assert json.loads(proc.stdout)["error"] == "usage"
 
 
-# make setup: the Makefile links the launcher onto the PATH
+# make setup: the Makefile sets up the clone and links the launcher onto the PATH
 
 
 def make_setup(cwd: Path, home: Path, path: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -229,74 +255,113 @@ def link(home: Path) -> Path:
     return home / ".local" / "bin" / "tend"
 
 
-def test_setup_links_dev_and_points_git_at_the_hooks(clone: Path, home: Path) -> None:
-    proc = make_setup(clone, home)
+def hooks(clone: Path) -> str:
+    return git(clone, "config", "--default", "", "core.hooksPath")
+
+
+@pytest.fixture
+def with_tend(clone: Path) -> Path:
+    (clone / "tend").write_text("#!/bin/sh\n")
+    return clone
+
+
+def test_setup_links_tend_and_points_git_at_the_hooks(with_tend: Path, home: Path) -> None:
+    proc = make_setup(with_tend, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert link(home).readlink() == clone / "tend"
-    assert git(clone, "config", "core.hooksPath") == ".githooks"
+    assert link(home).readlink() == with_tend / "tend"
+    assert hooks(with_tend) == ".githooks"
     assert "linked" in proc.stdout
 
 
-def test_setup_in_a_worktree_links_the_main_checkout(clone: Path, home: Path, tmp_path: Path) -> None:
-    git(clone, "commit", "-q", "--allow-empty", "-m", "init")
+def test_setup_in_a_worktree_links_the_main_checkout(with_tend: Path, home: Path, tmp_path: Path) -> None:
+    git(with_tend, "add", "tend")
+    git(with_tend, "commit", "-q", "-m", "init")
     worktree = tmp_path / "blueprint-7-work"
-    git(clone, "worktree", "add", "-q", str(worktree))
+    git(with_tend, "worktree", "add", "-q", str(worktree))
 
     proc = make_setup(worktree, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert link(home).readlink() == clone / "tend"
+    assert link(home).readlink() == with_tend / "tend"
+    assert hooks(worktree) == ".githooks"
 
 
-def test_a_second_setup_changes_nothing(clone: Path, home: Path) -> None:
-    make_setup(clone, home)
+def test_a_second_setup_changes_nothing(with_tend: Path, home: Path) -> None:
+    make_setup(with_tend, home)
 
-    proc = make_setup(clone, home)
-
-    assert proc.returncode == 0, proc.stderr
-    assert "already links" in proc.stdout
-    assert link(home).readlink() == clone / "tend"
-
-
-def test_setup_says_when_the_link_is_not_on_the_path(clone: Path, home: Path) -> None:
-    uv = Path(shutil.which("uv") or "uv").parent
-    proc = make_setup(clone, home, path=f"{uv}{os.pathsep}/usr/bin{os.pathsep}/bin")
+    proc = make_setup(with_tend, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert "add " in proc.stdout
-    assert "to PATH" in proc.stdout
+    assert "already there" in proc.stdout
+    assert link(home).readlink() == with_tend / "tend"
 
 
-def test_setup_with_the_link_on_the_path_says_nothing_of_it(clone: Path, home: Path) -> None:
-    proc = make_setup(clone, home, path=f"{link(home).parent}{os.pathsep}{os.environ['PATH']}")
-
-    assert "to PATH" not in proc.stdout
-
-
-@pytest.mark.parametrize("kind", ["file", "other link", "broken link"])
-def test_setup_never_replaces_another_dev(clone: Path, home: Path, tmp_path: Path, kind: str) -> None:
+@pytest.mark.parametrize("kind", ["file", "other clone's tend", "broken link"])
+def test_a_tend_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
+    with_tend: Path, home: Path, tmp_path: Path, kind: str
+) -> None:
     there = link(home)
     there.parent.mkdir(parents=True)
     if kind == "file":
         there.write_text("mine\n")
     else:
-        (tmp_path / "elsewhere").write_text("")
-        there.symlink_to(tmp_path / ("elsewhere" if kind == "other link" else "gone"))
+        (tmp_path / "other").write_text("")
+        there.symlink_to(tmp_path / ("other" if kind == "other clone's tend" else "gone"))
 
+    proc = make_setup(with_tend, home)
+
+    assert proc.returncode == 0, proc.stderr
+    assert "already there" in proc.stdout
+    assert hooks(with_tend) == ".githooks"
+    if kind == "file":
+        assert there.read_text() == "mine\n"
+    else:
+        assert there.readlink() == tmp_path / ("other" if kind == "other clone's tend" else "gone")
+
+
+def test_setup_says_when_the_link_is_not_on_the_path(with_tend: Path, home: Path) -> None:
+    uv = Path(shutil.which("uv") or "uv").parent
+    proc = make_setup(with_tend, home, path=f"{uv}{os.pathsep}/usr/bin{os.pathsep}/bin")
+
+    assert proc.returncode == 0, proc.stderr
+    assert f"add {home / '.local' / 'bin'} to PATH" in proc.stdout
+
+
+def test_setup_with_the_link_on_the_path_says_nothing_of_it(with_tend: Path, home: Path) -> None:
+    proc = make_setup(with_tend, home, path=f"{link(home).parent}{os.pathsep}{os.environ['PATH']}")
+
+    assert proc.returncode == 0, proc.stderr
+    assert "to PATH" not in proc.stdout
+
+
+def test_setup_without_tend_in_the_main_checkout_stops_before_anything(clone: Path, home: Path) -> None:
     proc = make_setup(clone, home)
 
     assert proc.returncode != 0
-    assert "is not a link to" in proc.stderr
-    assert there.is_symlink() == (kind != "file")
-    assert not git(clone, "config", "--default", "", "core.hooksPath")
+    assert f"make setup failed: {clone}/tend does not exist" in proc.stderr
+    assert not link(home).is_symlink()
+    assert not hooks(clone)
 
 
-def test_setup_without_uv_stops_first(clone: Path, home: Path) -> None:
-    assert shutil.which("uv", path="/usr/bin:/bin") is None
+def test_setup_outside_a_git_clone_stops_before_anything(home: Path, tmp_path: Path) -> None:
+    folder = tmp_path / "unzipped"
+    folder.mkdir()
+    (folder / "tend").write_text("")
 
-    proc = make_setup(clone, home, path="/usr/bin:/bin")
+    proc = make_setup(folder, home)
 
     assert proc.returncode != 0
-    assert "uv is not installed" in proc.stderr
+    assert "is not in a git clone" in proc.stderr
     assert not link(home).is_symlink()
+
+
+def test_setup_without_uv_stops_first(with_tend: Path, home: Path) -> None:
+    assert shutil.which("uv", path=SYSTEM_PATH) is None
+
+    proc = make_setup(with_tend, home, path=SYSTEM_PATH)
+
+    assert proc.returncode != 0
+    assert "make setup failed: uv is not installed" in proc.stderr
+    assert not link(home).is_symlink()
+    assert not hooks(with_tend)

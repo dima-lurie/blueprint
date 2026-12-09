@@ -20,4 +20,11 @@ done
 command -v uv >/dev/null 2>&1 ||
   refuse environment "uv is not installed or not on the path." \
     "Install uv (https://docs.astral.sh/uv/), then run the command again."
-exec uv run --quiet "$root/scripts/tend.py" "$@"
+# The CLI always prints its reply, so no output means it never got that far, whatever the exit status.
+reply=$(uv run --quiet "$root/scripts/tend.py" "$@")
+status=$?
+[ -n "$reply" ] ||
+  refuse environment "tend stopped without a reply (exit status $status)." \
+    "Read the error printed above: uv or Python failed before scripts/tend.py could answer."
+printf '%s\n' "$reply"
+exit "$status"

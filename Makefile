@@ -1,19 +1,22 @@
 # The dev environment (agent-contracts/env.md E2). The repo's commands run through tend, not make.
-#   make setup   once per machine: links tend into ~/.local/bin and points git at .githooks/. A second run changes nothing.
+#   make setup   once per clone: points git at .githooks/ and, when no tend is on ~/.local/bin yet, links this
+#                clone's tend there. A second run changes nothing. A step that fails stops it, saying which.
 
 BIN := $(HOME)/.local/bin
-MAIN := $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")
 
 .PHONY: setup
 setup:
-	@command -v uv >/dev/null 2>&1 || { echo "uv is not installed: install it (https://docs.astral.sh/uv/), then rerun" >&2; exit 1; }
-	@mkdir -p "$(BIN)"
-	@if [ -L "$(BIN)/tend" ] && [ "$$(readlink "$(BIN)/tend")" = "$(MAIN)/tend" ]; then \
-	  echo "tend: $(BIN)/tend already links to $(MAIN)/tend"; \
-	elif [ -e "$(BIN)/tend" ] || [ -L "$(BIN)/tend" ]; then \
-	  echo "$(BIN)/tend exists and is not a link to $(MAIN)/tend: look at what it is, remove it if it may go, then rerun" >&2; exit 1; \
+	@fail() { echo "make setup failed: $$1" >&2; exit 1; }; \
+	command -v uv >/dev/null 2>&1 || fail "uv is not installed: install it (https://docs.astral.sh/uv/), then rerun"; \
+	common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || fail "$(CURDIR) is not in a git clone"; \
+	main=$$(dirname "$$common"); \
+	[ -f "$$main/tend" ] || fail "$$main/tend does not exist: pull main into $$main, then rerun"; \
+	git config core.hooksPath .githooks || fail "could not point git at .githooks/"; \
+	echo "git: hooks in .githooks/"; \
+	if [ -e "$(BIN)/tend" ] || [ -L "$(BIN)/tend" ]; then \
+	  echo "tend: $(BIN)/tend is already there, left as it is"; \
 	else \
-	  ln -s "$(MAIN)/tend" "$(BIN)/tend" && echo "tend: linked $(BIN)/tend to $(MAIN)/tend"; \
-	fi
-	@git config core.hooksPath .githooks && echo "git: hooks in .githooks/"
-	@case ":$$PATH:" in *":$(BIN):"*) ;; *) echo "add $(BIN) to PATH in your shell's profile, then open a new shell" ;; esac
+	  mkdir -p "$(BIN)" && ln -s "$$main/tend" "$(BIN)/tend" || fail "could not link $(BIN)/tend"; \
+	  echo "tend: linked $(BIN)/tend to $$main/tend"; \
+	fi; \
+	case ":$$PATH:" in *":$(BIN):"*) ;; *) echo "add $(BIN) to PATH in your shell's profile, then open a new shell" ;; esac
