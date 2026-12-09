@@ -1,3 +1,4 @@
+# caliper 0.1.0 wrote this file (caliper repo setup); to keep your own copy, edit it and delete this line.
 # Keeps the mechanical PR labels of agent-contracts/issues.md E5 in step with the PR.
 name: PR labels
 
@@ -5,7 +6,7 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
 
-# Each job holds its own permissions (Scorecard's Token-Permissions, #262).
+# Each job holds its own permissions (Scorecard's Token-Permissions, dima-lurie/blueprint#262).
 permissions: {}
 
 jobs:
@@ -22,7 +23,7 @@ jobs:
     steps:
       # First, so a failure below cannot leave a stale label. Labels are read from the
       # event, but a run that starts late still removes a label re-added after its push:
-      # scripts/issues/issue.py ready refuses until this run has finished (E5).
+      # caliper issue ready refuses until this run has finished (E5).
       - name: new commits remove pr:ai-reviewed
         if: github.event.action != 'opened' && contains(github.event.pull_request.labels.*.name, 'pr:ai-reviewed')
         run: gh pr edit "$PR" --remove-label pr:ai-reviewed

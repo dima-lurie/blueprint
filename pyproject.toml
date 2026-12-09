@@ -1,4 +1,5 @@
-# Dev tooling for the repo: scripts/ (agent-contracts/core.md E2) and the tests of the plugin's CLI. Not a package.
+# The dev tools and the tests of the plugin's CLI. Not a package. The repo's tooling is caliper, installed by version
+# (agent-contracts/core.md E2).
 [project]
 name = "blueprint-tools"
 version = "0"
@@ -11,7 +12,6 @@ dev = [
     "pydantic>=2.12,<3",
     "pytest",
     "ruff",
-    "tomlkit>=0.15,<0.16",
     "ty>=0.0.112",
 ]
 
@@ -22,12 +22,12 @@ required-version = ">=0.13.6,<0.14"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts", "plugin/cli"]
+pythonpath = ["plugin/cli"]
 
-# .githooks/pytest runs the tests under coverage (agent-contracts/gate.md C4, issue #81). The scripts the tests start as
-# processes are measured too (patch); a file at 0% is refused by scripts/gate/uncovered.py, which coverage cannot do.
+# .githooks/pytest runs the tests under coverage (agent-contracts/gate.md C4, issue #81). The processes the tests start
+# are measured too (patch); a file at 0% is refused by caliper gate uncovered, which coverage cannot do.
 [tool.coverage.run]
-source = ["plugin/cli", "scripts"]
+source = ["plugin/cli"]
 patch = ["subprocess"]
 parallel = true
 
@@ -40,7 +40,7 @@ include_namespace_packages = true
 # The user's own rule set (~/.config/ruff.toml), copied so the editor, the hook and CI agree.
 # The Python version comes from requires-python.
 [tool.ruff]
-src = ["scripts", "plugin/cli"]
+src = ["plugin/cli"]
 line-length = 120
 
 [tool.ruff.lint]
@@ -86,4 +86,4 @@ max-args = 5
 max-complexity = 7
 
 [tool.ty.environment]
-extra-paths = ["scripts", "plugin/cli"]
+extra-paths = ["plugin/cli"]

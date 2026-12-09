@@ -1,3 +1,4 @@
+# caliper 0.1.0 wrote this file (caliper repo setup); to keep your own copy, edit it and delete this line.
 # Sourced by the hooks and by .githooks/pytest. Every tool runs on the repo's own config only, exactly as in CI.
 set -e
 cd "$(git rev-parse --show-toplevel)"

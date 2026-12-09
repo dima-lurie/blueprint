@@ -10,7 +10,7 @@ Blueprint's own rules (the plugin and its records):
 
 @agent-contracts/code.md
 
-The rules of the repo's tooling, a file for each piece that has rules of its own (the hygiene piece has none yet), and the agreements between agent and user:
+The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins; `make setup` installs it, and `caliper repo setup` writes the files below and most of `.githooks/` and `.github/`. The rules of the repo's tooling, a file for each piece that has rules of its own (the hygiene piece has none yet), and the agreements between agent and user:
 
 @agent-contracts/core.md
 @agent-contracts/issues.md

@@ -21,17 +21,5 @@ updates:
         group-by: dependency-name
         patterns: ["*"]
 
-  # The actions the workflows pin by commit; Dependabot moves the pin and its version comment together.
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    commit-message:
-      prefix: chore
-      include: scope
-    labels: ["pr:dependencies"]
-    groups:
-      actions:
-        patterns: ["*"]
+  # The actions the workflows pin are not updated here: most workflows are caliper's, written by caliper repo setup,
+  # so their pins move with caliper's version (#359). Blueprint's own (codeql, scorecard, units) are moved by hand.
