@@ -186,6 +186,49 @@ def test_a_marked_repo_without_the_script_is_refused(tmp_path: Path) -> None:
     assert "scripts/tend.py" in reply["message"]
 
 
+def test_a_git_repo_inside_a_marked_repo_is_refused(tmp_path: Path) -> None:
+    outer = marked(tmp_path / "outer")
+    nested = outer / "vendor" / "other"
+    nested.mkdir(parents=True)
+    git(nested, "init", "-q")
+
+    status, reply = launch(cwd=nested)
+
+    assert status == 1
+    assert reply["error"] == "nested_repo"
+    assert str(nested.resolve()) in reply["message"]
+
+
+def test_a_tend_toml_above_the_git_repo_is_not_its_own(tmp_path: Path) -> None:
+    home = marked(tmp_path / "home")  # a dotfiles repo, say, with its own tend
+    repo = home / "code" / "project"
+    repo.mkdir(parents=True)
+    git(repo, "init", "-q")
+    (repo / "src").mkdir()
+
+    status, reply = launch(cwd=repo / "src")
+
+    assert status == 1
+    assert reply["error"] == "nested_repo"
+
+
+def test_a_marked_git_repo_runs_from_any_of_its_folders(clone: Path) -> None:
+    marked(clone)
+    (clone / "a").mkdir()
+
+    assert launch(cwd=clone / "a") == (0, {"ok": True, "this": "repo"})
+
+
+@pytest.mark.parametrize("name", ['say "hi"', "back\\slash"])
+def test_a_path_with_a_quote_or_backslash_is_refused_in_valid_json(tmp_path: Path, name: str) -> None:
+    folder = marked(tmp_path / name)
+
+    status, reply = launch(cwd=folder)
+
+    assert status == 1
+    assert reply["error"] == "bad_path"
+
+
 def test_the_launcher_runs_through_a_symlink(tmp_path: Path) -> None:
     link = tmp_path / "bin" / "tend"
     link.parent.mkdir()
@@ -297,7 +340,7 @@ def test_a_second_setup_changes_nothing(with_tend: Path, home: Path) -> None:
     assert link(home).readlink() == with_tend / "tend"
 
 
-@pytest.mark.parametrize("kind", ["file", "other clone's tend", "broken link"])
+@pytest.mark.parametrize("kind", ["file", "other clone's tend"])
 def test_a_tend_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
     with_tend: Path, home: Path, tmp_path: Path, kind: str
 ) -> None:
@@ -307,7 +350,7 @@ def test_a_tend_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
         there.write_text("mine\n")
     else:
         (tmp_path / "other").write_text("")
-        there.symlink_to(tmp_path / ("other" if kind == "other clone's tend" else "gone"))
+        there.symlink_to(tmp_path / "other")
 
     proc = make_setup(with_tend, home)
 
@@ -317,7 +360,20 @@ def test_a_tend_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
     if kind == "file":
         assert there.read_text() == "mine\n"
     else:
-        assert there.readlink() == tmp_path / ("other" if kind == "other clone's tend" else "gone")
+        assert there.readlink() == tmp_path / "other"
+
+
+def test_a_broken_tend_link_is_replaced_and_reported(with_tend: Path, home: Path, tmp_path: Path) -> None:
+    there = link(home)
+    there.parent.mkdir(parents=True)
+    there.symlink_to(tmp_path / "deleted-clone" / "tend")
+
+    proc = make_setup(with_tend, home)
+
+    assert proc.returncode == 0, proc.stderr
+    assert there.readlink() == with_tend / "tend"
+    assert f"replaced the broken link {there}, to {tmp_path / 'deleted-clone' / 'tend'}" in proc.stdout
+    assert hooks(with_tend) == ".githooks"
 
 
 def test_setup_says_when_the_link_is_not_on_the_path(with_tend: Path, home: Path) -> None:
