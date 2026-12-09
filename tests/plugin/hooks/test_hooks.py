@@ -32,11 +32,12 @@ def run_registered(group: dict, tmp_path: Path, stdin: str) -> subprocess.Comple
     )
 
 
-def test_the_plugin_registers_its_two_hooks():
+def test_the_plugin_registers_its_three_hooks():
     assert set(json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]) == {"SessionStart"}
     assert [group["hooks"][0]["command"] for group in groups("SessionStart")] == [
         "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
         "${CLAUDE_PLUGIN_ROOT}/hooks/records-note.sh",
+        "${CLAUDE_PLUGIN_ROOT}/hooks/requirements.sh",
     ]
 
 
@@ -62,4 +63,16 @@ def test_the_records_note_runs_when_a_session_starts_and_after_a_compaction(sour
 
 def test_the_registered_records_note_runs_from_the_plugin_root(tmp_path):
     result = run_registered(group_running("SessionStart", "records-note.sh"), tmp_path, "{}")
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("source", ["startup", "resume", "clear", "fork"])
+def test_the_requirements_check_runs_when_a_session_starts_but_not_after_a_compaction(source):
+    matcher = group_running("SessionStart", "requirements.sh")["matcher"]
+    assert re.fullmatch(matcher, source)
+    assert not re.fullmatch(matcher, "compact")
+
+
+def test_the_registered_requirements_check_runs_from_the_plugin_root(tmp_path):
+    result = run_registered(group_running("SessionStart", "requirements.sh"), tmp_path, "{}")
     assert result.returncode == 0, result.stderr
