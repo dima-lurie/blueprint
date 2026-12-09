@@ -26,7 +26,7 @@ The repo, GitHub and the tools the agent runs. Each rule: claim, why, and how it
 ## E3. Work is tracked as issues on the Blueprint project
 
 - Project: https://github.com/users/dima-lurie/projects/3, linked to the repo. File issues with `--project Blueprint`; PRs are not added.
-- Its Status options, its views and the order of its items are set by `tend project sync`, which changes only what differs from what the script describes. The agent runs it after it files an issue for a phase or changes the order of sub-issues, so the order on the board is the order `next` follows (I3). What the API cannot set, a view's grouping among them, the script lists as steps in the web UI.
+- Its Status options, its views and the order of its items are set by `tend project sync`, which changes only what differs from what the script describes. The agent runs it after it files or closes an issue, or changes the order of sub-issues, so the order on the board is the order `next` follows (I3). What the API cannot set, a view's grouping among them, the script lists as steps in the web UI.
 - **Why:** the issue is the frozen ask; the project holds status, priority and size, so those facts have one home. A new issue lands at the bottom of the board, and reordering sub-issues moves no row, so an order arranged by hand drifts from the build order (#149).
 - **Enforced by:** what `sync` sets and that a repeat changes nothing — `tests/scripts/test_project.py`. Filing issues on the project and running `sync` — nothing (judgement).
 

@@ -8,8 +8,8 @@
 
 sync makes the project match what this file describes, and changes only what differs, so a second run
 changes nothing:
-- the Status field has the options STATUSES, in that order; a missing one is added, and the others
-  keep their ids, so no item loses its status;
+- the Status field has the options STATUSES, in that order; a missing one is added, an order that
+  differs is put right, and every option keeps its id, so no item loses its status;
 - each view of VIEWS exists, with its layout, filter and visible fields; a view is matched by name,
   and a view of another name is left as it is and listed in other_views;
 - the items are in build order (I3): each phase, by the <n> of its title, with its sub-issues in their
@@ -185,7 +185,7 @@ query($owner: String!, $number: Int!, $endCursor: String) {
 }
 """
 
-SUBS = "subIssues(first: 100) { totalCount nodes { number subIssuesSummary { total } } }"
+SUBS = "subIssues(first: 100) { totalCount nodes { number repository { nameWithOwner } subIssuesSummary { total } } }"
 
 PHASES_QUERY = f"""
 query($owner: String!, $name: String!, $endCursor: String) {{
@@ -292,9 +292,11 @@ class GitHub:
                 ErrorCode.TOO_MANY_SUB_ISSUES,
                 f"issue #{number} has {subs['totalCount']} sub-issues, more than one page ({len(subs['nodes'])})",
             )
+        # A sub-issue of another repo is not this repo's issue of the same number: it is left out.
         return tuple(
             Node(s["number"], self.sub_issues(s["number"]) if s["subIssuesSummary"]["total"] else ())
             for s in subs["nodes"]
+            if s["repository"]["nameWithOwner"] == self.repo_name()
         )
 
     def sub_issues(self, number: int) -> tuple[Node, ...]:
@@ -386,9 +388,10 @@ def moves(current: list[str], target: list[str]) -> list[tuple[str, str | None]]
 
 
 def status_options(live: list[Option]) -> list[dict[str, str]] | None:
-    """The Status options to set, the live ones kept as they are; None when none is missing."""
+    """The Status options to set, the live ones kept as they are; None when all are there, in order."""
     have = {o.name: o for o in live}
-    if all(s.name in have for s in STATUSES):
+    names = {s.name for s in STATUSES}
+    if [o.name for o in live if o.name in names] == [s.name for s in STATUSES]:
         return None
     wanted = [
         {"id": have[s.name].id, "name": s.name, "color": have[s.name].color, "description": have[s.name].description}
@@ -396,7 +399,6 @@ def status_options(live: list[Option]) -> list[dict[str, str]] | None:
         else {"name": s.name, "color": s.color, "description": s.description}
         for s in STATUSES
     ]
-    names = {s.name for s in STATUSES}
     extra = [
         {"id": o.id, "name": o.name, "color": o.color, "description": o.description}
         for o in live
@@ -425,17 +427,19 @@ def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
             hint="a new project has one; check the project number in scripts/issue.py",
         )
     result: dict[str, Any] = {"dry_run": dry_run}
+    ids_of = {view.name: field_ids(board, view) for view in VIEWS}  # every view is checked before anything is written
 
     options = status_options(board.status_options)
     live_names = {o.name for o in board.status_options}
     result["statuses_added"] = [s.name for s in STATUSES if s.name not in live_names]
+    result["statuses_reordered"] = options is not None and not result["statuses_added"]
     if options is not None and not dry_run:
         gh.set_status_options(board.status_field, options)
 
     live = {v.name: v for v in board.views}
     created, updated, manual = [], [], []
     for view in VIEWS:
-        ids = field_ids(board, view)
+        ids = ids_of[view.name]
         have = live.get(view.name)
         if have is None:
             if not dry_run:

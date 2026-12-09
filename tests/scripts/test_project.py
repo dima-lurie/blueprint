@@ -58,6 +58,7 @@ class FakeBoard(GitHub):
     phase_issues: list[dict[str, Any]] = field(default_factory=list)  # number, title, association
     subs: dict[int, list[int]] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
+    foreign: set[int] = field(default_factory=set)  # sub-issues that are another repo's
 
     def __post_init__(self) -> None:
         super().__init__(Path())
@@ -81,7 +82,14 @@ class FakeBoard(GitHub):
         return NAME
 
     def _sub_nodes(self, n: int) -> dict[str, Any]:
-        nodes = [{"number": s, "subIssuesSummary": {"total": len(self.subs.get(s, []))}} for s in self.subs.get(n, [])]
+        nodes = [
+            {
+                "number": s,
+                "repository": {"nameWithOwner": "someone/else" if s in self.foreign else NAME},
+                "subIssuesSummary": {"total": len(self.subs.get(s, []))},
+            }
+            for s in self.subs.get(n, [])
+        ]
         return {"totalCount": len(nodes), "nodes": nodes}
 
     def _field_id(self, name: str) -> str:
@@ -508,3 +516,74 @@ def test_a_failing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     reply = json.loads(proc.stdout)
     assert reply["error"] == "command_failed"
     assert "unexpected call" in reply["message"]
+
+
+# from the review
+
+
+def test_phases_go_by_their_title_not_their_issue_number() -> None:
+    board = FakeBoard()
+    board.add(3, 9, 5, 4)
+    board.phase(9, "Phase 1: First", [3])
+    board.phase(4, "Phase 2: Second", [5])
+
+    sync(board)
+
+    assert board.order() == [9, 3, 4, 5]
+
+
+def test_statuses_out_of_order_are_put_in_order_with_their_ids() -> None:
+    board = FakeBoard()
+    board.options = [board.options[k] for k in (0, 1, 3, 2)]  # Done before In Review
+
+    result = sync(board)
+
+    assert result["statuses_added"] == []
+    assert result["statuses_reordered"] is True
+    assert [o["name"] for o in board.options] == ["Todo", "In Progress", "In Review", "Done"]
+    assert [o["id"] for o in board.options] == ["O0", "O1", "O2", "O3"]
+    board.calls.clear()
+    assert sync(board)["statuses_reordered"] is False
+    assert board.calls == []
+
+
+def test_another_repos_sub_issue_is_not_taken_for_this_repos_issue() -> None:
+    board = FakeBoard()
+    board.add(1, 2, 7)
+    board.phase(2, "Phase 1: First", [7])
+    board.foreign = {7}
+
+    result = sync(board)
+
+    assert board.order() == [2, 1, 7]
+    assert result["not_on_project"] == []
+
+
+def test_another_repos_sub_issue_missing_here_is_not_named() -> None:
+    board = FakeBoard()
+    board.add(2)
+    board.phase(2, "Phase 1: First", [7])
+    board.foreign = {7}
+
+    assert sync(board)["not_on_project"] == []
+
+
+def test_a_view_of_an_unknown_field_is_refused_before_anything_is_written() -> None:
+    board = FakeBoard()
+    board.options = board.options[1:]
+    board.views = []
+    board.fields.remove("Created")  # shown by the last views
+    board.add(2, 1)
+
+    result = sync(board)
+
+    assert result["error"] == "unknown_field"
+    assert board.calls == []
+
+
+def test_an_outsiders_phase_off_the_project_is_not_named_missing() -> None:
+    board = FakeBoard()
+    board.add(1)
+    board.phase(2, "Phase 1: Proposed", [3], association="NONE")
+
+    assert sync(board)["not_on_project"] == []
