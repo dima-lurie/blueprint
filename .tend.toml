@@ -1,2 +1,7 @@
-# Marks the root of a repo that tend acts on (agent-contracts/env.md E2): tend, run from here or any folder below,
-# runs this repo's scripts/tend.py. The repo's own settings for its scripts are to come here.
+# The root of a repo that tend acts on, and the repo's settings for its tooling (agent-contracts/env.md E2).
+# tend, run from here or any folder below, runs this repo's scripts/tend.py. scripts/settings.py reads this file.
+
+# The facts several pieces of the tooling read.
+[repo]
+owner = "dima-lurie"  # the account the GitHub Project belongs to
+project = 3  # the number of that Project, the board of E3

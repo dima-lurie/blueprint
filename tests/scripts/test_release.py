@@ -12,7 +12,7 @@ import release
 import issue
 from issue import Issue
 from release import MANIFEST, TESTS_LIMIT, TESTS_POLL, CommandFailedError, WorkflowRun, execute, release_notes
-from tests.scripts.support import FakeGitHub, FakePR
+from tests.scripts.support import FakeGitHub, FakePR, write_settings
 
 REPO = Path(__file__).parents[2]
 ZERO = "0" * 40
@@ -480,7 +480,9 @@ def fake_gh(tmp: Path, monkeypatch: pytest.MonkeyPatch, runs: list[dict]) -> Pat
 
 def run_as_the_workflow(world: World, commit: str, before: str) -> subprocess.CompletedProcess[str]:
     argv = [sys.executable, str(REPO / "scripts" / "release.py"), "publish", commit, "--before", before]
-    return subprocess.run(argv, cwd=world.checkout(), capture_output=True, text=True, check=False)
+    checkout = world.checkout()
+    write_settings(checkout)
+    return subprocess.run(argv, cwd=checkout, capture_output=True, text=True, check=False)
 
 
 def test_the_script_runs_as_a_file_as_the_workflow_runs_it(world, monkeypatch):
@@ -511,6 +513,16 @@ def test_the_script_run_as_the_workflow_runs_it_stops_on_failed_tests(world, mon
     assert json.loads(proc.stdout)["error"] == "tests_failed"
     assert world.tags() == []
     assert world.ref("refs/heads/release") is None
+
+
+def test_publish_refuses_a_bad_settings_file(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").write_text("[repo]\nproject = 7\n")
+
+    reply = execute(["publish", "a" * 40, "--before", "b" * 40], tmp_path)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "bad_settings"
+    assert reply["field"] == "repo.owner"
 
 
 # The release PR: `tend release prepare [--level patch|minor|major]`

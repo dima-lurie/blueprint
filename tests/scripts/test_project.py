@@ -27,6 +27,7 @@ from project import (
     kept,
     moves,
 )
+from tests.scripts.support import SETTINGS, write_settings
 
 REPO = Path(__file__).parents[2]
 NAME = "dima-lurie/blueprint"
@@ -73,7 +74,7 @@ class FakeBoard(GitHub):
     foreign: set[int] = field(default_factory=set)  # sub-issues that are another repo's
 
     def __post_init__(self) -> None:
-        super().__init__(Path())
+        super().__init__(Path(), SETTINGS)
 
     def add(self, *numbers: int, state: str = "OPEN", repo: str = NAME) -> None:
         for n in numbers:
@@ -474,7 +475,10 @@ def test_an_interrupt_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def fake_gh(tmp: Path, monkeypatch: pytest.MonkeyPatch, answers: dict[str, Any]) -> Path:
-    """A gh on PATH that answers by the first answer key found in its arguments or its input, and logs each call."""
+    """A gh on PATH that answers by the first answer key found in its arguments or its input, and logs each call.
+
+    tmp is the repo the script runs in, with its .tend.toml."""
+    write_settings(tmp)
     bin_dir, log = tmp / "fake-bin", tmp / "gh.log"
     bin_dir.mkdir()
     gh = bin_dir / "gh"
@@ -528,6 +532,8 @@ def test_the_script_runs_as_a_file_against_gh(tmp_path: Path, monkeypatch: pytes
     moved = [json.loads(stdin)["variables"] for argv, stdin in calls if "updateProjectV2ItemPosition" in stdin]
     assert len(moved) == 1
     assert moved[0]["project"] == "P"
+    read = next(json.loads(stdin)["variables"] for argv, stdin in calls if "projectV2(number" in stdin)
+    assert read == {"owner": SETTINGS.owner, "number": SETTINGS.project}  # the repo's settings
 
 
 def test_a_failing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -542,6 +548,22 @@ def test_a_failing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     reply = json.loads(proc.stdout)
     assert reply["error"] == "command_failed"
     assert "unexpected call" in reply["message"]
+
+
+def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").write_text('[repo]\nowner = "octocat"\nproject = 0\n')
+
+    reply = execute(["sync"], tmp_path)
+
+    assert reply["ok"] is False
+    assert reply["error"] == "bad_settings"
+    assert reply["field"] == "repo.project"
+
+
+def test_a_bad_argument_is_refused_before_the_settings_are_read(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").write_text("")
+
+    assert execute(["sync", "--force"], tmp_path)["error"] == "usage"
 
 
 # from the review

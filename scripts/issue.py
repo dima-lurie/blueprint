@@ -36,8 +36,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-OWNER = "dima-lurie"
-PROJECT = "3"
+import settings
+
 REVIEWED = "pr:ai-reviewed"
 LABELS_WORKFLOW = "pr-labels.yml"  # removes REVIEWED when a PR gets new commits
 
@@ -158,8 +158,10 @@ query($owner: String!, $name: String!, $endCursor: String) {
 
 
 class GitHub:
-    def __init__(self, repo_dir: Path) -> None:
+    def __init__(self, repo_dir: Path, repo: settings.RepoSettings) -> None:
         self.repo_dir = repo_dir
+        self.owner = repo.owner
+        self.project = str(repo.project)
 
     def _gh(self, *args: str) -> str:
         return run(["gh", *args], self.repo_dir)
@@ -217,22 +219,22 @@ class GitHub:
         self._gh("issue", "reopen", str(n))
 
     def set_status(self, n: int, status: str) -> None:
-        fields = self._json("project", "field-list", PROJECT, "--owner", OWNER, "--format", "json")
-        project_id = self._json("project", "view", PROJECT, "--owner", OWNER, "--format", "json")["id"]
+        fields = self._json("project", "field-list", self.project, "--owner", self.owner, "--format", "json")
+        project_id = self._json("project", "view", self.project, "--owner", self.owner, "--format", "json")["id"]
         status_field = next((f for f in fields["fields"] if f["name"] == "Status"), None)
         if status_field is None:
-            msg = f"project {PROJECT} has no Status field"
+            msg = f"project {self.project} has no Status field"
             raise RuntimeError(msg)
         option = next((o for o in status_field["options"] if o["name"] == status), None)
         if option is None:
-            msg = f"project {PROJECT} has no Status option {status!r}"
+            msg = f"project {self.project} has no Status option {status!r}"
             raise RuntimeError(msg)
         items = self._json(
             "project",
             "item-list",
-            PROJECT,
+            self.project,
             "--owner",
-            OWNER,
+            self.owner,
             "--limit",
             "500",
             "--format",
@@ -243,7 +245,7 @@ class GitHub:
             None,
         )
         if item is None:
-            raise RefusalError(ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project {PROJECT}")
+            raise RefusalError(ErrorCode.NOT_ON_PROJECT, f"issue #{n} is not on project {self.project}")
         self._gh(
             "project", "item-edit", "--project-id", project_id, "--id", item["id"],
             "--field-id", status_field["id"], "--single-select-option-id", option["id"],
@@ -1404,7 +1406,10 @@ USAGE = (
 )
 
 
-def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
+def dispatch(argv: list[str], repo: Repo, gh: GitHub | None, cwd: Path) -> dict[str, Any]:
+    def connect() -> GitHub:  # the settings are read once the arguments are checked
+        return GitHub(repo.main_dir, settings.load(cwd).repo)
+
     match argv:
         case ["start", n, slug]:
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
@@ -1413,22 +1418,28 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None) -> dict[str, Any]:
                     f"slug must be lowercase letters, digits and dashes: {slug}",
                     field="slug",
                 )
-            return start(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), slug)
+            number = parse_issue_number(n)
+            return start(repo, gh or connect(), number, slug)
         case ["status", n]:
-            return status(repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+            number = parse_issue_number(n)
+            return status(repo, gh or connect(), number)
         case ["claim", n, *rest] if rest in ([], ["--force"]):
-            return claim(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), force=bool(rest))
+            number = parse_issue_number(n)
+            return claim(repo, gh or connect(), number, force=bool(rest))
         case ["next"]:
-            return next_issue(repo, gh or GitHub(repo.main_dir))
+            return next_issue(repo, gh or connect())
         case ["list"]:
-            return list_held(repo, gh or GitHub(repo.main_dir))
+            return list_held(repo, gh or connect())
         case ["ready", n]:
-            return review(READY, repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+            number = parse_issue_number(n)
+            return review(READY, repo, gh or connect(), number)
         case ["draft", n]:
-            return review(DRAFT, repo, gh or GitHub(repo.main_dir), parse_issue_number(n))
+            number = parse_issue_number(n)
+            return review(DRAFT, repo, gh or connect(), number)
         case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
             reason = "not planned" if rest else "completed"
-            return finish(repo, gh or GitHub(repo.main_dir), parse_issue_number(n), reason)
+            number = parse_issue_number(n)
+            return finish(repo, gh or connect(), number, reason)
         case _:
             raise RefusalError(ErrorCode.USAGE, f"usage: {USAGE}")
 
@@ -1437,13 +1448,15 @@ def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, A
     repo: Repo | None = None
     try:
         repo = Repo.at(cwd)
-        envelope: dict[str, Any] = {"ok": True, **dispatch(argv, repo, gh)}
+        envelope: dict[str, Any] = {"ok": True, **dispatch(argv, repo, gh, cwd)}
     except RefusalError as e:
         envelope = {"ok": False, "error": e.code, "message": e.message}
         if e.hint:
             envelope["hint"] = e.hint
         if e.field:
             envelope["field"] = e.field
+    except settings.SettingsError as e:
+        envelope = e.envelope()
     except CommandFailedError as e:
         envelope = {"ok": False, "error": ErrorCode.COMMAND_FAILED, "message": str(e)}
     except KeyboardInterrupt:
