@@ -101,7 +101,7 @@ FAKE_UV = """#!/bin/sh
 # Runs gate.py for real; in place of the tests, prints the variables they would see.
 case "$*" in
   "run scripts/gate.py unset") exec "{python}" scripts/gate.py unset ;;
-  *"-m pytest"*) env | grep -E '^(MY_LIVE|KEPT|PYTEST_ADDOPTS)=' > seen.txt ;;
+  *"-m pytest"*) env | grep -E '^(MY_LIVE|MY_OTHER|KEPT|PYTEST_ADDOPTS)=' > seen.txt ;;
 esac
 exit 0
 """
@@ -128,6 +128,7 @@ def run_hook(repo: Path) -> subprocess.CompletedProcess[str]:
         **os.environ,
         "PATH": f"{repo.parent / 'bin'}{os.pathsep}{os.environ['PATH']}",
         "MY_LIVE": "1",
+        "MY_OTHER": "1",
         "KEPT": "1",
         "PYTEST_ADDOPTS": "-x",
     }
@@ -135,7 +136,7 @@ def run_hook(repo: Path) -> subprocess.CompletedProcess[str]:
 
 
 def test_the_hook_clears_the_variables_the_table_names_and_keeps_the_rest(hooked: Path) -> None:
-    write(hooked, 'unset = ["MY_LIVE"]\n')
+    write(hooked, 'unset = ["MY_LIVE", "MY_OTHER"]\n')
 
     result = run_hook(hooked)
 

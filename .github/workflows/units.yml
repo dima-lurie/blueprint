@@ -12,7 +12,27 @@ permissions:
   contents: read
 
 jobs:
-  units:
+  # Runs the CLI, and so its dependencies, with no token that can write.
+  share:
+    runs-on: ubuntu-latest
+    continue-on-error: true  # the badge job then finds no share and leaves units.json as it is
+    outputs:
+      implemented: ${{ steps.units.outputs.implemented }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - id: units
+        run: |
+          share=$(plugin/bin/blueprint record show blueprint | jq -r '.record.unit_states
+            | (.implemented + .verified) as $done | ([.[]] | add) as $all
+            | if $all == 0 then 0 else ($done * 100 / $all | floor) end')
+          echo "implemented=$share" >> "$GITHUB_OUTPUT"
+
+  # Writes the badge; it checks nothing out and runs no code of the repo.
+  badge:
+    needs: share
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -24,19 +44,13 @@ jobs:
       group: badges
       queue: max
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
       - name: Write units.json to the branch badges
         env:
           GH_TOKEN: ${{ github.token }}
+          SHARE: ${{ needs.share.outputs.implemented }}
         run: |
-          share=$(plugin/bin/blueprint record show blueprint | jq -r '.record.unit_states
-            | (.implemented + .verified) as $done | ([.[]] | add) as $all
-            | if $all == 0 then 0 else ($done * 100 / $all | floor) end')
-          case "$share" in ''|*[!0-9]*) echo "No share of units from the CLI: '$share'"; exit 1;; esac
-          git init -q -b badges "$RUNNER_TEMP/badges" && cd "$RUNNER_TEMP/badges"
+          case "$SHARE" in ''|*[!0-9]*) echo "No share of units from the CLI: '$SHARE'"; exit 1;; esac
+          git init -q -b badges badges && cd badges
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
@@ -46,10 +60,10 @@ jobs:
           # The first run finds no branch and starts it; a fetch that fails otherwise ends in a refused push.
           if git fetch -q --depth=1 "$url" badges; then git reset -q --hard FETCH_HEAD; fi
           # Green once every unit is implemented; blue while the build is under way.
-          colour=blue; if [ "$share" = 100 ]; then colour=brightgreen; fi
+          colour=blue; if [ "$SHARE" = 100 ]; then colour=brightgreen; fi
           printf '{"schemaVersion": 1, "label": "units implemented", "message": "%s%%", "color": "%s"}\n' \
-            "$share" "$colour" > units.json
+            "$SHARE" "$colour" > units.json
           git add units.json
-          if git diff --cached --quiet; then echo "Badge unchanged: units implemented $share%."; exit 0; fi
-          git commit -q -m "ci: units implemented $share% at $GITHUB_SHA"
+          if git diff --cached --quiet; then echo "Badge unchanged: units implemented $SHARE%."; exit 0; fi
+          git commit -q -m "ci: units implemented $SHARE% at $GITHUB_SHA"
           git push -q "$url" HEAD:badges
