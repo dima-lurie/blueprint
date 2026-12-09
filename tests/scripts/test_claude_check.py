@@ -12,9 +12,10 @@ from claude_check import GitHub, execute
 pytestmark = pytest.mark.usefixtures("isolated_claude")
 
 # A stand-in for claude: --version prints a version; a session writes sessions/<pid>.json as Claude Code does,
-# waits for its standard input to close, writes its transcript and removes the file. FAKE_CLAUDE changes one step.
+# creating the folder on a fresh machine, waits for its standard input to close, removes the file and exits.
+# FAKE_CLAUDE changes one step.
 FAKE = """
-import json, os, subprocess, sys
+import json, os, subprocess, sys, time
 mode = os.environ.get("FAKE_CLAUDE", "")
 if sys.argv[1:] == ["--version"]:
     print("" if mode == "no-version" else "2.1.400 (Claude Code)")
@@ -23,9 +24,10 @@ if mode == "fail-at-once":
     print("no credentials", file=sys.stderr)
     sys.exit(1)
 assert "CLAUDE_CODE_SESSION_ID" not in os.environ
-folder = os.environ["CLAUDE_CONFIG_DIR"]
+assert "--model" not in sys.argv  # no prompt is sent, so no model is chosen
+folder = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "sessions")
 session = sys.argv[sys.argv.index("--session-id") + 1]
-mine = os.path.join(folder, "sessions", f"{os.getpid()}.json")
+mine = os.path.join(folder, f"{os.getpid()}.json")
 started = subprocess.run(
     ["ps", "-p", str(os.getpid()), "-o", "lstart="], capture_output=True, text=True,
     env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
@@ -33,22 +35,18 @@ started = subprocess.run(
 version = "2.1.1" if mode == "old" else "2.1.400"
 facts = {"sessionId": session, "pid": os.getpid(), "procStart": started, "version": version}
 if mode != "no-file":
+    time.sleep(0.5)  # start-up: on a fresh machine the check polls before the folder exists
+    os.makedirs(folder, exist_ok=True)
     with open(mine, "w") as f:
         json.dump(facts, f)
-message = json.loads(sys.stdin.readline())
-assert message["message"]["content"] == "reply with the word ok"
-if mode != "no-transcript":
-    os.makedirs(os.path.join(folder, "projects", "here"), exist_ok=True)
-    with open(os.path.join(folder, "projects", "here", f"{session}.jsonl"), "w") as f:
-        f.write("{}\\n")
+assert sys.stdin.read() == ""
+if mode == "hang":
+    time.sleep(60)
 if mode != "no-file":
     os.remove(mine)
 if mode == "fail-after":
     print("overloaded", file=sys.stderr)
     sys.exit(2)
-if mode == "hang":
-    import time
-    time.sleep(60)
 """
 
 
@@ -61,7 +59,7 @@ def fake_claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     claude.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
     monkeypatch.setattr(claude_check, "SHOW_LIMIT", 5.0)
-    monkeypatch.setattr(claude_check, "ANSWER_LIMIT", 5.0)
+    monkeypatch.setattr(claude_check, "EXIT_LIMIT", 5.0)
 
 
 def run_check(tmp_path: Path, mode: str = "", monkeypatch: pytest.MonkeyPatch | None = None) -> dict:
@@ -71,44 +69,59 @@ def run_check(tmp_path: Path, mode: str = "", monkeypatch: pytest.MonkeyPatch | 
 
 
 @pytest.mark.usefixtures("fake_claude")
-def test_run_sees_the_session_active_then_dormant(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_sees_the_session_run_then_stop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # A session started from a Claude Code session would otherwise take the parent's id.
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "parent")
     reply = run_check(tmp_path)
     assert reply["ok"] is True, reply
     assert reply["version"] == "2.1.400"
-    assert reply["last_active"].endswith("Z")
-    assert not list((Path(claude_check.issue.claude_dir()) / "sessions").glob("*.json"))
+    assert reply["after_exit"] == "gone"
+    assert not list((claude_check.issue.claude_dir() / "sessions").glob("*.json"))
+
+
+@pytest.mark.usefixtures("fake_claude")
+def test_run_on_a_machine_where_claude_never_ran(tmp_path: Path, isolated_claude: Path) -> None:
+    (isolated_claude / "sessions").rmdir()
+    assert execute(["run"], tmp_path)["ok"] is True
 
 
 @pytest.mark.usefixtures("fake_claude")
 @pytest.mark.parametrize(
-    ("mode", "code"),
+    ("mode", "code", "unread"),
     [
-        ("old", "unsupported_claude"),
-        ("no-file", "not_active"),
-        ("no-transcript", "not_dormant"),
-        ("fail-at-once", "claude_failed"),
-        ("fail-after", "claude_failed"),
-        ("hang", "claude_failed"),
+        ("old", "unsupported_claude", True),
+        ("no-file", "not_active", True),
+        ("fail-at-once", "claude_failed", False),
+        ("fail-after", "claude_failed", False),
+        ("hang", "claude_failed", False),
     ],
 )
-def test_run_fails_with_the_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, code: str) -> None:
+def test_run_fails_with_the_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, code: str, unread: bool
+) -> None:
     if mode == "no-file":
         monkeypatch.setattr(claude_check, "SHOW_LIMIT", 1.0)
     if mode == "hang":
-        monkeypatch.setattr(claude_check, "ANSWER_LIMIT", 1.0)
+        monkeypatch.setattr(claude_check, "EXIT_LIMIT", 1.0)
     reply = run_check(tmp_path, mode, monkeypatch)
     assert reply["ok"] is False
     assert reply["error"] == code, reply
+    assert reply["unread"] is unread
     assert reply["version"] == "2.1.400"
     assert reply["hint"]
 
 
 @pytest.mark.usefixtures("fake_claude")
+def test_run_fails_when_the_session_still_runs_after_exit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(claude_check, "state_of", lambda session: claude_check.SessionState.ACTIVE)
+    reply = run_check(tmp_path)
+    assert (reply["error"], reply["unread"]) == ("still_active", True)
+
+
+@pytest.mark.usefixtures("fake_claude")
 def test_run_fails_when_claude_gives_no_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     reply = run_check(tmp_path, "no-version", monkeypatch)
-    assert reply["error"] == "claude_failed"
+    assert (reply["error"], reply["unread"]) == ("claude_failed", False)
     assert "version" not in reply
 
 
@@ -175,7 +188,8 @@ class FakeGitHub(GitHub):
 FAILED = {
     "ok": False,
     "version": "2.1.400",
-    "error": "not_dormant",
+    "error": "not_active",
+    "unread": True,
     "message": "issue.py gives session x as gone",
     "hint": "update",
 }
@@ -207,7 +221,7 @@ def test_report_opens_an_issue_naming_the_version(tmp_path: Path, in_actions: st
     assert reply == {"ok": True, "issue": 100, "action": "created"}
     body = gh.open_issues[100][0]
     assert body.startswith("### What and why\n")
-    assert "Claude Code 2.1.400: `not_dormant`" in body
+    assert "Claude Code 2.1.400: `not_active`" in body
     assert in_actions in body
 
 
@@ -229,7 +243,7 @@ def test_report_outside_actions_names_no_run(tmp_path: Path, monkeypatch: pytest
     assert report(tmp_path, gh, FAILED)["action"] == "commented"
     assert report(tmp_path, gh, {**FAILED, "version": None})["action"] == "commented"
     assert gh.open_issues[7][2] == (
-        f"Failed again with a Claude Code that gave no version: `not_dormant`\n\n```text\n{FAILED['message']}\n```"
+        f"Failed again with a Claude Code that gave no version: `not_active`\n\n```text\n{FAILED['message']}\n```"
     )
 
 

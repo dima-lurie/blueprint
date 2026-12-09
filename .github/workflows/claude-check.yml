@@ -1,12 +1,12 @@
 # Checks each day that scripts/issue.py still reads the session files of the latest Claude Code (issue #194).
 # issue.py tells a running session from a dormant one by files Claude Code does not document (agent-contracts/env.md
 # E4), so a new version may write them differently; this finds it before a session needs them. The job check
-# installs the latest Claude Code and runs scripts/claude_check.py run: one short session on Haiku, which issue.py
-# must see as active while it runs and as dormant once it exits. When it fails, the job report opens an issue that
-# names the version, or comments on the one already open; rerun this workflow once issue.py is fixed.
-# It runs on a schedule and by hand only, never on a PR, so a fork's PR never reaches the secret ANTHROPIC_API_KEY.
-# The job badge writes the result to claude-code.json on the branch badges, which the README's badge reads through
-# shields.io, as tests.yml does for coverage: green with the version that passed, red with the one that failed.
+# installs the latest Claude Code and runs scripts/claude_check.py run: a session sent no prompt, so no model is
+# called and no key is needed, which issue.py must see as running while it runs and no longer once it exits. When
+# it fails, the job report opens an issue that names the version, or comments on the one already open; rerun this
+# workflow once issue.py is fixed. The job badge writes the result to claude-code.json on the branch badges, which
+# the README's badge reads through shields.io, as tests.yml does for coverage: green with the version that passed,
+# red with one whose files issue.py does not read, and left as it was when the check did not run to the end.
 # GitHub disables a scheduled workflow in a public repo after 60 days without activity in the repo; it is then
 # enabled again from the Actions tab.
 name: Claude Code check
@@ -39,9 +39,7 @@ jobs:
       - name: install the latest Claude Code
         run: npm install -g @anthropic-ai/claude-code@latest
       # The runner's python3: the scripts use the standard library only.
-      - name: check that issue.py sees a session run and then rest
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: check that issue.py sees a session run and then stop
         run: python3 scripts/claude_check.py run | tee "$RUNNER_TEMP/reply.json"
       - id: reply
         if: always()
@@ -50,11 +48,11 @@ jobs:
             echo "reply=$(jq -c . "$RUNNER_TEMP/reply.json")" >> "$GITHUB_OUTPUT"
           fi
 
-  # Apart from the check, so the job that holds the API key cannot write to the repo's issues, and the job that can
-  # holds no key.
+  # Apart from the check, so the job that runs Claude Code cannot write to the repo's issues. Only a run on main
+  # files: a run by hand from another branch is a trial.
   report:
     needs: check
-    if: failure() && needs.check.outputs.reply != ''
+    if: failure() && github.ref == 'refs/heads/main' && needs.check.outputs.reply != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -95,6 +93,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth=1 "$url" badges; then git reset -q --hard FETCH_HEAD; fi
+          # A check that did not run to the end (an install, Claude Code itself) says nothing of the files.
+          if [[ $(jq -r '.ok or .unread' <<<"$REPLY") != true ]]; then echo "The check did not run to the end; badge left as is."; exit 0; fi
           # jq builds the file, so no text from the reply is ever read as shell or JSON syntax.
           jq -c '{schemaVersion: 1, label: "Claude Code (dev tooling)",
                   message: ((.version // "unknown") + (if .ok then "" else " failing" end)),

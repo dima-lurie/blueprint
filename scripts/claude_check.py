@@ -7,10 +7,10 @@
     python3 scripts/claude_check.py run
     python3 scripts/claude_check.py report < reply.json
 
-run starts a short claude -p session on Haiku, held open on its standard input, and checks that issue.py
-sees it as active while it runs and as dormant once it has answered and exited. report reads the reply of
-run and, when it failed, opens or updates the issue that says so. .github/workflows/claude-check.yml runs
-both each day against the latest Claude Code.
+run starts claude -p, held open on its standard input and sent no prompt, so no model is called and no key is
+needed, and checks that issue.py sees the session as running while it runs and no longer once it exits. report
+reads the reply of run and, when it failed, opens or updates the issue that says so.
+.github/workflows/claude-check.yml runs both each day against the latest Claude Code.
 """
 
 import json
@@ -33,10 +33,14 @@ class ErrorCode(StrEnum):
     USAGE = "usage"
     CLAUDE_FAILED = "claude_failed"
     NOT_ACTIVE = "not_active"
-    NOT_DORMANT = "not_dormant"
+    STILL_ACTIVE = "still_active"
     UNSUPPORTED_CLAUDE = "unsupported_claude"
     COMMAND_FAILED = "command_failed"
     INTERNAL = "internal"
+
+
+# The failures that say the files are not read as issue.py reads them; the others say the check did not run.
+UNREAD = frozenset({ErrorCode.NOT_ACTIVE, ErrorCode.STILL_ACTIVE, ErrorCode.UNSUPPORTED_CLAUDE})
 
 
 class CheckError(Exception):
@@ -47,14 +51,13 @@ class CheckError(Exception):
         self.hint = hint
 
 
-PROMPT = "reply with the word ok"
-# How long the session may take to show as running, and to answer and exit, in seconds.
+# How long the session may take to show as running, and to exit once its input closes, in seconds.
 SHOW_LIMIT = 60.0
-ANSWER_LIMIT = 180.0
+EXIT_LIMIT = 60.0
 POLL = 0.2
 # A session started from inside another would take its id or refuse to start; the check runs on its own.
 PARENT_VARIABLES = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT")
-FIX_HINT = "update running_sessions or last_active in scripts/issue.py to read this version's files"
+FIX_HINT = "update running_sessions in scripts/issue.py to read this version's files"
 # One title for every failure: the error in the body says whether issue.py or Claude Code itself failed.
 TITLE = "CI: the daily check of the latest Claude Code's session files fails"
 
@@ -71,27 +74,32 @@ def claude_version() -> str:
     return proc.stdout.split()[0]
 
 
-def state_of(session: str) -> dict[str, Any]:
+def state_of(session: str) -> SessionState:
     """The session's state as issue.py gives it for the holder of a claim."""
-    return issue.liveness(Claim(session, issue.now()))
+    return issue.liveness(Claim(session, issue.now()))["state"]
 
 
-def wait_until_active(proc: subprocess.Popen[str], session: str) -> float:
+def wait_until_active(proc: subprocess.Popen[str], session: str, errors: Path) -> float:
     started = time.monotonic()
     while (waited := time.monotonic() - started) < SHOW_LIMIT:
-        if state_of(session)["state"] == SessionState.ACTIVE:
+        # On a machine where Claude Code never ran, the session creates the folder: until then it has not started.
+        started_up = (issue.claude_dir() / "sessions").is_dir()
+        if started_up and state_of(session) == SessionState.ACTIVE:
             return round(waited, 1)
         if proc.poll() is not None:
-            _, err = proc.communicate()
-            msg = f"claude exited with {proc.returncode} before issue.py saw its session run: {err.strip()}"
-            raise CheckError(ErrorCode.CLAUDE_FAILED, msg, "read the error; rerun if it was the API")
+            msg = f"claude exited with {proc.returncode} before issue.py saw its session run: {read(errors)}"
+            raise CheckError(ErrorCode.CLAUDE_FAILED, msg, "read the error; rerun if it stays")
         time.sleep(POLL)
     msg = f"issue.py did not see session {session} run within {SHOW_LIMIT:.0f} seconds"
     raise CheckError(ErrorCode.NOT_ACTIVE, msg, FIX_HINT)
 
 
+def read(errors: Path) -> str:
+    return errors.read_text(encoding="utf-8", errors="replace").strip()
+
+
 def check() -> dict[str, Any]:
-    # In a folder of its own, so its transcript is not filed with the sessions of the folder it was run from.
+    # In a folder of its own, so the session is not filed with those of the folder it was run from.
     with tempfile.TemporaryDirectory() as workdir:
         return check_in(Path(workdir))
 
@@ -99,34 +107,35 @@ def check() -> dict[str, Any]:
 def check_in(workdir: Path) -> dict[str, Any]:
     session = str(uuid.uuid4())
     argv = [
-        "claude", "-p", "--model", "haiku", "--session-id", session,
+        "claude", "-p", "--session-id", session,
         # A streamed input keeps the session open until its standard input closes, so it runs while it is checked.
         "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     ]  # fmt: skip
     env = {k: v for k, v in os.environ.items() if k not in PARENT_VARIABLES}
-    proc = subprocess.Popen(
-        argv, cwd=workdir, env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
-    )
+    errors = workdir / "stderr.txt"
+    # Its errors go to a file, which never fills as an unread pipe would.
+    with errors.open("w", encoding="utf-8") as err:
+        proc = subprocess.Popen(
+            argv, cwd=workdir, env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err, text=True
+        )
     try:
-        active_after = wait_until_active(proc, session)
-        message = {"type": "user", "message": {"role": "user", "content": PROMPT}}
+        active_after = wait_until_active(proc, session, errors)
         try:
-            _, err = proc.communicate(json.dumps(message) + "\n", timeout=ANSWER_LIMIT)
+            proc.communicate("", timeout=EXIT_LIMIT)  # closes its input with no prompt sent: it exits
         except subprocess.TimeoutExpired as e:
-            msg = f"claude did not answer and exit within {ANSWER_LIMIT:.0f} seconds"
+            msg = f"claude did not exit within {EXIT_LIMIT:.0f} seconds of its input closing"
             raise CheckError(ErrorCode.CLAUDE_FAILED, msg, "rerun; if it stays, look at the run's log") from e
         if proc.returncode != 0:
-            msg = f"claude exited with {proc.returncode}: {err.strip()}"
-            raise CheckError(ErrorCode.CLAUDE_FAILED, msg, "read the error; rerun if it was the API")
-        state = state_of(session)
-        if state["state"] != SessionState.DORMANT:
-            msg = f"issue.py gives session {session} as {state['state']} once it exited, not as dormant"
-            raise CheckError(ErrorCode.NOT_DORMANT, msg, FIX_HINT)
+            msg = f"claude exited with {proc.returncode}: {read(errors)}"
+            raise CheckError(ErrorCode.CLAUDE_FAILED, msg, "read the error; rerun if it stays")
+        if (state := state_of(session)) == SessionState.ACTIVE:
+            msg = f"issue.py gives session {session} as active after it exited"
+            raise CheckError(ErrorCode.STILL_ACTIVE, msg, FIX_HINT)
     finally:
         if proc.poll() is None:
             proc.kill()
-            proc.communicate()
-    return {"session": session, "active_after": active_after, "last_active": state["last_active"]}
+            proc.wait()
+    return {"session": session, "active_after": active_after, "after_exit": state}
 
 
 class GitHub:
@@ -224,15 +233,14 @@ def execute(
                 return {"ok": True, **report(gh or GitHub(workdir), read_stdin())}
             case _:
                 return refusal(ErrorCode.USAGE, "usage: claude_check.py run | report < reply.json", None)
-    except CheckError as e:
-        envelope = refusal(e.code, e.message, e.hint)
-    except RefusalError as e:  # issue.py could not read the files: unsupported_claude
+    except (CheckError, RefusalError) as e:  # a RefusalError is issue.py's: unsupported_claude
         envelope = refusal(e.code, e.message, e.hint)
     except CommandFailedError as e:
         envelope = refusal(ErrorCode.COMMAND_FAILED, str(e), None)
     except Exception as e:  # the caller gets an envelope, never a traceback
         envelope = refusal(ErrorCode.INTERNAL, f"{type(e).__name__}: {e}", None)
-    return envelope | ({"version": version} if version else {})
+    # unread: the files are not read as issue.py reads them; otherwise the check did not run to the end.
+    return envelope | {"unread": envelope["error"] in UNREAD} | ({"version": version} if version else {})
 
 
 def main() -> int:
