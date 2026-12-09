@@ -1,5 +1,7 @@
 import pytest
 
+from blueprint.record.state import RecordState
+
 from tests.plugin.cli.blueprint.support import AUTH, NO_DATA, RETRIES, add_unit, edit_record, outline_file
 
 
@@ -23,9 +25,13 @@ def auth(repo, cli) -> None:
     cli("tree", "init", stdin=AUTH)
 
 
-def test_the_heading_is_the_short_name_the_name_and_the_status(auth, repo, cli):
-    edit_record(repo, status="built")
-    assert text(cli).splitlines()[0] == "auth: Sign-in (built)"
+def test_the_heading_is_the_short_name_the_name_and_the_computed_state(auth, cli, monkeypatch):
+    made(cli, "D", "Passwords")
+    assert text(cli).splitlines()[0] == "auth: Sign-in (planned)"
+    monkeypatch.setattr("blueprint.record.state.computed", lambda counts: RecordState.PARTLY_BUILT)
+    assert text(cli).splitlines()[0] == "auth: Sign-in (partly built)"
+    # Units asked for by name are shown without the state, which for a system is read from every record beneath it.
+    assert text(cli, "--unit", "D001").splitlines()[0] == "auth: Sign-in"
 
 
 def test_units_are_a_tree_ordered_by_kind_then_number(auth, cli):
@@ -82,7 +88,7 @@ def test_units_named_with_unit_are_flat_in_the_order_asked_and_carry_their_of(au
     made(cli, "D", "Passwords")
     made(cli, "C", "Slow hashing", of="D001")
     assert text(cli, "--unit", "C001", "--unit", "D001") == (
-        "auth: Sign-in (planned)\n"
+        "auth: Sign-in\n"
         "\n"
         "C001.01 Slow hashing\n"
         "  Slow hashing: the statement.\n"
@@ -231,7 +237,7 @@ def test_misplaced_units_follow_those_with_no_topic_and_a_faulty_outline_is_name
 def test_units_named_with_unit_show_no_outline(auth, cli):
     placed(cli, "D", "Passwords", topic="purpose")
     assert text(cli, "--unit", "D001") == (
-        "auth: Sign-in (planned)\n\nD001.01 Passwords\n  Passwords: the statement.\n  Why: Passwords: the reason."
+        "auth: Sign-in\n\nD001.01 Passwords\n  Passwords: the statement.\n  Why: Passwords: the reason."
     )
 
 

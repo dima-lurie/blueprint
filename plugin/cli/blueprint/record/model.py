@@ -3,7 +3,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from blueprint.shared.described import DescribedEnum
 from blueprint.topics.model import TypeName
 from blueprint.unit.model import TRIMMED, Kind
 
@@ -15,11 +14,6 @@ SHORT_NAME_SHAPE = "at most 40 lowercase letters, digits and hyphens, starting w
 SYSTEM = TypeName.SYSTEM
 
 ShortName = Annotated[str, Field(pattern=SHORT_NAME_PATTERN)]
-
-
-class Status(DescribedEnum):
-    PLANNED = "planned", "No code yet; the record may be incomplete, and the check step skips it."
-    BUILT = "built", "The record has code, and the check step holds the code to it."
 
 
 class NewRecord(BaseModel):
@@ -34,7 +28,6 @@ class NewRecord(BaseModel):
         min_length=1,
         description="The record's types. Its required topics are those of all its types together.",
     )
-    status: Status = Field(default=Status.PLANNED, description=Status.described())
 
     @field_validator("name")
     @classmethod
