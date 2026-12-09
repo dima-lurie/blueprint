@@ -5,6 +5,8 @@
 # must see as active while it runs and as dormant once it exits. When it fails, the job report opens an issue that
 # names the version, or comments on the one already open; rerun this workflow once issue.py is fixed.
 # It runs on a schedule and by hand only, never on a PR, so a fork's PR never reaches the secret ANTHROPIC_API_KEY.
+# The job badge writes the result to claude-code.json on the branch badges, which the README's badge reads through
+# shields.io, as tests.yml does for coverage: green with the version that passed, red with the one that failed.
 # GitHub disables a scheduled workflow in a public repo after 60 days without activity in the repo; it is then
 # enabled again from the Actions tab.
 name: Claude Code check
@@ -68,3 +70,36 @@ jobs:
       # The reply reaches the script on its standard input, never as shell code.
       - name: open or update the issue
         run: printf '%s' "$REPLY" | python3 scripts/claude_check.py report
+
+  # One shields.io endpoint file on the branch badges, written only from a run on main. It alone may write.
+  badge:
+    needs: check
+    if: always() && github.ref == 'refs/heads/main' && needs.check.outputs.reply != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # A badge that fails to update leaves the run's result to the check.
+    continue-on-error: true
+    # Shared with tests.yml's badges job, so the two never race each other's push to the branch.
+    concurrency:
+      group: badges
+      queue: max
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPLY: ${{ needs.check.outputs.reply }}
+    steps:
+      - name: Write claude-code.json to the branch badges
+        run: |
+          git init -q -b badges badges && cd badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth=1 "$url" badges; then git reset -q --hard FETCH_HEAD; fi
+          # jq builds the file, so no text from the reply is ever read as shell or JSON syntax.
+          jq -c '{schemaVersion: 1, label: "Claude Code (dev tooling)",
+                  message: ((.version // "unknown") + (if .ok then "" else " failing" end)),
+                  color: (if .ok then "brightgreen" else "red" end)}' <<<"$REPLY" > claude-code.json
+          git add claude-code.json
+          if git diff --cached --quiet; then echo "Badge unchanged."; exit 0; fi
+          git commit -q -m "ci: Claude Code badge at run $GITHUB_RUN_ID"
+          git push -q "$url" HEAD:badges
