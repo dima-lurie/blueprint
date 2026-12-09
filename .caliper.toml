@@ -1,8 +1,9 @@
-# The repo's settings for its tooling, caliper (agent-contracts/core.md E2); .caliper.example.toml lists every key.
+# The repo's settings for its tooling, caliper (agent-contracts/core.md E2); caliper's .caliper.example.toml lists
+# every key: https://github.com/dima-lurie/caliper/blob/main/.caliper.example.toml
 
-# The release of caliper the repo runs on: `make setup` installs it, and caliper repo setup writes it.
+# The release of caliper the repo runs on: the caliper plugin runs it, and caliper repo setup writes it.
 [caliper]
-version = "0.1.1"
+version = "0.3.0"
 
 # The facts several pieces of the tooling read.
 [repo]
