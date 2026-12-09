@@ -84,14 +84,17 @@ jobs:
             "$COVERAGE" > coverage.json
           git add coverage.json
           # Green once every unit is implemented; blue while the build is under way.
+          units="units implemented $IMPLEMENTED%"
           case "$IMPLEMENTED" in
-            ''|*[!0-9]*) echo "No share of units from the tests job: '$IMPLEMENTED'; units.json left as is." ;;
+            ''|*[!0-9]*)
+              echo "No share of units from the tests job: '$IMPLEMENTED'; units.json left as is."
+              units="units implemented unchanged" ;;
             *)
               colour=blue; if [ "$IMPLEMENTED" = 100 ]; then colour=brightgreen; fi
               printf '{"schemaVersion": 1, "label": "units implemented", "message": "%s%%", "color": "%s"}\n' \
                 "$IMPLEMENTED" "$colour" > units.json
               git add units.json ;;
           esac
-          if git diff --cached --quiet; then echo "Badges unchanged: coverage $COVERAGE%, units $IMPLEMENTED%."; exit 0; fi
-          git commit -q -m "ci: coverage $COVERAGE%, units implemented $IMPLEMENTED% at $GITHUB_SHA"
+          if git diff --cached --quiet; then echo "Badges unchanged: coverage $COVERAGE%, $units."; exit 0; fi
+          git commit -q -m "ci: coverage $COVERAGE%, $units at $GITHUB_SHA"
           git push -q "$url" HEAD:badges
