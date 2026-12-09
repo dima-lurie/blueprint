@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from core import tend
-from core.tend import COMMANDS, execute
+from core import caliper
+from core.caliper import COMMANDS, execute
 from tests.scripts.support import git
 
 REPO = Path(__file__).parents[3]
@@ -52,8 +52,8 @@ def test_no_arguments_lists_every_command() -> None:
     result = execute([], Path())
 
     assert result["ok"] is True
-    assert "tend issue start <n> <slug>" in result["commands"]
-    assert "tend issue next" in result["commands"]
+    assert "caliper issue start <n> <slug>" in result["commands"]
+    assert "caliper issue next" in result["commands"]
     assert len(result["commands"]) == sum(len(v) for v in COMMANDS.values())
 
 
@@ -66,7 +66,7 @@ def test_no_arguments_lists_every_command() -> None:
     ],
 )
 def test_an_issue_command_goes_to_issue_py(monkeypatch: pytest.MonkeyPatch, argv: list[str], sent: list[str]) -> None:
-    calls = recorder(monkeypatch, tend.issue)
+    calls = recorder(monkeypatch, caliper.issue)
 
     assert execute(argv, Path()) == {"ok": True, "ran": sent}
     assert calls == [sent]
@@ -78,7 +78,7 @@ def test_an_issue_command_goes_to_issue_py(monkeypatch: pytest.MonkeyPatch, argv
 def test_a_project_command_goes_to_project_py(
     monkeypatch: pytest.MonkeyPatch, argv: list[str], sent: list[str]
 ) -> None:
-    calls = recorder(monkeypatch, tend.project)
+    calls = recorder(monkeypatch, caliper.project)
 
     assert execute(argv, Path()) == {"ok": True, "ran": sent}
     assert calls == [sent]
@@ -95,7 +95,7 @@ def test_a_project_command_goes_to_project_py(
 def test_a_release_command_goes_to_release_py(
     monkeypatch: pytest.MonkeyPatch, argv: list[str], sent: list[str]
 ) -> None:
-    calls = recorder(monkeypatch, tend.release)
+    calls = recorder(monkeypatch, caliper.release)
 
     assert execute(argv, Path())["ok"] is True
     assert calls == [sent]
@@ -113,7 +113,7 @@ def test_a_release_command_goes_to_release_py(
     ],
 )
 def test_other_arguments_are_refused_with_the_list(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> None:
-    calls = recorder(monkeypatch, tend.release)
+    calls = recorder(monkeypatch, caliper.release)
 
     result = execute(argv, Path())
 
@@ -134,17 +134,17 @@ def test_the_scripts_refusal_comes_back_as_it_is(tmp_path: Path) -> None:
 # the launcher
 
 
-def launch(*argv: str, cwd: Path, path: str | None = None, launcher: Path = REPO / "tend") -> tuple[int, dict]:
+def launch(*argv: str, cwd: Path, path: str | None = None, launcher: Path = REPO / "caliper") -> tuple[int, dict]:
     env = {**os.environ, "PATH": path or os.environ["PATH"]}
     proc = subprocess.run([str(launcher), *argv], cwd=cwd, env=env, capture_output=True, text=True, check=False)
     return proc.returncode, json.loads(proc.stdout)
 
 
 def marked(folder: Path, script: str = 'print(\'{"ok": true, "this": "repo"}\')\n') -> Path:
-    """A repo tend acts on: .tend.toml at its root, and its own scripts/core/tend.py."""
+    """A repo caliper acts on: .caliper.toml at its root, and its own scripts/core/caliper.py."""
     (folder / "scripts" / "core").mkdir(parents=True)
-    (folder / ".tend.toml").write_text("")
-    (folder / "scripts" / "core" / "tend.py").write_text(script)
+    (folder / ".caliper.toml").write_text("")
+    (folder / "scripts" / "core" / "caliper.py").write_text(script)
     return folder
 
 
@@ -155,7 +155,7 @@ def test_the_launcher_runs_the_scripts_of_the_repo_it_is_run_in(tmp_path: Path) 
     assert launch(cwd=repo / "a" / "b") == (0, {"ok": True, "this": "repo"})
 
 
-def test_the_nearest_tend_toml_wins(tmp_path: Path) -> None:
+def test_the_nearest_caliper_toml_wins(tmp_path: Path) -> None:
     marked(tmp_path / "outer")
     inner = marked(tmp_path / "outer" / "inner", script='print(\'{"ok": true, "this": "inner"}\')\n')
 
@@ -166,7 +166,7 @@ def test_this_repo_is_marked(tmp_path: Path) -> None:
     status, reply = launch(cwd=REPO / "tests")
 
     assert status == 0
-    assert "tend issue next" in reply["commands"]
+    assert "caliper issue next" in reply["commands"]
 
 
 def test_a_refusal_exits_with_1() -> None:
@@ -178,24 +178,24 @@ def test_a_refusal_exits_with_1() -> None:
 
 def test_outside_a_marked_repo_the_launcher_refuses(clone: Path) -> None:
     (clone / "scripts" / "core").mkdir(parents=True)
-    (clone / "scripts" / "core" / "tend.py").write_text("raise SystemExit(3)\n")
+    (clone / "scripts" / "core" / "caliper.py").write_text("raise SystemExit(3)\n")
 
     status, reply = launch(cwd=clone)
 
     assert status == 1
     assert reply["error"] == "no_repo"
     assert str(clone.resolve()) in reply["message"]
-    assert ".tend.toml" in reply["hint"]
+    assert ".caliper.toml" in reply["hint"]
 
 
 def test_a_marked_repo_without_the_script_is_refused(tmp_path: Path) -> None:
-    (tmp_path / ".tend.toml").write_text("")
+    (tmp_path / ".caliper.toml").write_text("")
 
     status, reply = launch(cwd=tmp_path)
 
     assert status == 1
     assert reply["error"] == "no_repo"
-    assert "scripts/core/tend.py" in reply["message"]
+    assert "scripts/core/caliper.py" in reply["message"]
 
 
 def test_a_git_repo_inside_a_marked_repo_is_refused(tmp_path: Path) -> None:
@@ -211,8 +211,8 @@ def test_a_git_repo_inside_a_marked_repo_is_refused(tmp_path: Path) -> None:
     assert str(nested.resolve()) in reply["message"]
 
 
-def test_a_tend_toml_above_the_git_repo_is_not_its_own(tmp_path: Path) -> None:
-    home = marked(tmp_path / "home")  # a dotfiles repo, say, with its own tend
+def test_a_caliper_toml_above_the_git_repo_is_not_its_own(tmp_path: Path) -> None:
+    home = marked(tmp_path / "home")  # a dotfiles repo, say, with its own caliper
     repo = home / "code" / "project"
     repo.mkdir(parents=True)
     git(repo, "init", "-q")
@@ -242,9 +242,9 @@ def test_a_path_with_a_quote_or_backslash_is_refused_in_valid_json(tmp_path: Pat
 
 
 def test_the_launcher_runs_through_a_symlink(tmp_path: Path) -> None:
-    link = tmp_path / "bin" / "tend"
+    link = tmp_path / "bin" / "caliper"
     link.parent.mkdir()
-    link.symlink_to(os.path.relpath(REPO / "tend", link.parent))  # relative, as ln -s may leave it
+    link.symlink_to(os.path.relpath(REPO / "caliper", link.parent))  # relative, as ln -s may leave it
     repo = marked(tmp_path / "repo")
 
     assert launch(cwd=repo, launcher=link) == (0, {"ok": True, "this": "repo"})
@@ -270,7 +270,7 @@ def test_when_uv_gives_no_reply_the_launcher_answers(tmp_path: Path, status: int
     repo = marked(tmp_path / "repo")
 
     proc = subprocess.run(
-        [str(REPO / "tend")], cwd=repo, env={**os.environ, "PATH": f"{fake.parent}:{SYSTEM_PATH}"},
+        [str(REPO / "caliper")], cwd=repo, env={**os.environ, "PATH": f"{fake.parent}:{SYSTEM_PATH}"},
         capture_output=True, text=True, check=False,
     )  # fmt: skip
 
@@ -289,7 +289,7 @@ def test_a_reply_keeps_the_scripts_exit_status(tmp_path: Path) -> None:
 
 def test_the_script_runs_as_a_file(tmp_path: Path) -> None:
     proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "core" / "tend.py"), "nope"],
+        [sys.executable, str(REPO / "scripts" / "core" / "caliper.py"), "nope"],
         cwd=tmp_path, capture_output=True, text=True, check=False,
     )  # fmt: skip
 
@@ -307,7 +307,7 @@ def make_setup(cwd: Path, home: Path, path: str | None = None) -> subprocess.Com
 
 
 def link(home: Path) -> Path:
-    return home / ".local" / "bin" / "tend"
+    return home / ".local" / "bin" / "caliper"
 
 
 def hooks(clone: Path) -> str:
@@ -315,46 +315,46 @@ def hooks(clone: Path) -> str:
 
 
 @pytest.fixture
-def with_tend(clone: Path) -> Path:
-    (clone / "tend").write_text("#!/bin/sh\n")
+def with_caliper(clone: Path) -> Path:
+    (clone / "caliper").write_text("#!/bin/sh\n")
     return clone
 
 
-def test_setup_links_tend_and_points_git_at_the_hooks(with_tend: Path, home: Path) -> None:
-    proc = make_setup(with_tend, home)
+def test_setup_links_caliper_and_points_git_at_the_hooks(with_caliper: Path, home: Path) -> None:
+    proc = make_setup(with_caliper, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert link(home).readlink() == with_tend / "tend"
-    assert hooks(with_tend) == ".githooks"
+    assert link(home).readlink() == with_caliper / "caliper"
+    assert hooks(with_caliper) == ".githooks"
     assert "linked" in proc.stdout
 
 
-def test_setup_in_a_worktree_links_the_main_checkout(with_tend: Path, home: Path, tmp_path: Path) -> None:
-    git(with_tend, "add", "tend")
-    git(with_tend, "commit", "-q", "-m", "init")
+def test_setup_in_a_worktree_links_the_main_checkout(with_caliper: Path, home: Path, tmp_path: Path) -> None:
+    git(with_caliper, "add", "caliper")
+    git(with_caliper, "commit", "-q", "-m", "init")
     worktree = tmp_path / "blueprint-7-work"
-    git(with_tend, "worktree", "add", "-q", str(worktree))
+    git(with_caliper, "worktree", "add", "-q", str(worktree))
 
     proc = make_setup(worktree, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert link(home).readlink() == with_tend / "tend"
+    assert link(home).readlink() == with_caliper / "caliper"
     assert hooks(worktree) == ".githooks"
 
 
-def test_a_second_setup_changes_nothing(with_tend: Path, home: Path) -> None:
-    make_setup(with_tend, home)
+def test_a_second_setup_changes_nothing(with_caliper: Path, home: Path) -> None:
+    make_setup(with_caliper, home)
 
-    proc = make_setup(with_tend, home)
+    proc = make_setup(with_caliper, home)
 
     assert proc.returncode == 0, proc.stderr
     assert "already there" in proc.stdout
-    assert link(home).readlink() == with_tend / "tend"
+    assert link(home).readlink() == with_caliper / "caliper"
 
 
-@pytest.mark.parametrize("kind", ["file", "other clone's tend"])
-def test_a_tend_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
-    with_tend: Path, home: Path, tmp_path: Path, kind: str
+@pytest.mark.parametrize("kind", ["file", "other clone's caliper"])
+def test_a_caliper_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
+    with_caliper: Path, home: Path, tmp_path: Path, kind: str
 ) -> None:
     there = link(home)
     there.parent.mkdir(parents=True)
@@ -364,50 +364,50 @@ def test_a_tend_already_on_the_path_is_kept_and_the_clone_is_still_set_up(
         (tmp_path / "other").write_text("")
         there.symlink_to(tmp_path / "other")
 
-    proc = make_setup(with_tend, home)
+    proc = make_setup(with_caliper, home)
 
     assert proc.returncode == 0, proc.stderr
     assert "already there" in proc.stdout
-    assert hooks(with_tend) == ".githooks"
+    assert hooks(with_caliper) == ".githooks"
     if kind == "file":
         assert there.read_text() == "mine\n"
     else:
         assert there.readlink() == tmp_path / "other"
 
 
-def test_a_broken_tend_link_is_replaced_and_reported(with_tend: Path, home: Path, tmp_path: Path) -> None:
+def test_a_broken_caliper_link_is_replaced_and_reported(with_caliper: Path, home: Path, tmp_path: Path) -> None:
     there = link(home)
     there.parent.mkdir(parents=True)
-    there.symlink_to(tmp_path / "deleted-clone" / "tend")
+    there.symlink_to(tmp_path / "deleted-clone" / "caliper")
 
-    proc = make_setup(with_tend, home)
+    proc = make_setup(with_caliper, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert there.readlink() == with_tend / "tend"
-    assert f"replaced the broken link {there}, to {tmp_path / 'deleted-clone' / 'tend'}" in proc.stdout
-    assert hooks(with_tend) == ".githooks"
+    assert there.readlink() == with_caliper / "caliper"
+    assert f"replaced the broken link {there}, to {tmp_path / 'deleted-clone' / 'caliper'}" in proc.stdout
+    assert hooks(with_caliper) == ".githooks"
 
 
-def test_setup_says_when_the_link_is_not_on_the_path(with_tend: Path, home: Path) -> None:
+def test_setup_says_when_the_link_is_not_on_the_path(with_caliper: Path, home: Path) -> None:
     uv = Path(shutil.which("uv") or "uv").parent
-    proc = make_setup(with_tend, home, path=f"{uv}{os.pathsep}/usr/bin{os.pathsep}/bin")
+    proc = make_setup(with_caliper, home, path=f"{uv}{os.pathsep}/usr/bin{os.pathsep}/bin")
 
     assert proc.returncode == 0, proc.stderr
     assert f"add {home / '.local' / 'bin'} to PATH" in proc.stdout
 
 
-def test_setup_with_the_link_on_the_path_says_nothing_of_it(with_tend: Path, home: Path) -> None:
-    proc = make_setup(with_tend, home, path=f"{link(home).parent}{os.pathsep}{os.environ['PATH']}")
+def test_setup_with_the_link_on_the_path_says_nothing_of_it(with_caliper: Path, home: Path) -> None:
+    proc = make_setup(with_caliper, home, path=f"{link(home).parent}{os.pathsep}{os.environ['PATH']}")
 
     assert proc.returncode == 0, proc.stderr
     assert "to PATH" not in proc.stdout
 
 
-def test_setup_without_tend_in_the_main_checkout_stops_before_anything(clone: Path, home: Path) -> None:
+def test_setup_without_caliper_in_the_main_checkout_stops_before_anything(clone: Path, home: Path) -> None:
     proc = make_setup(clone, home)
 
     assert proc.returncode != 0
-    assert f"make setup failed: {clone}/tend does not exist" in proc.stderr
+    assert f"make setup failed: {clone}/caliper does not exist" in proc.stderr
     assert not link(home).is_symlink()
     assert not hooks(clone)
 
@@ -415,7 +415,7 @@ def test_setup_without_tend_in_the_main_checkout_stops_before_anything(clone: Pa
 def test_setup_outside_a_git_clone_stops_before_anything(home: Path, tmp_path: Path) -> None:
     folder = tmp_path / "unzipped"
     folder.mkdir()
-    (folder / "tend").write_text("")
+    (folder / "caliper").write_text("")
 
     proc = make_setup(folder, home)
 
@@ -424,12 +424,12 @@ def test_setup_outside_a_git_clone_stops_before_anything(home: Path, tmp_path: P
     assert not link(home).is_symlink()
 
 
-def test_setup_without_uv_stops_first(with_tend: Path, home: Path) -> None:
+def test_setup_without_uv_stops_first(with_caliper: Path, home: Path) -> None:
     assert shutil.which("uv", path=SYSTEM_PATH) is None
 
-    proc = make_setup(with_tend, home, path=SYSTEM_PATH)
+    proc = make_setup(with_caliper, home, path=SYSTEM_PATH)
 
     assert proc.returncode != 0
     assert "make setup failed: uv is not installed" in proc.stderr
     assert not link(home).is_symlink()
-    assert not hooks(with_tend)
+    assert not hooks(with_caliper)

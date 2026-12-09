@@ -323,7 +323,7 @@ def test_start_refuses_an_issue_another_session_holds(world: World, monkeypatch:
     assert result["error"] == "claimed"
     assert "session s-1" in result["message"]
     assert "claude --resume s-1" in result["hint"]
-    assert "tend issue claim 7" in result["hint"]
+    assert "caliper issue claim 7" in result["hint"]
     assert world.branches() == (["7-work", "main"], ["7-work", "main"])
     assert len(world.gh.bodies(7)) == 1
 
@@ -459,14 +459,14 @@ def test_start_leaves_its_claim_even_when_the_issue_is_not_on_the_project(
 
     assert world.run("start", "7", "work")["error"] == "not_on_project"
     assert world.run("status", "7")["claim"]["session"] == "s-1"
-    assert "tend issue claim 7" in world.run("start", "7", "work")["hint"]
+    assert "caliper issue claim 7" in world.run("start", "7", "work")["hint"]
 
 
 def test_claim_refuses_an_issue_with_no_branch(world: World) -> None:
     result = world.run("claim", "7")
 
     assert result["error"] == "not_started"
-    assert "tend issue start 7" in result["hint"]
+    assert "caliper issue start 7" in result["hint"]
     assert world.gh.bodies(7) == []
 
 
@@ -766,9 +766,9 @@ def test_a_start_on_a_one_digit_day_matches_its_process() -> None:
 @pytest.mark.parametrize(
     ("state", "hint"),
     [
-        ("active", "ask the user whether to take it over with tend issue claim 7 --force"),
-        ("dormant", "ask it with claude --resume s-1; or, if the user agrees, tend issue claim 7"),
-        ("gone", "if the user agrees, tend issue claim 7"),
+        ("active", "ask the user whether to take it over with caliper issue claim 7 --force"),
+        ("dormant", "ask it with claude --resume s-1; or, if the user agrees, caliper issue claim 7"),
+        ("gone", "if the user agrees, caliper issue claim 7"),
     ],
 )
 def test_start_says_how_to_take_over_by_the_holders_state(
@@ -809,7 +809,7 @@ def test_claim_refuses_an_active_holder_without_force(world: World, monkeypatch:
 
     assert result["error"] == "claim_active"
     assert "s-1" in result["message"]
-    assert result["hint"] == "ask the user whether to take it over with tend issue claim 7 --force"
+    assert result["hint"] == "ask the user whether to take it over with caliper issue claim 7 --force"
     assert world.gh.bodies(7) == before
 
 
@@ -913,7 +913,7 @@ def test_next_names_the_state_of_a_holder_and_how_to_take_over_a_gone_one(
     assert (skip["reason"], skip["claim"]["state"]) == ("held", state)
     assert ("hint" in skip) == (state == "gone")
     if state == "gone":
-        assert skip["hint"].endswith("if the user agrees, tend issue claim 7")
+        assert skip["hint"].endswith("if the user agrees, caliper issue claim 7")
 
 
 def test_next_takes_a_branch_without_a_claim_as_held(world: World) -> None:
@@ -981,7 +981,7 @@ def test_next_never_returns_an_issue_without_a_phase(world: World) -> None:
         "phase": {"number": 30, "title": "Phase 1: first"},
         "next": None,
         "skipped": [],
-        "note": "phase #30 has no open sub-issues; close it with tend issue finish 30, then rerun",
+        "note": "phase #30 has no open sub-issues; close it with caliper issue finish 30, then rerun",
     }
     del world.gh.subs[30]
     assert world.run("next") == {"ok": True, "phase": None, "next": None, "skipped": []}
@@ -1063,7 +1063,7 @@ def test_next_passes_a_split_issue_whose_sub_issues_are_all_closed(world: World)
             "issue": 7,
             "title": "issue 7",
             "reason": "sub_issues_closed",
-            "hint": "tend issue finish 7",
+            "hint": "caliper issue finish 7",
         }
     ]
     assert result["next"]["number"] == 8
@@ -1438,7 +1438,7 @@ def test_start_refuses_an_issue_with_open_sub_issues(world: World) -> None:
     assert result["error"] == "open_sub_issues"
     assert "#72" in result["message"]
     assert "#71" not in result["message"]
-    assert result["hint"] == "tend issue start 72 <slug>"
+    assert result["hint"] == "caliper issue start 72 <slug>"
     assert world.gh.calls == []
 
 
@@ -1449,7 +1449,7 @@ def test_start_refuses_an_issue_whose_sub_issues_are_all_closed(world: World) ->
     result = world.run("start", "7", "work")
 
     assert result["error"] == "sub_issues_closed"
-    assert "tend issue finish 7" in result["hint"]
+    assert "caliper issue finish 7" in result["hint"]
     assert world.gh.calls == []
 
 
@@ -2334,7 +2334,7 @@ def test_a_step_may_have_only_a_check_or_only_an_apply() -> None:
 
 def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
     git(tmp_path, "init", "-q")
-    (tmp_path / ".tend.toml").write_text('[repo]\nowner = "octocat"\n')
+    (tmp_path / ".caliper.toml").write_text('[repo]\nowner = "octocat"\n')
 
     reply = execute(["status", "1"], tmp_path)
 
@@ -2345,7 +2345,7 @@ def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
 
 def test_a_bad_argument_is_refused_before_the_settings_are_read(tmp_path: Path) -> None:
     git(tmp_path, "init", "-q")
-    (tmp_path / ".tend.toml").write_text("")
+    (tmp_path / ".caliper.toml").write_text("")
 
     reply = execute(["status", "abc"], tmp_path)
 

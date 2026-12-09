@@ -477,7 +477,7 @@ def test_an_interrupt_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
 def fake_gh(tmp: Path, monkeypatch: pytest.MonkeyPatch, answers: dict[str, Any]) -> Path:
     """A gh on PATH that answers by the first answer key found in its arguments or its input, and logs each call.
 
-    tmp is the repo the script runs in, with its .tend.toml."""
+    tmp is the repo the script runs in, with its .caliper.toml."""
     write_settings(tmp)
     bin_dir, log = tmp / "fake-bin", tmp / "gh.log"
     bin_dir.mkdir()
@@ -551,7 +551,7 @@ def test_a_failing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 
 def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
-    (tmp_path / ".tend.toml").write_text('[repo]\nowner = "octocat"\nproject = 0\n')
+    (tmp_path / ".caliper.toml").write_text('[repo]\nowner = "octocat"\nproject = 0\n')
 
     reply = execute(["sync"], tmp_path)
 
@@ -561,7 +561,7 @@ def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
 
 
 def test_a_bad_argument_is_refused_before_the_settings_are_read(tmp_path: Path) -> None:
-    (tmp_path / ".tend.toml").write_text("")
+    (tmp_path / ".caliper.toml").write_text("")
 
     assert execute(["sync", "--force"], tmp_path)["error"] == "usage"
 

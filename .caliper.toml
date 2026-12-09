@@ -1,5 +1,6 @@
-# The root of a repo that tend acts on, and the repo's settings for its tooling (agent-contracts/core.md E2).
-# tend, run from here or any folder below, runs this repo's scripts/core/tend.py. scripts/core/settings.py reads this file.
+# The root of a repo that caliper acts on, and the repo's settings for its tooling (agent-contracts/core.md E2).
+# caliper, run from here or any folder below, runs this repo's scripts/core/caliper.py.
+# scripts/core/settings.py reads this file.
 
 # The facts several pieces of the tooling read.
 [repo]

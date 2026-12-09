@@ -449,7 +449,7 @@ def test_a_commit_the_repository_does_not_have_is_refused(world):
 def test_other_arguments_are_refused(tmp_path, argv):
     reply = execute(argv, tmp_path)
     assert reply["error"] == "usage"
-    assert "tend release publish <commit> --before <sha>" in reply["hint"]
+    assert "caliper release publish <commit> --before <sha>" in reply["hint"]
     assert "--level patch|minor|major" in reply["hint"]
 
 
@@ -516,7 +516,7 @@ def test_the_script_run_as_the_workflow_runs_it_stops_on_failed_tests(world, mon
 
 
 def test_publish_refuses_a_bad_settings_file(tmp_path: Path) -> None:
-    (tmp_path / ".tend.toml").write_text("[repo]\nproject = 7\n")
+    (tmp_path / ".caliper.toml").write_text("[repo]\nproject = 7\n")
 
     reply = execute(["publish", "a" * 40, "--before", "b" * 40], tmp_path)
 
@@ -525,7 +525,7 @@ def test_publish_refuses_a_bad_settings_file(tmp_path: Path) -> None:
     assert reply["field"] == "repo.owner"
 
 
-# The release PR: `tend release prepare [--level patch|minor|major]`
+# The release PR: `caliper release prepare [--level patch|minor|major]`
 
 
 @dataclass
@@ -916,7 +916,7 @@ def test_a_stopped_run_held_by_another_session_is_refused(world, hub, monkeypatc
 
     assert reply["error"] == "claimed"
     assert "s-1" in reply["message"]
-    assert "tend issue claim" in reply["hint"]
+    assert "caliper issue claim" in reply["hint"]
     assert hub.prs == []
 
 

@@ -2,14 +2,14 @@
 # requires-python = ">=3.12"
 # dependencies = ["tomlkit>=0.15,<0.16"]
 # ///
-"""The repo's own CLI, tend (agent-contracts/core.md E2): `tend <noun> <verb>`, each noun sent to the script behind it.
+"""The repo's own CLI, caliper (agent-contracts/core.md E2): `caliper <noun> <verb>`, each noun sent to its script.
 
-    tend                          lists the commands
-    tend issue <verb> ...         scripts/issues/issue.py (E4, E5)
-    tend project sync             scripts/issues/project.py (E3)
-    tend release prepare|publish  scripts/releases/release.py (E8)
+    caliper                          lists the commands
+    caliper issue <verb> ...         scripts/issues/issue.py (E4, E5)
+    caliper project sync             scripts/issues/project.py (E3)
+    caliper release prepare|publish  scripts/releases/release.py (E8)
 
-Run through the launcher `tend` at the repo root; `make setup` puts it on the PATH, and until then `./tend`
+Run through the launcher `caliper` at the repo root; `make setup` puts it on the PATH, and until then `./caliper`
 from the repo root does the same.
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
@@ -45,7 +45,7 @@ COMMANDS = {
 
 
 def listing() -> list[str]:
-    return [f"tend {noun} {verb}" for noun, verbs in COMMANDS.items() for verb in verbs]
+    return [f"caliper {noun} {verb}" for noun, verbs in COMMANDS.items() for verb in verbs]
 
 
 def usage(message: str) -> dict[str, Any]:
@@ -53,7 +53,7 @@ def usage(message: str) -> dict[str, Any]:
         "ok": False,
         "error": "usage",
         "message": message,
-        "hint": "run tend with no arguments to list the commands",
+        "hint": "run caliper with no arguments to list the commands",
         "commands": listing(),
     }
 
@@ -80,9 +80,9 @@ def execute(argv: list[str], cwd: Path) -> dict[str, Any]:
         case [noun, verb, *rest] if verb in {v.split()[0] for v in COMMANDS.get(noun, [])}:
             return ROUTES[noun](verb, rest, cwd)
         case [noun, *_] if noun in COMMANDS:
-            return usage(f"tend {noun} has no such verb")
+            return usage(f"caliper {noun} has no such verb")
         case _:
-            return usage(f"no such command: tend {' '.join(argv)}")
+            return usage(f"no such command: caliper {' '.join(argv)}")
 
 
 def main() -> int:

@@ -2,10 +2,10 @@
 # requires-python = ">=3.12"
 # dependencies = ["tomlkit>=0.15,<0.16"]
 # ///
-"""Make a release of the project (agent-contracts/releases.md E8), as `[release]` in .tend.toml describes it.
+"""Make a release of the project (agent-contracts/releases.md E8), as `[release]` in .caliper.toml describes it.
 
-    tend release prepare [--level patch|minor|major]
-    tend release publish <commit> --before <sha>
+    caliper release prepare [--level patch|minor|major]
+    caliper release publish <commit> --before <sha>
 
 With no mode, it opens the release PR, run on the user's machine when the user asks for a release: it
 computes the next version from the PR titles on main since the last tag `<name>--v*` (`fix` patch,
@@ -55,11 +55,11 @@ FIRST = (Type.FEAT, Type.FIX)
 GROUPS = [*FIRST, *(t for t in Type if t not in FIRST)]
 OTHER = "other"
 USAGE = (
-    "Run `tend release prepare` to open the release PR, with `--level patch|minor|major` to choose the "
-    "step; or `tend release publish <commit> --before <sha>`, each a full commit id."
+    "Run `caliper release prepare` to open the release PR, with `--level patch|minor|major` to choose the "
+    "step; or `caliper release publish <commit> --before <sha>`, each a full commit id."
 )
 RERUN = "Rerunning the workflow is harmless once that is fixed."
-AGAIN = "Running `tend release prepare` again finishes what this run started."
+AGAIN = "Running `caliper release prepare` again finishes what this run started."
 TESTS_WORKFLOW = "tests.yml"
 # A run of the tests takes one to two minutes; the rest is room for GitHub's queue of runners.
 TESTS_LIMIT = 30 * 60  # seconds
@@ -549,7 +549,7 @@ def make_plan(repo: Repo, release: ReleaseSettings, main: str, chosen: Level | N
 
 
 def level_needed(prefix: str, previous: str | None) -> RefusalError:
-    choose = "Ask the user which level, then run `tend release prepare --level <patch|minor|major>`"
+    choose = "Ask the user which level, then run `caliper release prepare --level <patch|minor|major>`"
     if previous is None:
         return RefusalError(
             ErrorCode.LEVEL_NEEDED,
@@ -609,7 +609,7 @@ def describe(plan: Plan, release: ReleaseSettings) -> str:
 
 def issue_body(plan: Plan, release: ReleaseSettings) -> str:
     return (
-        f"### What and why\n\n{describe(plan, release)} Made by `tend release prepare` when the user asked for a "
+        f"### What and why\n\n{describe(plan, release)} Made by `caliper release prepare` when the user asked for a "
         f"release (E8); its PR changes the version line in `{release.version.file}` alone.\n"
     )
 
@@ -683,13 +683,13 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
         raise RefusalError(
             ErrorCode.IN_WORKFLOW,
             "This runs in a GitHub workflow; a PR opened with a workflow's token starts no checks.",
-            "Run `tend release prepare` on the user's machine, logged in to gh as the user.",
+            "Run `caliper release prepare` on the user's machine, logged in to gh as the user.",
         )
     if issue.this_session() is None:  # the release's issue is claimed for this session, after it is filed
         raise issue.RefusalError(
             issue.ErrorCode.NO_SESSION,
             "CLAUDE_CODE_SESSION_ID is not set: the release's issue is claimed for the session running this.",
-            hint="Run `tend release prepare` from a Claude Code session.",
+            hint="Run `caliper release prepare` from a Claude Code session.",
         )
     starter = issue.Repo.at(cwd)
     repo = Repo(starter.main_dir)

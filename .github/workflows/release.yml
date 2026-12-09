@@ -1,4 +1,4 @@
-# Publishes a release when the version (`[release] version` in .tend.toml) changes on main (issue #91, under
+# Publishes a release when the version (`[release] version` in .caliper.toml) changes on main (issue #91, under
 # #77): waits for the run of tests.yml on the same commit and stops, writing nothing, unless it passes (#238);
 # then tags the commit <name>--v<version> (`[release] name`), fast-forwards the branch release to it (users
 # install from release), and creates the GitHub release, whose notes are the PR titles on main since the
@@ -6,7 +6,7 @@
 # scripts/releases/release.py does the checks, the tag and the branch and gives the release's flags; this file adds the
 # GitHub release. A rerun is harmless.
 # The path filter fires on any change to the version file; the script compares the version before and after.
-# A workflow cannot read .tend.toml, so the filter names the file again: keep it equal to `[release] version.file`.
+# A workflow cannot read .caliper.toml, so the filter names the file again: keep it equal to `[release] version.file`.
 name: Release
 
 on:

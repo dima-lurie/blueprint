@@ -19,7 +19,7 @@ REPO_TABLE = '[repo]\nowner = "octocat"\nproject = 7\n'
 
 def write(folder: Path, gate_table: str | None) -> Path:
     text = REPO_TABLE if gate_table is None else f"{REPO_TABLE}[gate]\n{gate_table}"
-    (folder / ".tend.toml").write_text(text)
+    (folder / ".caliper.toml").write_text(text)
     return folder
 
 
@@ -81,7 +81,7 @@ def test_a_crash_is_reported_as_internal(tmp_path: Path, monkeypatch: pytest.Mon
 
 def test_the_repos_own_and_the_example_tables_are_valid() -> None:
     assert "BLUEPRINT_LIVE" in execute(["unset"], REPO)["unset"]
-    example = tomllib.loads((REPO / ".tend.example.toml").read_text())
+    example = tomllib.loads((REPO / ".caliper.example.toml").read_text())
     assert gate.parse_gate(example["gate"]) == ["EXAMPLE_LIVE"]
 
 

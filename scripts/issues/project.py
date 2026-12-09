@@ -4,7 +4,7 @@
 # ///
 """Set up the repo's project board (agent-contracts/issues.md E3): its fields, its views and its build order.
 
-    tend project sync [--dry-run]
+    caliper project sync [--dry-run]
 
 sync makes the project match what this file describes, and changes only what differs, so a second run
 changes nothing:
@@ -107,7 +107,7 @@ class ErrorCode(StrEnum):
     INTERNAL = "internal"
 
 
-USAGE = "tend project sync [--dry-run]"
+USAGE = "caliper project sync [--dry-run]"
 
 
 class RefusalError(Exception):
@@ -459,7 +459,7 @@ def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
         raise RefusalError(
             ErrorCode.NO_STATUS_FIELD,
             f"project {gh.project} has no Status field",
-            hint="a new project has one; check repo.project in .tend.toml",
+            hint="a new project has one; check repo.project in .caliper.toml",
         )
     result: dict[str, Any] = {"dry_run": dry_run}
     ids_of = {view.name: field_ids(board, view) for view in VIEWS}  # every view is checked before anything is written

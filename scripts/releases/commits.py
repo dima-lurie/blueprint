@@ -9,7 +9,7 @@
 
 `message` judges a commit message (the hook .githooks/commit-msg). `pr` judges a pull request
 through the GitHub API (the check .github/workflows/commit-format.yml): its title, its commits,
-that a `feat` or `fix` PR changes the project, the paths `[release] paths` in .tend.toml names, and
+that a `feat` or `fix` PR changes the project, the paths `[release] paths` in .caliper.toml names, and
 that only a release PR, titled `chore(release): <version>`, changes the version in `[release] version`,
 and only to that version (E8).
 
@@ -441,7 +441,7 @@ def judge_version(
         ErrorCode.VERSION_CHANGE,
         message,
         f"Put `{spec.key}` back to {shown(old)} in a new commit. The version changes only in the release PR that "
-        "`tend release prepare` opens when the user asks for a release, titled `chore(release): <version>` (E8).",
+        "`caliper release prepare` opens when the user asks for a release, titled `chore(release): <version>` (E8).",
     )
 
 
