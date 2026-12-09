@@ -10,11 +10,13 @@ import pytest
 
 import project
 from project import (
+    CREATE_FIELD,
     CREATE_VIEW,
     ITEMS_QUERY,
     MOVE,
     PHASES_QUERY,
     PROJECT_QUERY,
+    SELECTS,
     STATUSES,
     SUB_ISSUES_QUERY,
     UPDATE_OPTIONS,
@@ -28,7 +30,7 @@ from project import (
 
 REPO = Path(__file__).parents[2]
 NAME = "dima-lurie/blueprint"
-FIELDS = sorted({f for v in VIEWS for f in v.fields} | {"Status"})
+FIELDS = sorted({f for v in VIEWS for f in v.fields} | set(SELECTS))
 
 
 def live_view(v: project.View, n: int) -> dict[str, Any]:
@@ -52,6 +54,16 @@ class FakeBoard(GitHub):
             {"id": f"O{k}", "name": s.name, "color": s.color, "description": s.description}
             for k, s in enumerate(STATUSES)
         ]
+    )
+    others: dict[str, list[dict[str, str]]] = field(  # the options of the single-select fields but Status
+        default_factory=lambda: {
+            name: [
+                {"id": f"{name}{k}", "name": c.name, "color": c.color, "description": c.description}
+                for k, c in enumerate(spec)
+            ]
+            for name, spec in SELECTS.items()
+            if name != "Status"
+        }
     )
     views: list[dict[str, Any]] = field(default_factory=lambda: [live_view(v, k) for k, v in enumerate(VIEWS)])
     items: list[dict[str, Any]] = field(default_factory=list)  # in the project's order
@@ -120,6 +132,8 @@ class FakeBoard(GitHub):
             for f in fields:
                 if f["name"] == "Status":
                     f["options"] = self.options
+                elif f["name"] in self.others:
+                    f["options"] = self.others[f["name"]]
             views = [
                 {
                     "id": v["id"], "name": v["name"], "layout": v["layout"], "filter": v["filter"],
@@ -144,10 +158,21 @@ class FakeBoard(GitHub):
             view["fields"] = [by_id[f] for f in variables["fields"]]
             return {}
         if query is UPDATE_OPTIONS:
-            self.calls.append("options")
-            old = {o["id"] for o in self.options}
+            name = by_id[variables["field"]]
+            self.calls.append(f"options {name}")
+            live = self.options if name == "Status" else self.others[name]
+            old = {o["id"] for o in live}
             assert all(o["id"] in old for o in variables["options"] if "id" in o)
-            self.options = [o if "id" in o else o | {"id": f"new-{o['name']}"} for o in variables["options"]]
+            new = [o if "id" in o else o | {"id": f"new-{o['name']}"} for o in variables["options"]]
+            if name == "Status":
+                self.options = new
+            else:
+                self.others[name] = new
+            return {}
+        if query is CREATE_FIELD:
+            self.calls.append(f"create field {variables['name']}")
+            self.fields.append(variables["name"])
+            self.others[variables["name"]] = [o | {"id": f"new-{o['name']}"} for o in variables["options"]]
             return {}
         assert query is MOVE
         self.calls.append("move")
@@ -267,7 +292,8 @@ def test_a_repeated_sync_changes_nothing() -> None:
 
     assert board.calls == []
     assert result["moved"] == 0
-    assert result["views_created"] == result["views_updated"] == result["statuses_added"] == []
+    assert result["views_created"] == result["views_updated"] == result["fields_created"] == []
+    assert result["options_added"] == {}
 
 
 def test_a_dry_run_reports_and_changes_nothing() -> None:
@@ -283,7 +309,7 @@ def test_a_dry_run_reports_and_changes_nothing() -> None:
     assert result["dry_run"] is True
     assert result["moved"] == 1
     assert result["views_created"] == ["Build order"]
-    assert result["statuses_added"] == ["Todo"]
+    assert result["options_added"] == {"Status": ["Todo"]}
 
 
 def test_a_sub_issue_not_on_the_project_is_named() -> None:
@@ -326,7 +352,7 @@ def test_a_missing_status_is_added_in_its_place_and_the_others_keep_their_ids() 
 
     result = sync(board)
 
-    assert result["statuses_added"] == ["In Review"]
+    assert result["options_added"] == {"Status": ["In Review"]}
     assert [o["name"] for o in board.options] == ["Todo", "In Progress", "In Review", "Done", "Blocked"]
     assert [o["id"] for o in board.options] == ["O0", "O1", "new-In Review", "O3", "O9"]
 
@@ -538,12 +564,12 @@ def test_statuses_out_of_order_are_put_in_order_with_their_ids() -> None:
 
     result = sync(board)
 
-    assert result["statuses_added"] == []
-    assert result["statuses_reordered"] is True
+    assert result["options_added"] == {}
+    assert result["options_reordered"] == ["Status"]
     assert [o["name"] for o in board.options] == ["Todo", "In Progress", "In Review", "Done"]
     assert [o["id"] for o in board.options] == ["O0", "O1", "O2", "O3"]
     board.calls.clear()
-    assert sync(board)["statuses_reordered"] is False
+    assert sync(board)["options_reordered"] == []
     assert board.calls == []
 
 
@@ -587,3 +613,45 @@ def test_an_outsiders_phase_off_the_project_is_not_named_missing() -> None:
     board.phase(2, "Phase 1: Proposed", [3], association="NONE")
 
     assert sync(board)["not_on_project"] == []
+
+
+# priority and size
+
+
+@pytest.mark.parametrize("name", ["Priority", "Size"])
+def test_a_missing_select_field_is_created_with_its_options(name: str) -> None:
+    board = FakeBoard()
+    board.fields.remove(name)
+    del board.others[name]
+
+    result = sync(board)
+
+    assert result["fields_created"] == [name]
+    assert [o["name"] for o in board.others[name]] == [c.name for c in SELECTS[name]]
+    board.calls.clear()
+    assert sync(board)["fields_created"] == []
+    assert board.calls == []
+
+
+def test_a_dry_run_creates_no_field() -> None:
+    board = FakeBoard()
+    board.fields.remove("Size")
+    del board.others["Size"]
+
+    result = sync(board, "--dry-run")
+
+    assert result["fields_created"] == ["Size"]
+    assert "Size" not in board.fields
+    assert board.calls == []
+
+
+def test_a_size_added_by_hand_is_kept_after_the_sizes() -> None:
+    board = FakeBoard()
+    board.others["Size"] = [o for o in board.others["Size"] if o["name"] != "M"]
+    board.others["Size"].insert(0, {"id": "Size9", "name": "XXL", "color": "RED", "description": "Huge"})
+
+    result = sync(board)
+
+    assert result["options_added"] == {"Size": ["M"]}
+    assert [o["name"] for o in board.others["Size"]] == ["XS", "S", "M", "L", "XL", "XXL"]
+    assert board.calls == ["options Size"]

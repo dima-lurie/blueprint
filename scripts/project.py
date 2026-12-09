@@ -2,14 +2,15 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Set up the Blueprint project board (agent-contracts/env.md E3): its views, its statuses and its build order.
+"""Set up the Blueprint project board (agent-contracts/env.md E3): its fields, its views and its build order.
 
     tend project sync [--dry-run]
 
 sync makes the project match what this file describes, and changes only what differs, so a second run
 changes nothing:
-- the Status field has the options STATUSES, in that order; a missing one is added, an order that
-  differs is put right, and every option keeps its id, so no item loses its status;
+- each single-select field of SELECTS has its options, in their order: Status, and Priority and Size,
+  which are created when missing; a missing option is added, an order that differs is put right, and
+  every option keeps its id, so no item loses its value;
 - each view of VIEWS exists, with its layout, filter and visible fields; a view is matched by name,
   and a view of another name is left as it is and listed in other_views;
 - the items are in build order (I3): each phase, by the <n> of its title, with its sub-issues in their
@@ -39,18 +40,33 @@ PHASE_TITLE = re.compile(r"Phase (\d+): ")
 
 
 @dataclass(frozen=True)
-class Status:
+class Choice:
     name: str
     color: str
     description: str
 
 
 STATUSES = [
-    Status("Todo", "GREEN", "This item hasn't been started"),
-    Status("In Progress", "YELLOW", "This is actively being worked on"),
-    Status("In Review", "BLUE", "Its PR is ready and waits on the user"),
-    Status("Done", "PURPLE", "This has been completed"),
+    Choice("Todo", "GREEN", "This item hasn't been started"),
+    Choice("In Progress", "YELLOW", "This is actively being worked on"),
+    Choice("In Review", "BLUE", "Its PR is ready and waits on the user"),
+    Choice("Done", "PURPLE", "This has been completed"),
 ]
+PRIORITIES = [
+    Choice("P0", "RED", "Urgent: other work stops for it"),
+    Choice("P1", "YELLOW", "Next"),
+    Choice("P2", "GRAY", "Later"),
+]
+# Sizes are read against E9's marks for a split: about 500 lines, or more than three topics.
+SIZES = [
+    Choice("XS", "GREEN", "A few lines, one topic"),
+    Choice("S", "GREEN", "Under about 100 lines"),
+    Choice("M", "YELLOW", "Under about 300 lines"),
+    Choice("L", "ORANGE", "Near the split mark of about 500 lines"),
+    Choice("XL", "RED", "Past the split mark: split it before it is started"),
+]
+STATUS = "Status"
+SELECTS = {STATUS: STATUSES, "Priority": PRIORITIES, "Size": SIZES}  # Status comes with every project
 
 
 @dataclass(frozen=True)
@@ -127,8 +143,7 @@ class Item:
 class Board:
     id: str
     fields: dict[str, str]  # name to id
-    status_field: str | None
-    status_options: list[Option]
+    selects: dict[str, list[Option]]  # each single-select field by name, with its options
     views: list[LiveView]
     items: list[Item]  # in the project's order
 
@@ -169,6 +184,13 @@ query($owner: String!, $number: Int!) {
       }
     }
   }
+}
+"""
+
+CREATE_FIELD = """
+mutation($project: ID!, $name: String!, $options: [ProjectV2SingleSelectFieldOptionInput!]!) {
+  createProjectV2Field(input: {projectId: $project, dataType: SINGLE_SELECT, name: $name,
+                               singleSelectOptions: $options}) { clientMutationId }
 }
 """
 
@@ -261,7 +283,6 @@ class GitHub:
     def board(self) -> Board:
         p = self._graphql(PROJECT_QUERY, {"owner": OWNER, "number": int(PROJECT)})["user"]["projectV2"]
         fields = [f for f in p["fields"]["nodes"] if f]
-        status = next((f for f in fields if f["name"] == "Status"), None)
         views = [
             LiveView(
                 v["id"], v["name"], v["layout"], v["filter"] or "",
@@ -280,8 +301,11 @@ class GitHub:
         return Board(
             p["id"],
             {f["name"]: f["id"] for f in fields},
-            status["id"] if status else None,
-            [Option(o["id"], o["name"], o["color"], o["description"]) for o in status["options"]] if status else [],
+            {
+                f["name"]: [Option(o["id"], o["name"], o["color"], o["description"]) for o in f["options"]]
+                for f in fields
+                if "options" in f
+            },
             views,
             items,
         )
@@ -321,8 +345,11 @@ class GitHub:
     def update_view(self, view_id: str, view: View, field_ids: list[str]) -> None:
         self._graphql(UPDATE_VIEW, {"view": view_id, "layout": view.layout, "filter": view.filter, "fields": field_ids})
 
-    def set_status_options(self, field_id: str, options: list[dict[str, str]]) -> None:
+    def set_options(self, field_id: str, options: list[dict[str, str]]) -> None:
         self._graphql(UPDATE_OPTIONS, {"field": field_id, "options": options})
+
+    def create_select(self, project: str, name: str, options: list[dict[str, str]]) -> None:
+        self._graphql(CREATE_FIELD, {"project": project, "name": name, "options": options})
 
     def move(self, project: str, item: str, after: str | None) -> None:
         self._graphql(MOVE, {"project": project, "item": item, "after": after})
@@ -387,17 +414,17 @@ def moves(current: list[str], target: list[str]) -> list[tuple[str, str | None]]
     return [(item, target[k - 1] if k else None) for k, item in enumerate(target) if item not in stay]
 
 
-def status_options(live: list[Option]) -> list[dict[str, str]] | None:
-    """The Status options to set, the live ones kept as they are; None when all are there, in order."""
+def select_options(spec: list[Choice], live: list[Option]) -> list[dict[str, str]] | None:
+    """The options to set, the live ones kept as they are; None when all are there, in order."""
     have = {o.name: o for o in live}
-    names = {s.name for s in STATUSES}
-    if [o.name for o in live if o.name in names] == [s.name for s in STATUSES]:
+    names = {s.name for s in spec}
+    if [o.name for o in live if o.name in names] == [s.name for s in spec]:
         return None
     wanted = [
         {"id": have[s.name].id, "name": s.name, "color": have[s.name].color, "description": have[s.name].description}
         if s.name in have
         else {"name": s.name, "color": s.color, "description": s.description}
-        for s in STATUSES
+        for s in spec
     ]
     extra = [
         {"id": o.id, "name": o.name, "color": o.color, "description": o.description}
@@ -420,7 +447,7 @@ def field_ids(board: Board, view: View) -> list[str]:
 
 def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
     board = gh.board()
-    if board.status_field is None:
+    if STATUS not in board.selects:
         raise RefusalError(
             ErrorCode.NO_STATUS_FIELD,
             f"project {PROJECT} has no Status field",
@@ -429,12 +456,26 @@ def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
     result: dict[str, Any] = {"dry_run": dry_run}
     ids_of = {view.name: field_ids(board, view) for view in VIEWS}  # every view is checked before anything is written
 
-    options = status_options(board.status_options)
-    live_names = {o.name for o in board.status_options}
-    result["statuses_added"] = [s.name for s in STATUSES if s.name not in live_names]
-    result["statuses_reordered"] = options is not None and not result["statuses_added"]
-    if options is not None and not dry_run:
-        gh.set_status_options(board.status_field, options)
+    created_fields, added, reordered = [], {}, []
+    for name, spec in SELECTS.items():
+        if name not in board.selects:
+            if not dry_run:
+                gh.create_select(
+                    board.id, name, [{"name": c.name, "color": c.color, "description": c.description} for c in spec]
+                )
+            created_fields.append(name)
+            continue
+        live_names = {o.name for o in board.selects[name]}
+        if new := [c.name for c in spec if c.name not in live_names]:
+            added[name] = new
+        if (options := select_options(spec, board.selects[name])) is not None:
+            if not new:
+                reordered.append(name)
+            if not dry_run:
+                gh.set_options(board.fields[name], options)
+    result["fields_created"] = created_fields
+    result["options_added"] = added
+    result["options_reordered"] = reordered
 
     live = {v.name: v for v in board.views}
     created, updated, manual = [], [], []
