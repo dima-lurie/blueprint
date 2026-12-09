@@ -8,8 +8,8 @@ a table it does not know and a key a table does not know.
     owner = "dima-lurie"   # the user account the GitHub Project belongs to
     project = 3            # the number of that Project
 
-The tables of the pieces are handed over as they are read; each piece checks its own (`[release]`: commits.py).
-.tend.example.toml lists every table and key.
+The tables of the pieces are handed over as they are read; each piece checks its own (`[release]`: commits.py;
+`[gate]`: gate.py). .tend.example.toml lists every table and key.
 """
 
 import re
@@ -21,7 +21,7 @@ from typing import Any
 FILE = ".tend.toml"
 EXAMPLE = ".tend.example.toml"
 ERROR = "bad_settings"
-TABLES = ("repo", "release")
+TABLES = ("repo", "release", "gate")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")  # a GitHub account name
 INT_MAX = 2**31 - 1  # GraphQL's Int
 
