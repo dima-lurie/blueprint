@@ -1,0 +1,7 @@
+{
+  "id": "R002.01",
+  "title": "Denying shell commands that write records too",
+  "statement": "The guard would also read each Bash command and deny one that writes into a record's folder.",
+  "why": "A shell command can write a file in too many ways to recognise them reliably. Edit and Write are how Claude changes a file; the note and the skill cover the shell.",
+  "of": "D005"
+}
