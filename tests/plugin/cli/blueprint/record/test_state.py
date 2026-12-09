@@ -1,6 +1,6 @@
 import pytest
 
-from blueprint.record.state import RecordState, UnitState, computed
+from blueprint.record.state import RecordState, UnitState, combined, computed, unit_states
 from tests.plugin.cli.blueprint.support import SYSTEM, UNIT
 
 UNDER = ("record", "create", "--under")
@@ -20,7 +20,7 @@ def units(cli, short_name: str, *kinds: str) -> None:
 def states(cli, short_name: str) -> tuple[str, dict[str, int]]:
     code, reply = cli("record", "show", short_name)
     assert code == 0, reply
-    return reply["state"], reply["unit_states"]
+    return reply["record"]["state"], reply["record"]["unit_states"]
 
 
 def planned(count: int) -> dict[str, int]:
@@ -78,6 +78,39 @@ def test_the_state_follows_the_counts(planned_units, implemented, verified, expe
     # No command links a unit to code yet (#315), so the rule is tested on its own.
     counts = {UnitState.PLANNED: planned_units, UnitState.IMPLEMENTED: implemented, UnitState.VERIFIED: verified}
     assert computed(counts) is expected
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        ([], RecordState.PLANNED),
+        ([RecordState.PLANNED, RecordState.PLANNED], RecordState.PLANNED),
+        ([RecordState.BUILT, RecordState.BUILT], RecordState.BUILT),
+        ([RecordState.BUILT, RecordState.PLANNED], RecordState.PARTLY_BUILT),
+        ([RecordState.PARTLY_BUILT], RecordState.PARTLY_BUILT),
+    ],
+)
+def test_a_system_is_built_only_when_every_record_beneath_it_is(states, expected):
+    assert combined(states) is expected
+
+
+def test_a_verified_component_beside_an_empty_one_leaves_its_system_partly_built(tree, cli, monkeypatch):
+    units(cli, "auth", "D", "C")
+
+    def verified_in_auth(folder):
+        return [UnitState.VERIFIED if folder.name == "auth" else state for state in unit_states(folder)]
+
+    monkeypatch.setattr("blueprint.record.state.unit_states", verified_in_auth)
+    assert states(cli, "auth") == ("built", {"planned": 0, "implemented": 0, "verified": 2})
+    assert states(cli, "blueprint") == ("partly_built", {"planned": 0, "implemented": 0, "verified": 2})
+
+
+def test_show_with_unit_leaves_the_state_out(tree, repo, cli):
+    units(cli, "blueprint", "D")
+    (repo / "blueprint" / "blueprint" / "auth" / "record.json").chmod(0)
+    code, reply = cli("record", "show", "blueprint", "--unit", "D001")
+    assert (code, reply["status"]) == (0, "ok")
+    assert "state" not in reply["record"]
 
 
 def test_the_text_heading_spells_the_state_out():

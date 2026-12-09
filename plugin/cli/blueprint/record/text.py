@@ -70,14 +70,14 @@ def outline_blocks(coverage: Coverage) -> list[list[str]]:
     return blocks
 
 
-def joined(record: RecordFile, state: RecordState, blocks: list[list[str]]) -> str:
-    heading = f"{record.short_name}: {record.name} ({state.heading})"
+def joined(record: RecordFile, state: RecordState | None, blocks: list[list[str]]) -> str:
+    heading = f"{record.short_name}: {record.name}" + ("" if state is None else f" ({state.heading})")
     return "\n\n".join(["\n".join(block) for block in [[heading], *blocks]])
 
 
-def flat_text(record: RecordFile, state: RecordState, units: dict[str, UnitFile], faulty: list[str]) -> str:
+def flat_text(record: RecordFile, units: dict[str, UnitFile], faulty: list[str]) -> str:
     blocks = [unit_lines(unit, 0, show_of=True) for unit in units.values()]
-    return joined(record, state, blocks + faulty_lines(faulty))
+    return joined(record, None, blocks + faulty_lines(faulty))
 
 
 def outline_text(

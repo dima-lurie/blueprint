@@ -49,16 +49,21 @@ def is_system(folder: Path) -> bool:
 
 
 def state_of(folder: Path, record: RecordFile) -> State:
-    # A system's own units constrain the components beneath it and no code implements them (D018, D023).
+    # A system's own units constrain the components beneath it and no code implements them (D018); its state
+    # comes from theirs (D023), so one empty component keeps it from being built.
     if SYSTEM in record.types:
         components = [found for found in tree.records_under(folder) if not is_system(found)]
     else:
         components = [folder]
     counts = dict.fromkeys(UnitState, 0)
+    states = []
     for component in components:
+        own = dict.fromkeys(UnitState, 0)
         for state in unit_states(component):
+            own[state] += 1
             counts[state] += 1
-    return State(computed(counts), counts)
+        states.append(computed(own))
+    return State(combined(states), counts)
 
 
 def computed(counts: dict[UnitState, int]) -> RecordState:
@@ -66,5 +71,13 @@ def computed(counts: dict[UnitState, int]) -> RecordState:
     if counts[UnitState.IMPLEMENTED] + counts[UnitState.VERIFIED] == 0:
         return RecordState.PLANNED
     if counts[UnitState.VERIFIED] == sum(counts.values()):
+        return RecordState.BUILT
+    return RecordState.PARTLY_BUILT
+
+
+def combined(states: list[RecordState]) -> RecordState:
+    if all(state is RecordState.PLANNED for state in states):
+        return RecordState.PLANNED
+    if all(state is RecordState.BUILT for state in states):
         return RecordState.BUILT
     return RecordState.PARTLY_BUILT
