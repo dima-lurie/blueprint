@@ -14,7 +14,7 @@ Tell the user first, plainly: Blueprint is under active development, its lifecyc
 
 - uv on the PATH (`uv --version`): the plugin's `blueprint` runs with it, and fetches its one dependency on first run.
 - A git repository: Blueprint keeps its records in `blueprint/` at the repository's root. `git rev-parse --show-toplevel` finds it; if there is none, ask whether to `git init`.
-- `blueprint status show` answers with what can be done now. If the repository already has records, stop here: it is set up, and `/blueprint:records` is the skill to use.
+- `blueprint record validate` says how many records the repository has (`checked`). If it has any, stop here: it is set up, and `/blueprint:records` is the skill to use. With none, it answers `"checked": 0`.
 
 ## 2. The top record
 
@@ -45,9 +45,9 @@ EOF
 
 ## 4. Check and commit
 
-- `blueprint record validate` checks every record; a new tree reports the topics not yet covered, which is expected.
+- `blueprint record validate` checks every record: it should answer `"valid": true`, with `checked` the number of records made. A record with no units yet is valid; covering the topics its types require is the work of design. If a record is invalid, its `invalid` entry says what is wrong; fix it through the command.
 - Add a line to the repository's `CLAUDE.md`, creating it if there is none: "This repository keeps its design in Blueprint records in `blueprint/`; they change only through the `blueprint` command." Once records exist, the plugin tells each session this too.
-- Commit `blueprint/` and `CLAUDE.md`, as the repository usually works.
+- Commit `blueprint/` and `CLAUDE.md`, as the repository usually works; in a repository that uses caliper, through an issue and its branch (`/caliper:caliper`).
 
 ## 5. Next
 

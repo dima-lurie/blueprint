@@ -24,7 +24,7 @@ def test_the_skill_is_named_after_its_folder_and_says_when_to_use_it():
 
 def test_every_command_the_skill_names_exists():
     named = set(re.findall(r"blueprint ([a-z]+) ([a-z]+)", SKILL.read_text(encoding="utf-8")))
-    assert {("tree", "init"), ("record", "create"), ("record", "validate")} <= named
+    assert {("tree", "init"), ("record", "create"), ("record", "validate"), ("record", "schema")} <= named
     assert named <= set(COMMANDS)
 
 
@@ -43,4 +43,17 @@ def test_the_skills_examples_set_up_a_valid_tree_in_an_empty_repository(tmp_path
     for argv, body in steps:
         monkeypatch.setattr("sys.stdin.read", lambda body=body: json.dumps(body))
         assert main(argv) == 0, capsys.readouterr().out
+    capsys.readouterr()
     assert main(["record", "validate"]) == 0
+    reply = json.loads(capsys.readouterr().out)
+    assert reply["valid"] is True
+    assert reply["checked"] == len(steps)
+
+
+def test_an_empty_repository_has_no_records_to_check(tmp_path, monkeypatch, capsys):
+    # The skill's first step reads `checked` to tell a set-up repository from a new one.
+    (tmp_path / ".git").mkdir()
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["record", "validate"]) == 0
+    assert json.loads(capsys.readouterr().out)["checked"] == 0
