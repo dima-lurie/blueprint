@@ -11,3 +11,7 @@ project = 3  # the number of that Project, the board of E3
 name = "blueprint"  # tags are blueprint--v<version>, releases are titled "blueprint <version>"
 paths = ["plugin"]  # the project: a feat or fix changes it, and a release needs a change in it
 version = { file = "plugin/.claude-plugin/plugin.json", key = "version" }  # .github/workflows/release.yml names the file too
+
+# The Python gate's own settings, read by scripts/gate.py (agent-contracts/code.md C4).
+[gate]
+unset = ["BLUEPRINT_LIVE"]  # the live Claude Code test runs by hand only (C3), never in .githooks/pytest or CI

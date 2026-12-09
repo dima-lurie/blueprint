@@ -4,6 +4,13 @@
 # The tests run under coverage (issue #81): the total must reach fail_under in pyproject.toml, and no source file may
 # be left at 0%, which coverage itself does not check (scripts/uncovered.py).
 . "$(dirname "$0")/isolate.sh"
+# The repo's own variables to clear, `[gate] unset` in .tend.toml, such as one that turns on a test run by hand only.
+# scripts/gate.py prints each name on a line of its own, quoted, and checks that it is a plain variable name.
+reply=$(uv run scripts/gate.py unset) || {
+  printf '%s\n' "$reply" >&2
+  exit 1
+}
+for name in $(printf '%s\n' "$reply" | sed -n 's/^ *"\([A-Za-z_][A-Za-z0-9_]*\)",\{0,1\}$/\1/p'); do unset "$name"; done
 report=$(mktemp)
 trap 'rm -rf "$XDG_CONFIG_HOME" "$report"' EXIT
 uv run --locked coverage erase
