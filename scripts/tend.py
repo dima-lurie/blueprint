@@ -6,6 +6,7 @@
 
     tend                          lists the commands
     tend issue <verb> ...         scripts/issue.py (E4, E5)
+    tend project sync             scripts/project.py (E3)
     tend release prepare|publish  scripts/release.py (E8)
 
 Run through the launcher `tend` at the repo root; `make setup` puts it on the PATH, and until then `./tend`
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import issue
+import project
 import release
 
 COMMANDS = {
@@ -34,6 +36,7 @@ COMMANDS = {
         "draft <n>",
         "finish <n> [--not-planned]",
     ],
+    "project": ["sync [--dry-run]"],
     "release": ["prepare [--level patch|minor|major]", "publish <commit> --before <sha>"],
 }
 
@@ -60,6 +63,7 @@ def release_argv(verb: str, rest: list[str]) -> list[str] | None:
 
 ROUTES: dict[str, Callable[[str, list[str], Path], dict[str, Any]]] = {
     "issue": lambda verb, rest, cwd: issue.execute([verb, *rest], cwd),
+    "project": lambda verb, rest, cwd: project.execute([verb, *rest], cwd),
     "release": lambda verb, rest, cwd: (
         release.execute(argv, cwd) if (argv := release_argv(verb, rest)) is not None else usage("unknown arguments")
     ),

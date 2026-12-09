@@ -73,6 +73,18 @@ def test_an_issue_command_goes_to_issue_py(monkeypatch: pytest.MonkeyPatch, argv
 
 
 @pytest.mark.parametrize(
+    ("argv", "sent"), [(["project", "sync"], ["sync"]), (["project", "sync", "--dry-run"], ["sync", "--dry-run"])]
+)
+def test_a_project_command_goes_to_project_py(
+    monkeypatch: pytest.MonkeyPatch, argv: list[str], sent: list[str]
+) -> None:
+    calls = recorder(monkeypatch, tend.project)
+
+    assert execute(argv, Path()) == {"ok": True, "ran": sent}
+    assert calls == [sent]
+
+
+@pytest.mark.parametrize(
     ("argv", "sent"),
     [
         (["release", "prepare"], []),
