@@ -1,4 +1,4 @@
-"""The repo's settings, in .tend.toml at its root (agent-contracts/core.md E2).
+"""The repo's settings, in .caliper.toml at its root (agent-contracts/core.md E2).
 
 The file has the shape pyproject.toml has: [repo] holds the facts several pieces of the tooling read. A piece that
 needs settings of its own gets a table of its own, which it checks. The core finds the file, reads it, and refuses
@@ -9,7 +9,7 @@ a table it does not know and a key a table does not know.
     project = 3            # the number of that Project
 
 The tables of the pieces are handed over as they are read; each piece checks its own (`[release]`: commits.py;
-`[gate]`: gate.py). .tend.example.toml lists every table and key.
+`[gate]`: gate.py). .caliper.example.toml lists every table and key.
 """
 
 import re
@@ -18,8 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-FILE = ".tend.toml"
-EXAMPLE = ".tend.example.toml"
+FILE = ".caliper.toml"
+EXAMPLE = ".caliper.example.toml"
 ERROR = "bad_settings"
 TABLES = ("repo", "release", "gate")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")  # a GitHub account name
@@ -65,7 +65,7 @@ def check_keys(table: str, values: dict[str, Any], known: set[str]) -> None:
     for key in values:
         if key not in known:
             raise SettingsError(
-                message=f"{FILE} has the key {key!r} in [{table}], which tend does not know.",
+                message=f"{FILE} has the key {key!r} in [{table}], which caliper does not know.",
                 hint=f"Remove it, or correct its name: [{table}] takes {', '.join(sorted(known))}.",
                 field=f"{table}.{key}",
             )
@@ -123,7 +123,7 @@ def load(cwd: Path) -> Settings:
     for name, value in data.items():
         if name not in TABLES:
             raise SettingsError(
-                message=f"{path} has {name!r} at the top, which is not a table tend knows.",
+                message=f"{path} has {name!r} at the top, which is not a table caliper knows.",
                 hint=f"Put the settings in its tables: {', '.join(f'[{t}]' for t in TABLES)}.",
                 field=name,
             )

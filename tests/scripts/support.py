@@ -15,7 +15,7 @@ RELEASE = f'[release]\nname = "blueprint"\npaths = ["plugin"]\nversion = {{ file
 
 
 def write_settings(folder: Path, release: str = RELEASE) -> None:
-    """A .tend.toml with SETTINGS and a [release] table, as a repo the scripts run in has."""
+    """A .caliper.toml with SETTINGS and a [release] table, as a repo the scripts run in has."""
     (folder / settings.FILE).write_text(f'[repo]\nowner = "octocat"\nproject = 7\n\n{release}')
 
 

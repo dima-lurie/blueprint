@@ -4,7 +4,7 @@
 # The tests run under coverage (issue #81): the total must reach fail_under in pyproject.toml, and no source file may
 # be left at 0%, which coverage itself does not check (scripts/gate/uncovered.py).
 . "$(dirname "$0")/isolate.sh"
-# The repo's own variables to clear, `[gate] unset` in .tend.toml, such as one that turns on a test run by hand only.
+# The repo's own variables to clear, `[gate] unset` in .caliper.toml, such as one that turns on a test run by hand only.
 # scripts/gate/gate.py prints each name on a line of its own, quoted, and checks that it is a plain variable name.
 reply=$(uv run scripts/gate/gate.py unset) || {
   printf '%s\n' "$reply" >&2

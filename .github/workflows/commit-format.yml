@@ -1,9 +1,9 @@
 # The required check of agent-contracts/releases.md E7 and E8, set in the ruleset protect-main: the PR title,
 # every commit of the PR made under the rule, that a feat or fix PR changes the project (`[release] paths`
-# in .tend.toml), and that only a release PR (titled chore(release): <version>) changes the version in
+# in .caliper.toml), and that only a release PR (titled chore(release): <version>) changes the version in
 # `[release] version`, and only to that version.
 # pull_request_target runs this file as it is on main, and the step runs main's copy of
-# scripts/releases/commits.py with main's .tend.toml, so a PR cannot edit its own check. It never checks out or runs
+# scripts/releases/commits.py with main's .caliper.toml, so a PR cannot edit its own check. It never checks out or runs
 # the PR's code: the script reads the PR through the GitHub API, so its title, messages, file names and the
 # version file it reads at the two ends of the diff never reach a shell. `edited` reruns it on a new title, with no push.
 name: Commit format

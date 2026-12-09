@@ -7,7 +7,7 @@ for name in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$name"
 XDG_CONFIG_HOME=$(mktemp -d)
 export XDG_CONFIG_HOME
 trap 'rm -rf "$XDG_CONFIG_HOME"' EXIT
-# No local pytest options. .githooks/pytest also clears the repo's own variables, `[gate] unset` in .tend.toml.
+# No local pytest options. .githooks/pytest also clears the repo's own variables, `[gate] unset` in .caliper.toml.
 unset PYTEST_ADDOPTS
 # No local coverage settings: its config is pyproject.toml's alone.
 for name in $(env | sed -n 's/^\(COVERAGE_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$name"; done

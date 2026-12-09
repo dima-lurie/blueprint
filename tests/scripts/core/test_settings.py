@@ -9,7 +9,7 @@ GOOD = '[repo]\nowner = "octocat"\nproject = 7\n'
 
 
 def write(folder: Path, text: str) -> Path:
-    (folder / ".tend.toml").write_text(text)
+    (folder / ".caliper.toml").write_text(text)
     return folder
 
 
@@ -34,7 +34,7 @@ def test_a_missing_pieces_table_is_refused_when_the_piece_asks_for_it(tmp_path: 
         load(write(tmp_path, GOOD)).table("release")
 
     assert e.value.field == "release"
-    assert ".tend.example.toml" in e.value.hint
+    assert ".caliper.example.toml" in e.value.hint
 
 
 def test_the_file_is_found_from_a_folder_below_it(tmp_path: Path) -> None:
@@ -56,7 +56,7 @@ def test_the_nearest_file_wins(tmp_path: Path) -> None:
 def test_no_file_is_refused(tmp_path: Path) -> None:
     e = refusal(tmp_path)
 
-    assert ".tend.toml" in e.message
+    assert ".caliper.toml" in e.message
     assert e.field is None
 
 
@@ -102,23 +102,23 @@ def test_a_known_name_that_is_not_a_table_is_named_as_such(tmp_path: Path) -> No
 
 
 def test_a_file_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
-    (tmp_path / ".tend.toml").write_bytes(b"\xff\xfe")  # not UTF-8
+    (tmp_path / ".caliper.toml").write_bytes(b"\xff\xfe")  # not UTF-8
 
     assert "cannot be read" in refusal(tmp_path).message
 
 
 def test_a_file_without_read_permission_is_refused(tmp_path: Path) -> None:
-    write(tmp_path, GOOD).joinpath(".tend.toml").chmod(0)
+    write(tmp_path, GOOD).joinpath(".caliper.toml").chmod(0)
     try:
         assert "cannot be read" in refusal(tmp_path).message
     finally:
-        (tmp_path / ".tend.toml").chmod(0o644)
+        (tmp_path / ".caliper.toml").chmod(0o644)
 
 
 def test_a_folder_named_like_the_file_is_not_taken_for_it(tmp_path: Path) -> None:
-    (tmp_path / ".tend.toml").mkdir()
+    (tmp_path / ".caliper.toml").mkdir()
 
-    assert "No .tend.toml" in refusal(tmp_path).message
+    assert "No .caliper.toml" in refusal(tmp_path).message
 
 
 def test_the_refusal_is_an_envelope_with_the_key() -> None:

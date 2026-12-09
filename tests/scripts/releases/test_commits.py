@@ -553,7 +553,7 @@ def test_a_version_change_outside_a_release_pr_fails(released_world, title):
     problem = reply["problems"][-1]
     assert '"0.1.0" to "0.2.0"' in problem["message"]
     assert "only a release PR" in problem["message"]
-    assert "tend release prepare" in problem["hint"]
+    assert "caliper release prepare" in problem["hint"]
     assert "E8" in problem["hint"]
 
 
@@ -637,11 +637,11 @@ def test_a_branch_behind_a_release_on_main_is_judged_from_its_merge_base(release
     assert reply["version"] is None
 
 
-# What ships and where its version is: [release] in .tend.toml.
+# What ships and where its version is: [release] in .caliper.toml.
 
 
 def test_the_example_files_release_table_is_valid():
-    example = tomllib.loads((REPO / ".tend.example.toml").read_text())
+    example = tomllib.loads((REPO / ".caliper.example.toml").read_text())
 
     found = commits.parse_release(example["release"])
 
