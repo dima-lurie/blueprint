@@ -2141,7 +2141,10 @@ def test_github_set_status_edits_the_issue_item(
 
     GitHub(Path(), SETTINGS).set_status(10, "In Progress")
 
-    assert calls[0][:6] == ["gh", "project", "field-list", "7", "--owner", "octocat"]  # the repo's settings
+    # Each of the three reads of the project names it by the repo's settings.
+    assert calls[0][:6] == ["gh", "project", "field-list", "7", "--owner", "octocat"]
+    assert calls[1][:6] == ["gh", "project", "view", "7", "--owner", "octocat"]
+    assert calls[2][:6] == ["gh", "project", "item-list", "7", "--owner", "octocat"]
     assert calls[-1] == [
         "gh", "project", "item-edit", "--project-id", "P_1", "--id", "I_10",
         "--field-id", "F_status", "--single-select-option-id", "o_prog",
@@ -2338,3 +2341,12 @@ def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
     assert reply["ok"] is False
     assert reply["error"] == "bad_settings"
     assert reply["field"] == "repo.project"
+
+
+def test_a_bad_argument_is_refused_before_the_settings_are_read(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    (tmp_path / ".tend.toml").write_text("")
+
+    reply = execute(["status", "abc"], tmp_path)
+
+    assert reply["error"] == "usage"

@@ -519,17 +519,18 @@ def sync(gh: GitHub, *, dry_run: bool) -> dict[str, Any]:
     return result
 
 
-def dispatch(argv: list[str], gh: GitHub) -> dict[str, Any]:
+def dispatch(argv: list[str], cwd: Path, gh: GitHub | None) -> dict[str, Any]:
     match argv:
         case ["sync", *rest] if rest in ([], ["--dry-run"]):
-            return sync(gh, dry_run=bool(rest))
+            # The settings are read once the arguments are checked.
+            return sync(gh or GitHub(cwd, settings.load(cwd).repo), dry_run=bool(rest))
         case _:
             raise RefusalError(ErrorCode.USAGE, f"usage: {USAGE}")
 
 
 def execute(argv: list[str], cwd: Path, gh: GitHub | None = None) -> dict[str, Any]:
     try:
-        return {"ok": True, **dispatch(argv, gh or GitHub(cwd, settings.load(cwd).repo))}
+        return {"ok": True, **dispatch(argv, cwd, gh)}
     except RefusalError as e:
         envelope: dict[str, Any] = {"ok": False, "error": e.code, "message": e.message}
         if e.hint:

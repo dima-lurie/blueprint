@@ -560,6 +560,12 @@ def test_a_bad_settings_file_is_refused_naming_its_key(tmp_path: Path) -> None:
     assert reply["field"] == "repo.project"
 
 
+def test_a_bad_argument_is_refused_before_the_settings_are_read(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").write_text("")
+
+    assert execute(["sync", "--force"], tmp_path)["error"] == "usage"
+
+
 # from the review
 
 

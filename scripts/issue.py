@@ -1407,7 +1407,7 @@ USAGE = (
 
 
 def dispatch(argv: list[str], repo: Repo, gh: GitHub | None, cwd: Path) -> dict[str, Any]:
-    def connect() -> GitHub:
+    def connect() -> GitHub:  # the settings are read once the arguments are checked
         return GitHub(repo.main_dir, settings.load(cwd).repo)
 
     match argv:
@@ -1418,22 +1418,28 @@ def dispatch(argv: list[str], repo: Repo, gh: GitHub | None, cwd: Path) -> dict[
                     f"slug must be lowercase letters, digits and dashes: {slug}",
                     field="slug",
                 )
-            return start(repo, gh or connect(), parse_issue_number(n), slug)
+            number = parse_issue_number(n)
+            return start(repo, gh or connect(), number, slug)
         case ["status", n]:
-            return status(repo, gh or connect(), parse_issue_number(n))
+            number = parse_issue_number(n)
+            return status(repo, gh or connect(), number)
         case ["claim", n, *rest] if rest in ([], ["--force"]):
-            return claim(repo, gh or connect(), parse_issue_number(n), force=bool(rest))
+            number = parse_issue_number(n)
+            return claim(repo, gh or connect(), number, force=bool(rest))
         case ["next"]:
             return next_issue(repo, gh or connect())
         case ["list"]:
             return list_held(repo, gh or connect())
         case ["ready", n]:
-            return review(READY, repo, gh or connect(), parse_issue_number(n))
+            number = parse_issue_number(n)
+            return review(READY, repo, gh or connect(), number)
         case ["draft", n]:
-            return review(DRAFT, repo, gh or connect(), parse_issue_number(n))
+            number = parse_issue_number(n)
+            return review(DRAFT, repo, gh or connect(), number)
         case ["finish", n, *rest] if rest in ([], ["--not-planned"]):
             reason = "not planned" if rest else "completed"
-            return finish(repo, gh or connect(), parse_issue_number(n), reason)
+            number = parse_issue_number(n)
+            return finish(repo, gh or connect(), number, reason)
         case _:
             raise RefusalError(ErrorCode.USAGE, f"usage: {USAGE}")
 
