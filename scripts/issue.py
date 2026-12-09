@@ -4,14 +4,14 @@
 # ///
 """Start or finish work on an issue (agent-contracts/env.md E4), and hand its PR to the user (E5).
 
-    uv run scripts/issue.py start <n> <slug>
-    uv run scripts/issue.py status <n>
-    uv run scripts/issue.py claim <n> [--force]
-    uv run scripts/issue.py next
-    uv run scripts/issue.py list
-    uv run scripts/issue.py ready <n>
-    uv run scripts/issue.py draft <n>
-    uv run scripts/issue.py finish <n> [--not-planned]
+    tend issue start <n> <slug>
+    tend issue status <n>
+    tend issue claim <n> [--force]
+    tend issue next
+    tend issue list
+    tend issue ready <n>
+    tend issue draft <n>
+    tend issue finish <n> [--not-planned]
 
 An issue split into sub-issues is worked through them: start refuses it, next steps into it,
 and the finish of its last open sub-issue closes it and removes its branch.
@@ -483,7 +483,7 @@ def held_refusal(n: int, holder: Claim, state: dict[str, Any]) -> RefusalError:
     """The refusal of a command on an issue another session holds: whom to ask, and how to take it over."""
     who = f"session {holder.session}" if holder.session else "a run without a session id"
     since = f"since {holder.since}"
-    take = f"uv run scripts/issue.py claim {n}"
+    take = f"tend issue claim {n}"
     match state["state"]:
         case SessionState.ACTIVE:
             return RefusalError(
@@ -719,12 +719,12 @@ def refuse_split(gh: GitHub, n: int) -> None:
         raise RefusalError(
             ErrorCode.OPEN_SUB_ISSUES,
             f"issue #{n} is worked through its sub-issues; {numbers(still)} still open",
-            hint=f"uv run scripts/issue.py start {still[0].number} <slug>",
+            hint=f"tend issue start {still[0].number} <slug>",
         )
     raise RefusalError(
         ErrorCode.SUB_ISSUES_CLOSED,
         f"issue #{n} is worked through its sub-issues, and all of them are closed",
-        hint=f"uv run scripts/issue.py finish {n}; for more work, file a sub-issue and start that",
+        hint=f"tend issue finish {n}; for more work, file a sub-issue and start that",
     )
 
 
@@ -811,7 +811,7 @@ def stale_branches_are_removable(c: StartContext) -> None:
             raise RefusalError(
                 ErrorCode.BRANCH_WITHOUT_PR,
                 f"branch {b} has no PR yet",
-                hint=f"continue in it (run issue.py claim {c.n} if it has no claim), or delete it by hand",
+                hint=f"continue in it (run tend issue claim {c.n} if it has no claim), or delete it by hand",
             )
         if pr.state == "OPEN":
             raise RefusalError(
@@ -1079,7 +1079,7 @@ def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tup
                 "issue": i.number,
                 "title": i.title,
                 "reason": "sub_issues_closed",
-                "hint": f"uv run scripts/issue.py finish {i.number}",
+                "hint": f"tend issue finish {i.number}",
             })  # fmt: skip
         return None, met
     st = status(repo, gh, i.number)
@@ -1088,8 +1088,7 @@ def pick(repo: Repo, gh: GitHub, i: Issue, skipped: list[dict[str, Any]]) -> tup
         skip = {"issue": i.number, "title": i.title, "reason": "held", "claim": st["claim"], "branches": st["branches"]}
         if st["claim"] is not None and st["claim"]["state"] == SessionState.GONE:
             skip["hint"] = (
-                f"its session cannot be resumed on this machine; if the user agrees, "
-                f"uv run scripts/issue.py claim {i.number}"
+                f"its session cannot be resumed on this machine; if the user agrees, tend issue claim {i.number}"
             )
         skipped.append(skip)
         return None, []
@@ -1160,7 +1159,7 @@ def next_issue(repo: Repo, gh: GitHub) -> dict[str, Any]:
         "skipped": skipped,
     }
     if not subs:
-        finish_it = f"uv run scripts/issue.py finish {phase.number}"
+        finish_it = f"tend issue finish {phase.number}"
         result["note"] = f"phase #{phase.number} has no open sub-issues; close it with {finish_it}, then rerun"
     return result
 
@@ -1179,7 +1178,7 @@ def has_a_branch_or_a_claim(c: ClaimContext) -> None:
         raise RefusalError(
             ErrorCode.NOT_STARTED,
             f"issue #{c.n} has no branch and no claim to take over",
-            hint=f"uv run scripts/issue.py start {c.n} <slug>",
+            hint=f"tend issue start {c.n} <slug>",
         )
     if c.holder is None or c.holder.session == this_session():
         return
@@ -1189,7 +1188,7 @@ def has_a_branch_or_a_claim(c: ClaimContext) -> None:
         raise RefusalError(
             ErrorCode.CLAIM_ACTIVE,
             f"issue #{c.n} is held by session {c.holder.session}, running on this machine, since {c.holder.since}",
-            hint=f"ask the user whether to take it over with uv run scripts/issue.py claim {c.n} --force",
+            hint=f"ask the user whether to take it over with tend issue claim {c.n} --force",
         )
 
 
@@ -1400,7 +1399,7 @@ def parse_issue_number(arg: str) -> int:
 
 
 USAGE = (
-    "issue.py start <n> <slug> | status <n> | claim <n> [--force] | next | list | ready <n> | draft <n>"
+    "tend issue start <n> <slug> | status <n> | claim <n> [--force] | next | list | ready <n> | draft <n>"
     " | finish <n> [--not-planned]"
 )
 

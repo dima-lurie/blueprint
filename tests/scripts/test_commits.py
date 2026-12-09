@@ -546,7 +546,7 @@ def test_a_version_change_outside_a_release_pr_fails(released_world, title):
     problem = reply["problems"][-1]
     assert '"0.1.0" to "0.2.0"' in problem["message"]
     assert "only a release PR" in problem["message"]
-    assert "uv run scripts/release.py" in problem["hint"]
+    assert "tend release prepare" in problem["hint"]
     assert "E8" in problem["hint"]
 
 

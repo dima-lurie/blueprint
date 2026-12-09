@@ -448,7 +448,7 @@ def test_a_commit_the_repository_does_not_have_is_refused(world):
 def test_other_arguments_are_refused(tmp_path, argv):
     reply = execute(argv, tmp_path)
     assert reply["error"] == "usage"
-    assert "release.py publish <commit> --before <sha>" in reply["hint"]
+    assert "tend release publish <commit> --before <sha>" in reply["hint"]
     assert "--level patch|minor|major" in reply["hint"]
 
 
@@ -513,7 +513,7 @@ def test_the_script_run_as_the_workflow_runs_it_stops_on_failed_tests(world, mon
     assert world.ref("refs/heads/release") is None
 
 
-# The release PR: `uv run scripts/release.py [--level patch|minor|major]`
+# The release PR: `tend release prepare [--level patch|minor|major]`
 
 
 @dataclass
@@ -903,7 +903,7 @@ def test_a_stopped_run_held_by_another_session_is_refused(world, hub, monkeypatc
 
     assert reply["error"] == "claimed"
     assert "s-1" in reply["message"]
-    assert "issue.py claim" in reply["hint"]
+    assert "tend issue claim" in reply["hint"]
     assert hub.prs == []
 
 
