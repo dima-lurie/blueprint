@@ -1,6 +1,6 @@
 # Contract: agent ↔ user
 
-The working agreements between the agent and the user, which no code enforces. Each rule: claim, why, and how it is enforced. Beside them, a message that explains, weighs options or asks for a decision opens with a short plain-language summary, before the detail.
+The working agreements between the agent and the user, and the conventions of any code it writes (C7), which no check enforces. Each rule: claim, why, and how it is enforced. Beside them, a message that explains, weighs options or asks for a decision opens with a short plain-language summary, before the detail.
 
 ## U1. Settled decisions are written to their home in the same turn
 

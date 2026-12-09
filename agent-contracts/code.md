@@ -1,6 +1,6 @@
 # Contract: agent ↔ code (Blueprint)
 
-Blueprint's own architecture, conventions and how its plugin is tested. The tooling's rules are in the other files here, one for each piece of it. Each rule: claim, why, and how it is enforced.
+Blueprint's own architecture, conventions and how its plugin is tested. The tooling's rules are in the other files here, by piece. Each rule: claim, why, and how it is enforced.
 
 ## C1. The plugin is the `plugin/` folder; everything else is repo tooling
 
