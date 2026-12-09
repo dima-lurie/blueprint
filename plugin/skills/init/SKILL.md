@@ -1,0 +1,54 @@
+---
+name: init
+description: "Set up a repository to keep its design in Blueprint records, step by step with the user: check what Blueprint needs, create the top record of the tree with blueprint tree init, add the first records beneath it, and tell future sessions about them in CLAUDE.md. Use it when the user wants to start using Blueprint in a repository, or asks how to begin."
+allowed-tools: Bash(blueprint *)
+---
+
+# Setting up a repository for Blueprint
+
+Walk the user through these steps in order, one at a time, saying what each does before you run it. Records change only through the `blueprint` command; never write their files by hand (the skill `/blueprint:records` says how to change them later).
+
+Tell the user first, plainly: Blueprint is under active development, its lifecycle skills (design, build, implement, sync) do not exist yet, and a later version may change the records' format without a migration. What works today is keeping records through the command.
+
+## 1. What Blueprint needs
+
+- uv on the PATH (`uv --version`): the plugin's `blueprint` runs with it, and fetches its one dependency on first run.
+- A git repository: Blueprint keeps its records in `blueprint/` at the repository's root. `git rev-parse --show-toplevel` finds it; if there is none, ask whether to `git init`.
+- `blueprint record validate` says how many records the repository has (`checked`). If it has any, stop here: it is set up, and `/blueprint:records` is the skill to use. With none, it answers `"checked": 0`.
+
+## 2. The top record
+
+The tree of records has one top record: a `system` record for the whole of what the repository builds. Ask the user for:
+
+- its name, as a person would say it, such as "Acme billing";
+- its short name, at most 40 lowercase letters, digits and hyphens, starting with a letter, which names its folder and prefixes references to its units (`billing:D003`).
+
+```bash
+blueprint tree init <<'EOF'
+{"name": "Acme billing", "short_name": "billing", "types": ["system"]}
+EOF
+```
+
+`blueprint record schema` lists every field and type.
+
+## 3. The first records beneath it
+
+Ask what the system is made of: each part someone would change on its own, such as a service, a library, a command-line tool, a skill or an agent, gets a record beneath the top one. Its types come from what it is (`code`, `command`, `skill`, `agent`, or `system` for a part that has parts of its own). Create them one by one, with the user:
+
+```bash
+blueprint record create --under billing <<'EOF'
+{"name": "Invoice service", "short_name": "invoices", "types": ["code"]}
+EOF
+```
+
+`blueprint record schema --type code` says which topics a record of that type must cover; covering them is the work of design, not of setup. A record with no units yet is fine.
+
+## 4. Check and commit
+
+- `blueprint record validate` checks every record: it should answer `"valid": true`, with `checked` the number of records made. A record with no units yet is valid; covering the topics its types require is the work of design. If a record is invalid, its `invalid` entry says what is wrong; fix it through the command.
+- Add a line to the repository's `CLAUDE.md`, creating it if there is none: "This repository keeps its design in Blueprint records in `blueprint/`; they change only through the `blueprint` command." Once records exist, the plugin tells each session this too.
+- Commit `blueprint/` and `CLAUDE.md`, as the repository usually works; in a repository that uses caliper, through an issue and its branch (`/caliper:caliper`).
+
+## 5. Next
+
+Units, the decisions, constraints and rejected approaches, are added with `blueprint unit create`, as `/blueprint:records` shows. If the repository also uses caliper, `/caliper:init` sets that up.
