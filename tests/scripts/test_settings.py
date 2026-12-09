@@ -23,6 +23,20 @@ def test_the_repo_table_is_read(tmp_path: Path) -> None:
     assert load(write(tmp_path, GOOD)) == Settings(repo=RepoSettings("octocat", 7))
 
 
+def test_a_pieces_table_is_handed_over_as_it_is(tmp_path: Path) -> None:
+    loaded = load(write(tmp_path, GOOD + '[release]\nname = "x"\n'))
+
+    assert loaded.table("release") == {"name": "x"}
+
+
+def test_a_missing_pieces_table_is_refused_when_the_piece_asks_for_it(tmp_path: Path) -> None:
+    with pytest.raises(SettingsError) as e:
+        load(write(tmp_path, GOOD)).table("release")
+
+    assert e.value.field == "release"
+    assert ".tend.example.toml" in e.value.hint
+
+
 def test_the_file_is_found_from_a_folder_below_it(tmp_path: Path) -> None:
     below = write(tmp_path, GOOD) / "a" / "b"
     below.mkdir(parents=True)
@@ -122,3 +136,11 @@ def test_the_refusal_is_an_envelope_with_the_key() -> None:
 
 def test_the_repos_own_file_is_valid() -> None:
     assert load(Path(__file__).parents[2]).repo.project >= 1
+
+
+def test_the_example_file_is_valid_and_has_every_table(tmp_path: Path) -> None:
+    example = (Path(__file__).parents[2] / settings.EXAMPLE).read_text()
+
+    loaded = load(write(tmp_path, example))
+
+    assert set(loaded.tables) | {"repo"} == set(settings.TABLES)

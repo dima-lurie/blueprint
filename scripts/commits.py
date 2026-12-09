@@ -9,8 +9,16 @@
 
 `message` judges a commit message (the hook .githooks/commit-msg). `pr` judges a pull request
 through the GitHub API (the check .github/workflows/commit-format.yml): its title, its commits,
-that a `feat` or `fix` PR changes plugin/, and that only a release PR, titled
-`chore(release): <version>`, changes the plugin's version, and only to that version (E8).
+that a `feat` or `fix` PR changes the project, the paths `[release] paths` in .tend.toml names, and
+that only a release PR, titled `chore(release): <version>`, changes the version in `[release] version`,
+and only to that version (E8).
+
+This module also owns the table `[release]`, which release.py reads too:
+
+    [release]
+    name = "blueprint"   # tags are <name>--v<version>, releases are titled "<name> <version>"
+    paths = ["plugin"]   # the project: what a feat or fix changes, and what a release needs a change in
+    version = { file = "plugin/.claude-plugin/plugin.json", key = "version" }  # JSON or TOML; a dotted key
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"}. A PR
 refused for several reasons gives the first in that envelope and all of them under `problems`.
@@ -20,10 +28,13 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+
+import settings
 
 
 class Type(StrEnum):
@@ -43,7 +54,7 @@ class ErrorCode(StrEnum):
     NOT_CONVENTIONAL = "not_conventional"
     UNKNOWN_TYPE = "unknown_type"
     BAD_SCOPE = "bad_scope"
-    NO_PLUGIN_CHANGE = "no_plugin_change"
+    NO_PROJECT_CHANGE = "no_project_change"
     VERSION_CHANGE = "version_change"
     VERSION_UNREADABLE = "version_unreadable"
     COMMAND_FAILED = "command_failed"
@@ -60,11 +71,115 @@ SCOPE = re.compile(r"[a-z0-9._/-]+")
 MERGE = re.compile(r"Merge (branch|branches|tag|tags|commit|commits|remote-tracking branch|remote-tracking branches) ")
 # A commit is judged only if its own tree has the hook: commits made before the rule cannot be reworded (E6).
 HOOK = ".githooks/commit-msg"
-PLUGIN = "plugin/"
-MANIFEST = "plugin/.claude-plugin/plugin.json"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 RELEASE_SCOPE = "release"
 USAGE = "Run `uv run scripts/commits.py message <file>` or `uv run scripts/commits.py pr <number>`."
+TABLE = "release"
+NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")  # safe in a tag and a file name
+VERSION_FORMATS = (".json", ".toml")
+
+
+@dataclass(frozen=True)
+class VersionSpec:
+    file: str  # a path from the repo's root
+    key: str  # dotted, for a key inside tables: project.version
+
+
+@dataclass(frozen=True)
+class ReleaseSettings:
+    name: str
+    paths: tuple[str, ...]
+    version: VersionSpec
+
+    @property
+    def tag_prefix(self) -> str:
+        return f"{self.name}--v"
+
+    def title(self, version: str) -> str:
+        return f"{self.name} {version}"
+
+    def covers(self, name: str) -> bool:
+        return any(name == p or name.startswith(f"{p}/") for p in self.paths)
+
+
+def bad(key: str, message: str, hint: str) -> settings.SettingsError:
+    return settings.SettingsError(
+        message=f"{TABLE}.{key} in {settings.FILE} {message}",
+        hint=f"{hint} {settings.EXAMPLE} shows an example.",
+        field=f"{TABLE}.{key}",
+    )
+
+
+# A path from the repo's root, read the same way by a plain comparison and by git: no `.`, no `..`, and none of
+# the characters git reads as a pattern or as pathspec magic (a leading `:`).
+def relative_path(text: object) -> str | None:
+    if not isinstance(text, str) or not text or any(c in text for c in "\\*?[") or text.startswith(":"):
+        return None
+    path = PurePosixPath(text)
+    if not path.parts or path.is_absolute() or {"..", "."} & set(text.split("/")) or str(path) != text.rstrip("/"):
+        return None
+    return str(path)
+
+
+def parse_release(values: dict[str, Any]) -> ReleaseSettings:
+    settings.check_keys(TABLE, values, {"name", "paths", "version"})
+    name, paths, version = values["name"], values["paths"], values["version"]
+    if not isinstance(name, str) or not NAME.fullmatch(name) or ".." in name:  # git refuses `..` in a tag
+        raise bad(
+            "name",
+            "must be letters, digits and inner `.`, `_` or `-`, with no `..`.",
+            'Write the project\'s name, for example name = "blueprint".',
+        )
+    found = [relative_path(p) for p in paths] if isinstance(paths, list) else [None]
+    if not found or None in found:
+        raise bad(
+            "paths",
+            "must be a list of one or more folders or files, each a relative path with no `.`, `..`, `*`, `?`, "
+            "`[` or leading `:`.",
+            'Write the paths of what the repo ships, for example paths = ["plugin"].',
+        )
+    if not isinstance(version, dict):
+        raise bad("version", "must be a table with a file and a key.", 'Write version = { file = "...", key = "..." }.')
+    settings.check_keys(f"{TABLE}.version", version, {"file", "key"})
+    file, key = relative_path(version["file"]), version["key"]
+    if file is None or PurePosixPath(file).suffix not in VERSION_FORMATS:
+        raise bad(
+            "version.file", "must be a relative path to a .json or .toml file.", "Name the file that holds the version."
+        )
+    if not isinstance(key, str) or not all(key.split(".")):
+        raise bad(
+            "version.key",
+            "must be a key, or keys joined by dots.",
+            'Write the key that holds the version, for example key = "project.version".',
+        )
+    return ReleaseSettings(name, tuple(p for p in found if p is not None), VersionSpec(file, key))
+
+
+def load_release(cwd: Path) -> ReleaseSettings:
+    return parse_release(settings.load(cwd).table(TABLE))
+
+
+class UnreadableVersionError(Exception):
+    pass
+
+
+def parse_file(text: str, spec: VersionSpec) -> Any:
+    try:
+        return json.loads(text) if spec.file.endswith(".json") else tomllib.loads(text)
+    except (json.JSONDecodeError, tomllib.TOMLDecodeError) as e:
+        raise UnreadableVersionError(str(e)) from e
+
+
+def read_version(text: str, spec: VersionSpec) -> str | None:
+    """The version in the file's text, None when it is empty; UnreadableVersionError when it cannot be read."""
+    value = parse_file(text, spec)
+    for part in spec.key.split("."):
+        if not isinstance(value, dict):
+            raise UnreadableVersionError("the key runs through a value that is not a table")
+        value = value.get(part, "")
+    if not isinstance(value, str):
+        raise UnreadableVersionError("the version is not a string")
+    return value or None
 
 
 class RefusalError(Exception):
@@ -119,7 +234,7 @@ def parse(line: str) -> Subject:
         raise RefusalError(
             ErrorCode.UNKNOWN_TYPE,
             f"`{found['type']}` is not a commit type.",
-            f"Use one of: {TYPES}. `feat` and `fix` are for a change to the plugin; repo tooling is `chore`.",
+            f"Use one of: {TYPES}. `feat` and `fix` are for a change to the project; repo tooling is `chore`.",
         )
     scope = found["scope"]
     if scope is not None and not SCOPE.fullmatch(scope):
@@ -165,7 +280,7 @@ class GitHub:
         found = self._each(f"pulls/{n}/commits", "{sha, message: .commit.message, parents: (.parents | length)}")
         return [Commit(c["sha"], c["message"], c["parents"]) for c in found]
 
-    # A renamed file counts under its old name too: moving a file out of plugin/ changes plugin/.
+    # A renamed file counts under its old name too: moving a file out of the project changes the project.
     def files(self, n: int) -> list[str]:
         found = self._each(f"pulls/{n}/files", "{filename, previous_filename}")
         return [name for f in found for name in (f["filename"], f.get("previous_filename")) if name]
@@ -260,13 +375,13 @@ def judge_commits(gh: GitHub, n: int, problems: list[RefusalError]) -> Commits:
     return seen
 
 
-def judge_files(n: int, subject: Subject, files: list[str]) -> None:
-    if subject.type not in {Type.FEAT, Type.FIX} or any(name.startswith(PLUGIN) for name in files):
+def judge_files(n: int, subject: Subject, files: list[str], release: ReleaseSettings) -> None:
+    if subject.type not in {Type.FEAT, Type.FIX} or any(release.covers(name) for name in files):
         return
     raise RefusalError(
-        ErrorCode.NO_PLUGIN_CHANGE,
-        f"The PR is titled `{subject.type}` but changes nothing under {PLUGIN}.",
-        "`feat` and `fix` are for a change to the plugin; use the type of what it changes "
+        ErrorCode.NO_PROJECT_CHANGE,
+        f"The PR is titled `{subject.type}` but changes nothing under {', '.join(release.paths)}.",
+        "`feat` and `fix` are for a change to the project; use the type of what it changes "
         f"(chore, ci, docs, test or refactor). {edit_title(n)}",
     )
 
@@ -286,49 +401,48 @@ def shown(version: str | None) -> str:
     return "none" if version is None else json.dumps(version)[:40]
 
 
-def version_at(gh: GitHub, sha: str) -> str | None:
-    exists, text = gh.blob(sha, MANIFEST)
+def version_at(gh: GitHub, sha: str, spec: VersionSpec) -> str | None:
+    exists, text = gh.blob(sha, spec.file)
     if not exists:
         return None
     try:
-        data = json.loads(text or "")
-    except json.JSONDecodeError:
-        data = None
-    version = data.get("version", "") if isinstance(data, dict) else None
-    if not isinstance(version, str):
+        return read_version(text or "", spec)
+    except UnreadableVersionError as e:
         raise RefusalError(
             ErrorCode.VERSION_UNREADABLE,
-            f"{MANIFEST} at {sha[:7]} is not a JSON object whose `version` is a string, so whether the PR "
-            "changes the version cannot be told.",
-            f"Make {MANIFEST} valid JSON again, with `version` as it is on main.",
-        )
-    return version or None
+            f"{spec.file} at {sha[:7]} cannot be read ({e}), so whether the PR changes the version cannot be told.",
+            f"Make {spec.file} valid again, with `{spec.key}` a string as it is on main.",
+        ) from e
 
 
-# Read only when the PR touches the manifest; its content is parsed here and never reaches a shell.
-def judge_version(gh: GitHub, n: int, subject: Subject | None, files: list[str]) -> dict[str, str | None] | None:
-    if MANIFEST not in files:
+# Read only when the PR touches the version file; its content is parsed here and never reaches a shell.
+def judge_version(
+    gh: GitHub, n: int, subject: Subject | None, files: list[str], spec: VersionSpec
+) -> dict[str, str | None] | None:
+    if spec.file not in files:
         return None
     base, head = gh.ends(n)
-    old, new = version_at(gh, base), version_at(gh, head)
+    old, new = version_at(gh, base, spec), version_at(gh, head, spec)
     if old == new:
         return None
     named = released(subject)
     if new is not None and named == new:
         return {"from": old, "to": new}
     if named is None:
-        message = f"The PR changes `version` in {MANIFEST} from {shown(old)} to {shown(new)}; only a release PR does."
+        message = (
+            f"The PR changes `{spec.key}` in {spec.file} from {shown(old)} to {shown(new)}; only a release PR does."
+        )
     else:
-        message = f"The PR is titled for release {named} but changes `version` to {shown(new)}."
+        message = f"The PR is titled for release {named} but changes `{spec.key}` to {shown(new)}."
     raise RefusalError(
         ErrorCode.VERSION_CHANGE,
         message,
-        f"Put `version` back to {shown(old)} in a new commit. The version changes only in the release PR that "
+        f"Put `{spec.key}` back to {shown(old)} in a new commit. The version changes only in the release PR that "
         "`tend release prepare` opens when the user asks for a release, titled `chore(release): <version>` (E8).",
     )
 
 
-def check_pr(gh: GitHub, n: int) -> dict[str, Any]:
+def check_pr(gh: GitHub, n: int, release: ReleaseSettings) -> dict[str, Any]:
     problems: list[RefusalError] = []
     subject: Subject | None = None
     try:
@@ -339,12 +453,12 @@ def check_pr(gh: GitHub, n: int) -> dict[str, Any]:
     files = gh.files(n)
     if subject is not None:
         try:
-            judge_files(n, subject, files)
+            judge_files(n, subject, files, release)
         except RefusalError as e:
             problems.append(e)
     version = None
     try:
-        version = judge_version(gh, n, subject, files)
+        version = judge_version(gh, n, subject, files, release.version)
     except RefusalError as e:
         problems.append(e)
     if problems or subject is None:
@@ -353,19 +467,21 @@ def check_pr(gh: GitHub, n: int) -> dict[str, Any]:
     return {"pr": n, "title": asdict(subject), "commits": asdict(commits), "version": version}
 
 
-def dispatch(argv: list[str], gh: GitHub | None) -> dict[str, Any]:
+def dispatch(argv: list[str], cwd: Path, gh: GitHub | None) -> dict[str, Any]:
     match argv:
         case ["message", path]:
             return check_message(Path(path))
         case ["pr", n] if re.fullmatch(r"[1-9][0-9]*", n):
-            return check_pr(gh or GitHub(), int(n))
+            return check_pr(gh or GitHub(), int(n), load_release(cwd))
         case _:
             raise RefusalError(ErrorCode.USAGE, "Unknown arguments.", USAGE)
 
 
-def execute(argv: list[str], gh: GitHub | None = None) -> dict[str, Any]:
+def execute(argv: list[str], gh: GitHub | None = None, cwd: Path | None = None) -> dict[str, Any]:
     try:
-        return {"ok": True, **dispatch(argv, gh)}
+        return {"ok": True, **dispatch(argv, cwd or Path.cwd(), gh)}
+    except settings.SettingsError as e:
+        return e.envelope()
     except RefusalError as e:
         reply = e.envelope()
         if e.problems:

@@ -5,3 +5,9 @@
 [repo]
 owner = "dima-lurie"  # the account the GitHub Project belongs to
 project = 3  # the number of that Project, the board of E3
+
+# What the repo releases, read by scripts/commits.py and scripts/release.py (E7, E8).
+[release]
+name = "blueprint"  # tags are blueprint--v<version>, releases are titled "blueprint <version>"
+paths = ["plugin"]  # the project: a feat or fix changes it, and a release needs a change in it
+version = { file = "plugin/.claude-plugin/plugin.json", key = "version" }  # .github/workflows/release.yml names the file too

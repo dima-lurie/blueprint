@@ -11,8 +11,8 @@ import pytest
 import release
 import issue
 from issue import Issue
-from release import MANIFEST, TESTS_LIMIT, TESTS_POLL, CommandFailedError, WorkflowRun, execute, release_notes
-from tests.scripts.support import FakeGitHub, FakePR, write_settings
+from release import TESTS_LIMIT, TESTS_POLL, CommandFailedError, WorkflowRun, execute, release_notes
+from tests.scripts.support import MANIFEST, FakeGitHub, FakePR, write_settings
 
 REPO = Path(__file__).parents[2]
 ZERO = "0" * 40
@@ -85,6 +85,7 @@ class World:
         self.runs += 1
         clone = self.tmp / f"run-{self.runs}"
         git(self.tmp, "clone", "-q", str(self.origin), str(clone))
+        write_settings(clone)  # untracked, so the titles on main are only the ones a test lands
         return clone
 
     def publish(self, commit: str, before: str) -> dict:
@@ -361,7 +362,7 @@ def test_a_tag_at_another_commit_is_refused_and_nothing_is_pushed(world):
     assert reply["ok"] is False
     assert reply["error"] == "tag_elsewhere"
     assert "blueprint--v0.2.0" in reply["message"]
-    assert "Raise `version`" in reply["hint"]
+    assert "Raise the version" in reply["hint"]
     assert world.ref("refs/tags/blueprint--v0.2.0") == old
     assert world.ref("refs/heads/release") is None
 
@@ -481,7 +482,6 @@ def fake_gh(tmp: Path, monkeypatch: pytest.MonkeyPatch, runs: list[dict]) -> Pat
 def run_as_the_workflow(world: World, commit: str, before: str) -> subprocess.CompletedProcess[str]:
     argv = [sys.executable, str(REPO / "scripts" / "release.py"), "publish", commit, "--before", before]
     checkout = world.checkout()
-    write_settings(checkout)
     return subprocess.run(argv, cwd=checkout, capture_output=True, text=True, check=False)
 
 
@@ -573,6 +573,7 @@ def user_checkout(world: World) -> Path:
     main = world.tmp / "blueprint"
     if not main.exists():
         git(world.tmp, "clone", "-q", str(world.origin), str(main))
+        write_settings(main)
     return main
 
 
@@ -628,7 +629,7 @@ def test_the_first_release_with_a_level_files_the_issue_starts_it_and_opens_the_
     }
     # The chore issue, started as issue.py start does.
     assert hub.titles[n] == "Release 0.2.0"
-    assert hub.issue_bodies[n].startswith("### What and why\n\nRelease 0.2.0 of the plugin, from 0.1.0: a minor step")
+    assert hub.issue_bodies[n].startswith("### What and why\n\nRelease 0.2.0 of blueprint, from 0.1.0: a minor step")
     assert hub.calls == [f"create issue {n}", f"develop {n} {branch}", f"create pr {reply['pr']}"]
     assert hub.status == {n: "In Progress"}
     assert '"session": "s-1"' in hub.bodies(n)[0]
@@ -643,7 +644,7 @@ def test_the_first_release_with_a_level_files_the_issue_starts_it_and_opens_the_
     # The draft PR, linked to the issue, listing the changes.
     [pr] = hub.prs
     assert (pr.number, pr.branch, pr.title, pr.closes) == (reply["pr"], branch, "chore(release): 0.2.0", n)
-    assert pr.body.startswith(f"Closes #{n}.\n\nRelease 0.2.0 of the plugin, from 0.1.0: a minor step, chosen with")
+    assert pr.body.startswith(f"Closes #{n}.\n\nRelease 0.2.0 of blueprint, from 0.1.0: a minor step, chosen with")
     assert "blueprint--v0.2.0" in pr.body
     assert "## feat\n\n- unit: create units (#92)" in pr.body
     assert "## other\n\n- Contract rule C5 (#72)" in pr.body
@@ -735,7 +736,7 @@ def test_a_run_outside_a_claude_code_session_is_refused_before_it_files_the_issu
     assert hub.calls == []
 
 
-def test_nothing_changed_under_plugin_is_refused_whatever_the_level(world, hub):
+def test_nothing_changed_under_the_paths_is_refused_whatever_the_level(world, hub):
     released(world, "0.2.0")
     world.land("feat: a script (#5)", path="scripts/x.py")
     world.land("docs: a page (#6)", path="notes/x.md")
@@ -1069,3 +1070,168 @@ def test_other_arguments_of_the_release_pr_are_refused(world, hub, argv):
     assert reply["error"] == "usage"
     assert "--level patch|minor|major" in reply["hint"]
     assert hub.calls == []
+
+
+# The version file and the project as [release] names them.
+
+TOML_RELEASE = (
+    '[release]\nname = "lib"\npaths = ["src"]\nversion = { file = "pyproject.toml", key = "project.version" }\n'
+)
+PYPROJECT = '# the package\n[project]\nname = "lib"  # its name on PyPI\nversion = "0.1.0"\n\n[tool.x]\ny = 1\n'
+
+
+@pytest.fixture
+def toml_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """A Python package: its version in pyproject.toml, its project in src/, released as `lib`."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    origin, dev = tmp_path / "origin.git", tmp_path / "dev"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(tmp_path, "clone", "-q", str(origin), str(dev))
+    for key, value in (("user.name", "test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")):
+        git(dev, "config", key, value)
+    (dev / "pyproject.toml").write_text(PYPROJECT)
+    w = World(tmp_path, origin, dev)
+    w.land("Start", path="src/lib.py")
+    return w
+
+
+def toml_checkout(world: World) -> Path:
+    main = world.tmp / "lib"
+    if not main.exists():
+        git(world.tmp, "clone", "-q", str(world.origin), str(main))
+        write_settings(main, TOML_RELEASE)
+    return main
+
+
+def test_a_release_of_a_toml_version_keeps_the_files_comments_and_layout(toml_world):
+    hub = FakeHub(origin=toml_world.origin)
+    toml_world.land("feat: a function (#2)", path="src/more.py")
+
+    reply = execute(["--level", "minor"], toml_checkout(toml_world), hub)
+
+    assert reply["ok"] is True, reply
+    branch = reply["branch"]
+    assert git(toml_world.origin, "show", f"{branch}:pyproject.toml") == PYPROJECT.replace("0.1.0", "0.2.0").strip()
+    assert hub.issue_bodies[reply["issue"]].startswith("### What and why\n\nRelease 0.2.0 of lib, from 0.1.0")
+    assert "`lib--v0.2.0`" in hub.prs[0].body
+
+
+def test_a_change_outside_the_paths_is_nothing_to_release(toml_world):
+    hub = FakeHub(origin=toml_world.origin)
+    git(toml_world.origin, "tag", "lib--v0.1.0", toml_world.land("chore(release): 0.1.0 (#1)", path="src/x.py"))
+    toml_world.land("feat: a script (#2)", path="plugin/x.py")
+
+    reply = execute(["--level", "patch"], toml_checkout(toml_world), hub)
+
+    assert reply["error"] == "nothing_to_release"
+    assert "under src" in reply["message"]
+
+
+def test_publish_reads_a_toml_version_and_tags_with_the_name(toml_world):
+    before = toml_world.land("feat: a function (#2)", path="src/more.py")
+    (toml_world.dev / "pyproject.toml").write_text(PYPROJECT.replace("0.1.0", "0.2.0"))
+    bump = toml_world.land("chore(release): 0.2.0 (#3)", path="src/more.py")
+    checkout = toml_world.checkout()
+    write_settings(checkout, TOML_RELEASE)
+
+    reply = execute(["publish", bump, "--before", before], checkout, toml_world.tests, toml_world.clock)
+
+    assert reply["ok"] is True, reply
+    assert (reply["tag"], reply["title"]) == ("lib--v0.2.0", "lib 0.2.0")
+    assert toml_world.ref("refs/tags/lib--v0.2.0") == bump
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"name":"blueprint","version":"0.1.0"}\n',  # no spaces: json would add its own
+        '{\n  "name": "blueprint",\n  "keywords": ["a", "b"],\n  "version": "0.1.0"\n}\n',  # a list on one line
+        '{\n  "version" : "0.1.0"\n}\n',  # a space before the colon
+    ],
+)
+def test_a_json_version_file_json_would_lay_out_otherwise_is_refused_before_anything_is_written(world, hub, text):
+    (world.dev / MANIFEST).write_text(text)
+    world.land("chore: lay it out (#5)", path="plugin/x.py")
+
+    reply = prepare(world, hub, "--level", "patch")
+
+    assert reply["error"] == "version_rewrite", reply
+    assert MANIFEST in reply["message"]
+    assert hub.calls == []
+
+
+def test_a_json_version_file_keeps_its_own_indent(world, hub):
+    (world.dev / MANIFEST).write_text('{\n    "name": "blueprint",\n    "version": "0.1.0"\n}\n')
+    world.land("chore: four spaces (#5)", path="plugin/x.py")
+
+    reply = prepare(world, hub, "--level", "patch")
+
+    assert reply["ok"] is True, reply
+    shown = git(world.origin, "show", f"{reply['branch']}:{MANIFEST}")
+    assert shown == '{\n    "name": "blueprint",\n    "version": "0.1.1"\n}'
+
+
+def test_the_release_issue_is_filed_on_the_board_by_its_own_title(monkeypatch):
+    calls: list[list[str]] = []
+
+    def gh(self: release.GitHub, *args: str) -> str:
+        calls.append(list(args))
+        return '{"title": "The board"}'
+
+    def gh_input(self: release.GitHub, text: str, *args: str) -> str:
+        calls.append(list(args))
+        return "https://github.com/o/r/issues/12\n"
+
+    monkeypatch.setattr(release.GitHub, "_gh", gh)
+    monkeypatch.setattr(release.GitHub, "_gh_input", gh_input)
+    hub = release.GitHub(Path(), release.settings.RepoSettings("octocat", 7))
+
+    assert hub.create_issue("Release 0.2.0", "body") == 12
+    assert calls[0] == ["project", "view", "7", "--owner", "octocat", "--format", "json"]
+    assert calls[1][calls[1].index("--project") + 1] == "The board"
+
+
+def test_publish_as_the_workflow_runs_it_needs_no_package_beyond_the_standard_library(world, monkeypatch):
+    blocker = world.tmp / "no-packages"
+    blocker.mkdir()
+    (blocker / "tomlkit.py").write_text("raise ImportError('publish must not need tomlkit')\n")
+    monkeypatch.setenv("PYTHONPATH", str(blocker))
+    before = world.land("feat: a feature (#1)")
+    bump = world.land("chore(release): 0.2.0 (#2)", version="0.2.0")
+    passed = {"databaseId": 7, "status": "completed", "conclusion": "success", "url": "https://x/runs/7"}
+    fake_gh(world.tmp, monkeypatch, [passed])
+
+    proc = run_as_the_workflow(world, bump, before)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["tag"] == "blueprint--v0.2.0"
+
+
+def test_the_release_workflow_fires_on_the_version_file_the_settings_name():
+    workflow = (REPO / ".github" / "workflows" / "release.yml").read_text()
+
+    [filtered] = re.findall(r"^    paths: \[(.+)\]$", workflow, re.MULTILINE)
+
+    assert filtered == release.commits.load_release(REPO).version.file
+
+
+def test_a_toml_version_whose_old_value_comes_earlier_on_its_line_is_refused(toml_world):
+    (toml_world.dev / "pyproject.toml").write_text('project = { min = "0.1.0", version = "0.1.0" }\n')
+    toml_world.land("chore: an inline table (#2)", path="src/more.py")
+    hub = FakeHub(origin=toml_world.origin)
+
+    reply = execute(["--level", "patch"], toml_checkout(toml_world), hub)
+
+    assert reply["error"] == "version_rewrite", reply
+    assert "appears earlier" in reply["message"]
+    assert hub.calls == []
+
+
+def test_every_name_the_settings_take_is_a_tag_git_takes():
+    for name in ("a", "a.b", "a-b_c", "A9", "x.lock"):
+        found = release.commits.parse_release(
+            {"name": name, "paths": ["p"], "version": {"file": "p/v.json", "key": "version"}}
+        )
+        ref = f"refs/tags/{found.tag_prefix}1.2.3"
+        assert subprocess.run(["git", "check-ref-format", ref], check=False).returncode == 0, ref

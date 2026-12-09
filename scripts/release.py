@@ -1,23 +1,25 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = []
+# dependencies = ["tomlkit>=0.15,<0.16"]
 # ///
-"""Make a release of the plugin (agent-contracts/env.md E8).
+"""Make a release of the project (agent-contracts/env.md E8), as `[release]` in .tend.toml describes it.
 
     tend release prepare [--level patch|minor|major]
     tend release publish <commit> --before <sha>
 
 With no mode, it opens the release PR, run on the user's machine when the user asks for a release: it
-computes the next version from the PR titles on main since the last tag `blueprint--v*` (`fix` patch,
+computes the next version from the PR titles on main since the last tag `<name>--v*` (`fix` patch,
 `feat` minor, `!` minor before 1.0.0 and major after; the largest wins), or takes `--level`; files the
-chore issue "Release <version>" on the Blueprint project, starts it as `issue.py start` does, commits the
-version line of the plugin's manifest alone, pushes, and opens the draft PR `chore(release): <version>`
+chore issue "Release <version>" on the repo's project, starts it as `issue.py start` does, commits the
+version line of the version file alone, pushes, and opens the draft PR `chore(release): <version>`
 as the user, so its checks run. Running it again after a failure finishes what the first run started.
+It alone writes a file, through `json` or `tomlkit`; the rest of the script, `publish` among it, needs only
+the standard library, as release.yml runs it on the runner's python3.
 
-`publish` is run by .github/workflows/release.yml on a push to main: when `version` in the plugin's
-manifest differs between <sha> and <commit>, it waits for the run of the workflow `tests` on <commit> on
+`publish` is run by .github/workflows/release.yml on a push to main: when the version in the version
+file differs between <sha> and <commit>, it waits for the run of the workflow `tests` on <commit> on
 main, and refuses, writing nothing, when that run fails or has not passed within TESTS_LIMIT. Then it
-tags <commit> `blueprint--v<version>`, fast-forwards the branch `release` to it, and replies with the
+tags <commit> `<name>--v<version>`, fast-forwards the branch `release` to it, and replies with the
 release notes, the PR titles on main since the previous tag grouped by type (E7), and the flags the GitHub
 release is created with. The workflow then creates it: while the version's major is 0, a pre-release that
 is not Latest. Running it again for one version is harmless, and after a refusal it releases.
@@ -25,6 +27,7 @@ is not Latest. Running it again for one version is harmless, and after a refusal
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"}.
 """
 
+import importlib
 import json
 import os
 import re
@@ -39,9 +42,8 @@ from typing import Any
 import commits
 import issue
 import settings
-from commits import MANIFEST, VERSION, Type
+from commits import VERSION, ReleaseSettings, Type, UnreadableVersionError, VersionSpec, read_version
 
-TAG_PREFIX = "blueprint--v"
 BRANCH = "release"
 MAIN = "refs/remotes/origin/main"
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
@@ -55,7 +57,6 @@ USAGE = (
 )
 RERUN = "Rerunning the workflow is harmless once that is fixed."
 AGAIN = "Running `tend release prepare` again finishes what this run started."
-PROJECT_TITLE = "Blueprint"
 TESTS_WORKFLOW = "tests.yml"
 # A run of the tests takes one to two minutes; the rest is room for GitHub's queue of runners.
 TESTS_LIMIT = 30 * 60  # seconds
@@ -78,6 +79,7 @@ class ErrorCode(StrEnum):
     LEVEL_NEEDED = "level_needed"
     TAG_EXISTS = "tag_exists"
     TESTS_FAILED = "tests_failed"
+    VERSION_REWRITE = "version_rewrite"
     TESTS_UNFINISHED = "tests_unfinished"
     RELEASE_PR_OPEN = "release_pr_open"
     RELEASE_ISSUE_OPEN = "release_issue_open"
@@ -133,15 +135,14 @@ class Repo:
     def is_ancestor(self, a: str, b: str) -> bool:
         return self._run("merge-base", "--is-ancestor", a, b).returncode == 0
 
-    def manifest_version(self, commit: str) -> str | None:
-        proc = self._run("show", f"{commit}:{MANIFEST}")
+    def version_at(self, commit: str, spec: VersionSpec) -> str | None:
+        proc = self._run("show", f"{commit}:{spec.file}")
         if proc.returncode != 0:
             return None
         try:
-            version = json.loads(proc.stdout).get("version")
-        except (json.JSONDecodeError, AttributeError):
+            return read_version(proc.stdout, spec)
+        except UnreadableVersionError:
             return None
-        return version if isinstance(version, str) else None
 
 
 def parse_version(text: str | None) -> tuple[int, int, int] | None:
@@ -157,9 +158,9 @@ def resolve(repo: Repo, sha: str) -> str:
 
 
 # The release before this one: the highest version tagged in the commit's history, other than its own tag.
-def previous_tag(repo: Repo, commit: str, tag: str | None = None) -> str | None:
-    names = repo.git("tag", "--list", f"{TAG_PREFIX}*", "--merged", commit).split()
-    versions = {name: v for name in names if name != tag and (v := parse_version(name.removeprefix(TAG_PREFIX)))}
+def previous_tag(repo: Repo, prefix: str, commit: str, tag: str | None = None) -> str | None:
+    names = repo.git("tag", "--list", f"{prefix}*", "--merged", commit).split()
+    versions = {name: v for name in names if name != tag and (v := parse_version(name.removeprefix(prefix)))}
     return max(versions, key=versions.__getitem__, default=None)
 
 
@@ -190,12 +191,12 @@ def titles_since(repo: Repo, previous: str | None, commit: str) -> list[str]:
     return repo.git("log", "--first-parent", "--format=%s", span).splitlines()
 
 
-def check_version(version: str | None, old: str | None, commit: str) -> str:
+def check_version(version: str | None, old: str | None, commit: str, spec: VersionSpec) -> str:
     number = parse_version(version)
     if version is None or number is None:
         raise RefusalError(
             ErrorCode.BAD_VERSION,
-            f"`version` in {MANIFEST} at {commit[:12]} is {json.dumps(version)}, not <major>.<minor>.<patch>.",
+            f"`{spec.key}` in {spec.file} at {commit[:12]} is {json.dumps(version)}, not <major>.<minor>.<patch>.",
             "Set it to a version such as 0.2.0 in a new PR; its merge runs the release again.",
         )
     old_number = parse_version(old)
@@ -203,7 +204,7 @@ def check_version(version: str | None, old: str | None, commit: str) -> str:
         raise RefusalError(
             ErrorCode.VERSION_DOWN,
             f"The version went down, from {old} to {version}; a release only moves it up.",
-            f"Set `version` in {MANIFEST} above {old} in a new PR.",
+            f"Set `{spec.key}` in {spec.file} above {old} in a new PR.",
         )
     return version
 
@@ -216,7 +217,7 @@ def tag_action(repo: Repo, tag: str, commit: str) -> Action:
         raise RefusalError(
             ErrorCode.TAG_ELSEWHERE,
             f"The tag {tag} already marks {tagged[:12]}, not {commit[:12]}.",
-            "A released version is never moved. Raise `version` in a new PR to release this commit.",
+            "A released version is never moved. Raise the version in a new PR to release this commit.",
         )
     return Action.ALREADY_THERE
 
@@ -292,22 +293,25 @@ def wait_for_tests(gh: "GitHub", commit: str, clock: Clock) -> WorkflowRun:
         clock.sleep(TESTS_POLL)
 
 
-def publish(repo: Repo, commit_arg: str, before: str, gh: "GitHub", clock: Clock) -> dict[str, Any]:
+def publish(
+    repo: Repo, release: ReleaseSettings, commit_arg: str, before: str, gh: "GitHub", clock: Clock
+) -> dict[str, Any]:
     commit = resolve(repo, commit_arg)
-    # The path filter fires on any change to the manifest; only a change of its version is a release.
-    new = repo.manifest_version(commit)
-    old = None if NO_COMMIT.fullmatch(before) else repo.manifest_version(resolve(repo, before))
+    spec = release.version
+    # The path filter fires on any change to the version file; only a change of its version is a release.
+    new = repo.version_at(commit, spec)
+    old = None if NO_COMMIT.fullmatch(before) else repo.version_at(resolve(repo, before), spec)
     if new == old:
         return {"version": new, "changed": False}
-    version = check_version(new, old, commit)
+    version = check_version(new, old, commit, spec)
     # Before anything is read from origin or written to it: a release never ships a commit whose tests fail.
     tests = wait_for_tests(gh, commit, clock)
     # The state of origin as it is now, not as the checkout found it.
     repo.git("fetch", "--quiet", "--prune", "--tags", "origin")
-    tag = f"{TAG_PREFIX}{version}"
+    tag = f"{release.tag_prefix}{version}"
     tagged = tag_action(repo, tag, commit)
     moved = branch_action(repo, commit)
-    previous = previous_tag(repo, commit, tag)
+    previous = previous_tag(repo, release.tag_prefix, commit, tag)
     notes = release_notes(titles_since(repo, previous, commit), previous)
     # Everything is checked; now the writes. One atomic push: origin takes the tag and the branch, or neither.
     if tagged is Action.CREATED:
@@ -324,14 +328,14 @@ def publish(repo: Repo, commit_arg: str, before: str, gh: "GitHub", clock: Clock
         "tag_action": tagged,
         "branch_action": moved,
         "previous_tag": previous,
-        "title": f"blueprint {version}",
+        "title": release.title(version),
         "notes": notes,
         "release_flags": release_flags(version),
         "tests_run": tests.url,
     }
 
 
-# The flags of `gh release create`, which the workflow passes as they are. Before 1.0.0 Blueprint is not ready
+# The flags of `gh release create`, which the workflow passes as they are. Before 1.0.0 a project is not ready
 # for use: its GitHub release is a pre-release and never Latest, which GitHub would otherwise decide by date and
 # version (#238). From 1.0.0 on, GitHub decides. VERSION admits no leading zero, so a major of 0 is exactly a
 # version that starts `0.`.
@@ -366,6 +370,10 @@ class GitHub(issue.GitHub):
         found = self._json("pr", "list", "--state", "open", "--limit", "200", "--json", "number,title")
         return [(p["number"], p["title"]) for p in found]
 
+    # gh files an issue on a project by the project's title, which the board itself holds.
+    def project_title(self) -> str:
+        return self._json("project", "view", self.project, "--owner", self.owner, "--format", "json")["title"]
+
     # gh prints the new issue's or PR's URL, which ends in its number.
     def create_issue(self, title: str, body: str) -> int:
         url = self._gh_input(
@@ -377,7 +385,7 @@ class GitHub(issue.GitHub):
             "--label",
             "chore",
             "--project",
-            PROJECT_TITLE,
+            self.project_title(),
             "--body-file",
             "-",
         )
@@ -425,46 +433,85 @@ def bump(current: tuple[int, int, int], level: Level) -> str:
     }[level]
 
 
-def plugin_changed(repo: Repo, previous: str | None, main: str) -> bool:
+def project_changed(repo: Repo, paths: tuple[str, ...], previous: str | None, main: str) -> bool:
     if previous is None:
-        return bool(repo.git("ls-tree", "--name-only", main, "--", "plugin").strip())
-    return bool(repo.git("diff", "--name-only", previous, main, "--", "plugin/").strip())
+        return bool(repo.git("--literal-pathspecs", "ls-tree", "-r", "--name-only", main, "--", *paths).strip())
+    return bool(repo.git("--literal-pathspecs", "diff", "--name-only", previous, main, "--", *paths).strip())
 
 
-def current_version(repo: Repo, main: str) -> tuple[str, tuple[int, int, int]]:
-    version = repo.manifest_version(main)
+def current_version(repo: Repo, main: str, spec: VersionSpec) -> tuple[str, tuple[int, int, int]]:
+    version = repo.version_at(main, spec)
     number = parse_version(version)
-    # The release commit changes this one line, so it must be there exactly once.
-    if version is None or number is None or len(version_lines(repo.git("show", f"{main}:{MANIFEST}"), version)) != 1:
+    if version is None or number is None:
         raise RefusalError(
             ErrorCode.BAD_VERSION,
-            f"`version` in {MANIFEST} on main is {json.dumps(version)}, not one `<major>.<minor>.<patch>`.",
+            f"`{spec.key}` in {spec.file} on main is {json.dumps(version)}, not `<major>.<minor>.<patch>`.",
             "Fix it on main in a PR titled `chore(release): <version>`, then run this again.",
         )
     return version, number
 
 
-def version_lines(text: str, version: str) -> list[str]:
-    return re.findall(rf'"version"\s*:\s*"{re.escape(version)}"', text)
+def set_key(data: Any, key: str, value: str) -> None:
+    *tables, last = key.split(".")
+    for part in tables:
+        data = data[part]
+    data[last] = value
+
+
+def json_indent(text: str) -> str | int | None:
+    lines = text.splitlines()
+    second = lines[1] if len(lines) > 1 else ""
+    indent = second[: len(second) - len(second.lstrip())]
+    return indent or None
+
+
+# The version file with its version set to `new`, written by a library so the result is valid; refused when the
+# library would change more of the file than the version's line, so a release commit changes that line alone.
+def write_version(text: str, spec: VersionSpec, old: str, new: str) -> str:
+    if spec.file.endswith(".json"):
+        data = json.loads(text)
+        set_key(data, spec.key, new)
+        ending = "\n" if text.endswith("\n") else ""
+        written = json.dumps(data, indent=json_indent(text), ensure_ascii=False) + ending
+    else:
+        # Loaded here, not at the top: only prepare writes TOML, and publish runs on the runner's bare python3.
+        tomlkit = importlib.import_module("tomlkit")
+        document = tomlkit.parse(text)
+        set_key(document, spec.key, new)
+        written = tomlkit.dumps(document)
+    before, after = text.splitlines(keepends=True), written.splitlines(keepends=True)
+    changed = [i for i, (a, b) in enumerate(zip(before, after, strict=False)) if a != b]
+    if len(before) != len(after) or len(changed) != 1 or before[changed[0]].replace(old, new, 1) != after[changed[0]]:
+        raise RefusalError(
+            ErrorCode.VERSION_REWRITE,
+            f"Setting `{spec.key}` in {spec.file} to {new} would change more than the version in its line: the file "
+            f"is not laid out the way {'json' if spec.file.endswith('.json') else 'tomlkit'} writes it, or {old} "
+            "appears earlier on the version's line.",
+            f"Lay out {spec.file} on main the way that library writes it (for JSON: one key a line, the indent of "
+            f"the second line throughout, no trailing spaces), with the version alone on its line, in a PR of its "
+            "own, then run this again.",
+        )
+    return written
 
 
 # The subject of the commit on main's first-parent line that set the version it has now.
-def version_setter(repo: Repo, main: str, current: str) -> str | None:
-    for line in repo.git("log", "--first-parent", "--format=%H %s", main, "--", MANIFEST).splitlines():
+def version_setter(repo: Repo, main: str, current: str, spec: VersionSpec) -> str | None:
+    for line in repo.git("log", "--first-parent", "--format=%H %s", main, "--", spec.file).splitlines():
         sha, _, subject = line.partition(" ")
-        before = repo.manifest_version(f"{sha}^") if repo.oid(f"{sha}^") is not None else None
+        before = repo.version_at(f"{sha}^", spec) if repo.oid(f"{sha}^") is not None else None
         if before != current:
             return subject
     return None
 
 
-def make_plan(repo: Repo, main: str, chosen: Level | None) -> Plan:
-    current, number = current_version(repo, main)
-    previous = previous_tag(repo, main)
-    tag = f"{TAG_PREFIX}{current}"
+def make_plan(repo: Repo, release: ReleaseSettings, main: str, chosen: Level | None) -> Plan:
+    spec = release.version
+    current, number = current_version(repo, main, spec)
+    previous = previous_tag(repo, release.tag_prefix, main)
+    tag = f"{release.tag_prefix}{current}"
     # Only a release PR changes the version (E8), so a version set by a release commit and not tagged on main
     # was merged and not published. A version no release commit set, as the first one, was never released.
-    setter = version_setter(repo, main, current)
+    setter = version_setter(repo, main, current, spec)
     if previous != tag and setter is not None and release_of(setter) == current:
         raise RefusalError(
             ErrorCode.UNRELEASED_VERSION,
@@ -475,33 +522,35 @@ def make_plan(repo: Repo, main: str, chosen: Level | None) -> Plan:
             "refused `tests_failed` because main was broken at the release commit, a rerun cannot help: tell the "
             "user, who skips the version with a PR titled `chore(release): <next version>` that sets it by hand.",
         )
-    if not plugin_changed(repo, previous, main):
+    if not project_changed(repo, release.paths, previous, main):
         raise RefusalError(
             ErrorCode.NOTHING_TO_RELEASE,
-            f"Nothing under plugin/ changed since {previous}, so there is nothing to release.",
-            "Release after a change to the plugin has landed on main.",
+            f"Nothing under {', '.join(release.paths)} changed since {previous}, so there is nothing to release.",
+            "Release after a change to the project has landed on main.",
         )
     titles = titles_since(repo, previous, main)
     computed = step(titles, number) if previous is not None else None
     level = chosen or computed
     if level is None:
-        raise level_needed(previous)
+        raise level_needed(release.tag_prefix, previous)
     version = bump(number, level)
-    if repo.oid(f"refs/tags/{TAG_PREFIX}{version}") is not None:
+    if repo.oid(f"refs/tags/{release.tag_prefix}{version}") is not None:
         raise RefusalError(
             ErrorCode.TAG_EXISTS,
-            f"The tag {TAG_PREFIX}{version} exists already, though main's last release is {previous}.",
+            f"The tag {release.tag_prefix}{version} exists already, though main's last release is {previous}.",
             "A released version is never reused. Find where the tag came from, or choose another `--level`.",
         )
+    # Before anything is written: the release commit can change the version's line alone.
+    write_version(repo.git("show", f"{main}:{spec.file}"), spec, current, version)
     return Plan(current, version, previous, computed, level, titles)
 
 
-def level_needed(previous: str | None) -> RefusalError:
+def level_needed(prefix: str, previous: str | None) -> RefusalError:
     choose = "Ask the user which level, then run `tend release prepare --level <patch|minor|major>`"
     if previous is None:
         return RefusalError(
             ErrorCode.LEVEL_NEEDED,
-            f"There is no release yet (no tag {TAG_PREFIX}*), and the titles from before E7 are free text, so "
+            f"There is no release yet (no tag {prefix}*), and the titles from before E7 are free text, so "
             "the step cannot be read from them.",
             f"{choose}: for the first release the level is always chosen.",
         )
@@ -546,27 +595,27 @@ def unlinked(text: str) -> str:
     return CLOSING.sub(lambda m: f"{m[1]}{m[2]}`{m[3] or ''}#{m[4]}`", text)
 
 
-def describe(plan: Plan) -> str:
+def describe(plan: Plan, release: ReleaseSettings) -> str:
     if plan.computed is not None and plan.level == plan.computed:
         how = f"a {plan.level} step, as the titles since {plan.previous} give it"
     else:
         given = f"the titles give {plan.computed}" if plan.computed else "the titles give no step"
         how = f"a {plan.level} step, chosen with `--level` ({given})"
-    return f"Release {plan.version} of the plugin, from {plan.current}: {how}."
+    return f"Release {plan.version} of {release.name}, from {plan.current}: {how}."
 
 
-def issue_body(plan: Plan) -> str:
+def issue_body(plan: Plan, release: ReleaseSettings) -> str:
     return (
-        f"### What and why\n\n{describe(plan)} Made by `tend release prepare` when the user asked for a "
-        f"release (E8); its PR changes the version line in `{MANIFEST}` alone.\n"
+        f"### What and why\n\n{describe(plan, release)} Made by `tend release prepare` when the user asked for a "
+        f"release (E8); its PR changes the version line in `{release.version.file}` alone.\n"
     )
 
 
-def pr_body(n: int, plan: Plan) -> str:
+def pr_body(n: int, plan: Plan, release: ReleaseSettings) -> str:
     return (
-        f"Closes #{n}.\n\n{describe(plan)}\n\n"
-        f"Merging it tags the commit `{TAG_PREFIX}{plan.version}`, moves the branch `{BRANCH}` to it and creates "
-        "the GitHub release, whose notes are the titles on main since the last release (E8).\n\n"
+        f"Closes #{n}.\n\n{describe(plan, release)}\n\n"
+        f"Merging it tags the commit `{release.tag_prefix}{plan.version}`, moves the branch `{BRANCH}` to it and "
+        "creates the GitHub release, whose notes are the titles on main since the last release (E8).\n\n"
         f"{unlinked(release_notes(plan.titles, plan.previous))}\n"
     )
 
@@ -609,10 +658,10 @@ def start_issue(starter: issue.Repo, gh: GitHub, n: int, slug: str) -> Path:
     return worktree
 
 
-def commit_version(worktree: Path, plan: Plan) -> None:
+def commit_version(worktree: Path, plan: Plan, spec: VersionSpec) -> None:
     title = commits.release_title(plan.version)
     work = Repo(worktree)
-    if work.git("log", "-1", "--format=%s").strip() == title and work.manifest_version("HEAD") == plan.version:
+    if work.git("log", "-1", "--format=%s").strip() == title and work.version_at("HEAD", spec) == plan.version:
         return  # an earlier run made it
     if work.git("status", "--porcelain").strip():
         raise issue.RefusalError(
@@ -620,11 +669,9 @@ def commit_version(worktree: Path, plan: Plan) -> None:
             f"{worktree} has changes an earlier run did not commit",
             hint=f"look at them, discard them with git -C {worktree} checkout -- ., then run this again",
         )
-    manifest = worktree / MANIFEST
-    text = manifest.read_text()
-    [line] = version_lines(text, plan.current)  # checked on main, which the branch starts from
-    manifest.write_text(text.replace(line, f'"version": "{plan.version}"', 1))
-    work.git("add", MANIFEST)
+    path = worktree / spec.file
+    path.write_text(write_version(path.read_text(encoding="utf-8"), spec, plan.current, plan.version), encoding="utf-8")
+    work.git("add", spec.file)
     work.git("commit", "-q", "-m", title)
 
 
@@ -643,19 +690,21 @@ def prepare(cwd: Path, gh: GitHub | None, chosen: Level | None) -> dict[str, Any
         )
     starter = issue.Repo.at(cwd)
     repo = Repo(starter.main_dir)
-    gh = gh or GitHub(starter.main_dir, settings.load(cwd).repo)
+    loaded = settings.load(cwd)
+    release = commits.parse_release(loaded.table(commits.TABLE))
+    gh = gh or GitHub(starter.main_dir, loaded.repo)
     repo.git("fetch", "--quiet", "--tags", "origin")  # main and the tags as they are on GitHub now
     main = repo.git("rev-parse", "--verify", f"{MAIN}^{{commit}}").strip()
-    plan = make_plan(repo, main, chosen)
+    plan = make_plan(repo, release, main, chosen)
     filed = check_github(gh, plan.version)
     # Everything is checked; now the writes, each skipped when an earlier run did it.
-    n = filed.number if filed is not None else gh.create_issue(f"Release {plan.version}", issue_body(plan))
+    n = filed.number if filed is not None else gh.create_issue(f"Release {plan.version}", issue_body(plan, release))
     slug = f"release-{plan.version.replace('.', '-')}"
     worktree = start_issue(starter, gh, n, slug)
-    commit_version(worktree, plan)
+    commit_version(worktree, plan, release.version)
     branch = f"{n}-{slug}"
     Repo(worktree).git("push", "-q", "-u", "origin", branch)
-    pr = gh.create_pr(branch, commits.release_title(plan.version), pr_body(n, plan))
+    pr = gh.create_pr(branch, commits.release_title(plan.version), pr_body(n, plan, release))
     return {
         "version": plan.version,
         "from": plan.current,
@@ -679,7 +728,9 @@ def dispatch(argv: list[str], cwd: Path, gh: GitHub | None, clock: Clock | None)
         case ["publish", commit, "--before", before] if SHA.fullmatch(commit) and (
             SHA.fullmatch(before) or NO_COMMIT.fullmatch(before)
         ):
-            return publish(Repo(cwd), commit, before, gh or GitHub(cwd, settings.load(cwd).repo), clock or Clock())
+            loaded = settings.load(cwd)
+            release = commits.parse_release(loaded.table(commits.TABLE))
+            return publish(Repo(cwd), release, commit, before, gh or GitHub(cwd, loaded.repo), clock or Clock())
         case _:
             raise RefusalError(ErrorCode.USAGE, "Unknown arguments.", USAGE)
 

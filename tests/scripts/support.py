@@ -10,11 +10,13 @@ import settings
 from issue import PR, REVIEWED, Comment, GitHub, Issue, Phase
 
 SETTINGS = settings.RepoSettings("octocat", 7)
+MANIFEST = "plugin/.claude-plugin/plugin.json"
+RELEASE = f'[release]\nname = "blueprint"\npaths = ["plugin"]\nversion = {{ file = "{MANIFEST}", key = "version" }}\n'
 
 
-def write_settings(folder: Path) -> None:
-    """A .tend.toml with SETTINGS, as a repo the scripts run in has."""
-    (folder / settings.FILE).write_text('[repo]\nowner = "octocat"\nproject = 7\n')
+def write_settings(folder: Path, release: str = RELEASE) -> None:
+    """A .tend.toml with SETTINGS and a [release] table, as a repo the scripts run in has."""
+    (folder / settings.FILE).write_text(f'[repo]\nowner = "octocat"\nproject = 7\n\n{release}')
 
 
 def git(cwd: Path, *args: str) -> str:
