@@ -1,16 +1,16 @@
 name: Bug report
-description: Blueprint did something wrong, or an error told you it is a bug. Open to anyone.
+description: The project did something wrong, or an error told you it is a bug. Open to anyone.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report. Blueprint is not usable yet and its design still moves, so a report may wait a while, or be closed with the reason. A security vulnerability goes to [SECURITY.md](https://github.com/dima-lurie/blueprint/blob/main/SECURITY.md), privately, never here.
+        Thank you for the report. It may wait a while, or be closed with the reason. A security vulnerability goes to SECURITY.md, at the root of the repo, privately, never here.
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What you ran, and what Blueprint answered. Paste the reply or the error as it was.
+      description: What you ran, and what it answered. Paste the reply or the error as it was.
       render: text
     validations:
       required: true
@@ -25,6 +25,7 @@ body:
     attributes:
       label: How to make it happen again
       description: The steps, from a fresh folder if you can.
+  # The version's description is Blueprint's own: the command that prints it.
   - type: input
     id: version
     attributes:

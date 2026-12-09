@@ -1,11 +1,11 @@
 name: Ask
-description: Something Blueprint should do. A frozen snapshot of the ask; the record owns the why.
+description: Something the project should do. A frozen snapshot of the ask (agent-contracts/issue-forms.md I1).
 labels: [ask]
 body:
   - type: markdown
     attributes:
       value: |
-        Capture the ask only. Intent, constraints, decisions and rejected approaches belong in the record — link it rather than restating it.
+        Capture the ask only. Intent, constraints, decisions and rejected approaches belong where the project keeps its design — link it rather than restating it.
   - type: textarea
     id: ask
     attributes:
@@ -21,6 +21,7 @@ body:
       placeholder: "- …"
     validations:
       required: true
+  # Blueprint's own, on top of the issue flow's form: its design lives in records.
   - type: input
     id: record
     attributes:

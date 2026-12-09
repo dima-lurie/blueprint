@@ -1,16 +1,16 @@
 name: Proposal
-description: Something you would like Blueprint to do. Open to anyone; the author decides whether it joins the plan.
+description: Something you would like the project to do. Open to anyone; the maintainer decides whether it joins the plan.
 labels: [proposal]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the proposal. Blueprint is not usable yet and its design still moves, so a proposal may wait a while, or be closed with the reason.
+        Thank you for the proposal. It may wait a while, or be closed with the reason.
   - type: textarea
     id: what
     attributes:
       label: What
-      description: What you would like Blueprint to do, in a few sentences.
+      description: What you would like the project to do, in a few sentences.
     validations:
       required: true
   - type: textarea
