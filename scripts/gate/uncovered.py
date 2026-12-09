@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Refuse a source file the tests never run (agent-contracts/code.md C4, issue #81).
+"""Refuse a source file the tests never run (agent-contracts/gate.md C4, issue #81).
 
     uv run scripts/gate/uncovered.py <coverage.json>
 

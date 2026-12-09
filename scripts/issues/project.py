@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Set up the repo's project board (agent-contracts/env.md E3): its fields, its views and its build order.
+"""Set up the repo's project board (agent-contracts/issues.md E3): its fields, its views and its build order.
 
     tend project sync [--dry-run]
 

@@ -1,4 +1,4 @@
-# Keeps the mechanical PR labels of agent-contracts/env.md E5 in step with the PR.
+# Keeps the mechanical PR labels of agent-contracts/issues.md E5 in step with the PR.
 name: PR labels
 
 on:

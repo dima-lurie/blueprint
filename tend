@@ -1,5 +1,5 @@
 #!/bin/sh
-# tend: the way into a repo's own tooling (agent-contracts/env.md E2). From the folder it is run in, it walks up to
+# tend: the way into a repo's own tooling (agent-contracts/core.md E2). From the folder it is run in, it walks up to
 # the first that holds .tend.toml, the repo tend acts on, and runs that repo's scripts/core/tend.py, so a worktree runs
 # its own copy. With no .tend.toml above, or one above the root of the git repo it is run in (repos do not nest), it
 # refuses. `make setup` links it onto the PATH.

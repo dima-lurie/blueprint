@@ -1,4 +1,4 @@
-# The dev environment (agent-contracts/env.md E2). The repo's commands run through tend, not make.
+# The dev environment (agent-contracts/core.md E2). The repo's commands run through tend, not make.
 #   make setup   once per clone: points git at .githooks/ and, when ~/.local/bin holds no working tend, links this
 #                clone's tend there, replacing a broken link. A second run changes nothing. A step that fails
 #                stops it, saying which.
