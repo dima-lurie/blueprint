@@ -67,6 +67,11 @@ def test_a_file_that_is_not_toml_is_refused(tmp_path: Path) -> None:
         ('[repo]\nowner = "octocat"\nproject = "7"\n', "repo.project"),
         ('[repo]\nowner = "octocat"\nproject = 0\n', "repo.project"),
         ('[repo]\nowner = "octocat"\nproject = true\n', "repo.project"),
+        ('[repo]\nowner = "octocat"\nproject = 2147483648\n', "repo.project"),  # past GraphQL's Int
+        ('[repo]\nowner = " "\nproject = 7\n', "repo.owner"),
+        ('[repo]\nowner = "--foo"\nproject = 7\n', "repo.owner"),  # would be read by gh as a flag
+        ("repo = 3\n", "repo"),  # a known name, but not a table
+        ('[[repo]]\nowner = "octocat"\nproject = 7\n', "repo"),
     ],
 )
 def test_a_bad_setting_is_refused_naming_its_key(tmp_path: Path, text: str, field: str) -> None:
@@ -74,6 +79,32 @@ def test_a_bad_setting_is_refused_naming_its_key(tmp_path: Path, text: str, fiel
 
     assert e.field == field
     assert e.hint
+
+
+def test_a_known_name_that_is_not_a_table_is_named_as_such(tmp_path: Path) -> None:
+    e = refusal(write(tmp_path, "repo = 3\n"))
+
+    assert "must be the table [repo]" in e.message
+
+
+def test_a_file_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").write_bytes(b"\xff\xfe")  # not UTF-8
+
+    assert "cannot be read" in refusal(tmp_path).message
+
+
+def test_a_file_without_read_permission_is_refused(tmp_path: Path) -> None:
+    write(tmp_path, GOOD).joinpath(".tend.toml").chmod(0)
+    try:
+        assert "cannot be read" in refusal(tmp_path).message
+    finally:
+        (tmp_path / ".tend.toml").chmod(0o644)
+
+
+def test_a_folder_named_like_the_file_is_not_taken_for_it(tmp_path: Path) -> None:
+    (tmp_path / ".tend.toml").mkdir()
+
+    assert "No .tend.toml" in refusal(tmp_path).message
 
 
 def test_the_refusal_is_an_envelope_with_the_key() -> None:

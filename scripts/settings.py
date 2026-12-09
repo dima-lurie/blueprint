@@ -1,22 +1,25 @@
 """The repo's settings, in .tend.toml at its root (agent-contracts/env.md E2).
 
-The file has the shape pyproject.toml has: [repo] holds the facts several pieces of the tooling read, and each piece
-owns a table of its own. The core finds the file, reads it, refuses a table no piece owns, and hands each piece its
-table, which the piece checks, refusing a key it does not know.
+The file has the shape pyproject.toml has: [repo] holds the facts several pieces of the tooling read. A piece that
+needs settings of its own gets a table of its own, which it checks. The core finds the file, reads it, and refuses
+a table it does not know and a key a table does not know.
 
     [repo]
-    owner = "dima-lurie"   # the account the GitHub Project belongs to
+    owner = "dima-lurie"   # the user account the GitHub Project belongs to
     project = 3            # the number of that Project
 """
 
+import re
 import tomllib
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 FILE = ".tend.toml"
 ERROR = "bad_settings"
+TABLES = ("repo",)
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")  # a GitHub account name
+INT_MAX = 2**31 - 1  # GraphQL's Int
 
 
 class SettingsError(Exception):
@@ -63,24 +66,20 @@ def check_keys(table: str, values: dict[str, Any], known: set[str]) -> None:
 def parse_repo(values: dict[str, Any]) -> RepoSettings:
     check_keys("repo", values, {"owner", "project"})
     owner, project = values["owner"], values["project"]
-    if not isinstance(owner, str) or not owner:
+    if not isinstance(owner, str) or not LOGIN.fullmatch(owner):
         raise SettingsError(
-            message=f"repo.owner in {FILE} must be a non-empty string.",
-            hint='Write the account the GitHub Project belongs to, for example owner = "octocat".',
+            message=f"repo.owner in {FILE} must be a GitHub account name: letters, digits and inner dashes.",
+            hint='Write the user account the GitHub Project belongs to, for example owner = "octocat".',
             field="repo.owner",
         )
     # A TOML boolean is a Python bool, which is an int too.
-    if not isinstance(project, int) or isinstance(project, bool) or project < 1:
+    if not isinstance(project, int) or isinstance(project, bool) or not 1 <= project <= INT_MAX:
         raise SettingsError(
-            message=f"repo.project in {FILE} must be a whole number of 1 or more.",
+            message=f"repo.project in {FILE} must be a whole number from 1 to {INT_MAX}.",
             hint="Write the number of the GitHub Project, as its URL shows it, for example project = 3.",
             field="repo.project",
         )
     return RepoSettings(owner, project)
-
-
-# Each table of the file, and the piece's parser that checks it.
-TABLES: dict[str, Callable[[dict[str, Any]], Any]] = {"repo": parse_repo}
 
 
 def find(cwd: Path) -> Path:
@@ -96,16 +95,28 @@ def find(cwd: Path) -> Path:
 def load(cwd: Path) -> Settings:
     path = find(cwd.resolve())
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise SettingsError(
+            message=f"{path} cannot be read: {e}.", hint="Make it a readable UTF-8 file, then run the command again."
+        ) from e
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
         raise SettingsError(
             message=f"{path} is not valid TOML: {e}.", hint="Correct the file, then run the command again."
         ) from e
     for name, value in data.items():
-        if name not in TABLES or not isinstance(value, dict):
+        if name not in TABLES:
             raise SettingsError(
                 message=f"{path} has {name!r} at the top, which is not a table tend knows.",
                 hint=f"Put the settings in its tables: {', '.join(f'[{t}]' for t in TABLES)}.",
+                field=name,
+            )
+        if not isinstance(value, dict):
+            raise SettingsError(
+                message=f"{path} sets {name!r} to a value, where it must be the table [{name}].",
+                hint=f"Write [{name}] on a line of its own, with its keys below it.",
                 field=name,
             )
     if "repo" not in data:
