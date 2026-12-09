@@ -4,6 +4,7 @@ from blueprint.outline.model import place_name
 from blueprint.outline.store import OUTLINE_FILE
 from blueprint.record.coverage import Coverage
 from blueprint.record.model import RecordFile
+from blueprint.record.state import RecordState
 from blueprint.record.tree import top_level
 from blueprint.unit.model import UnitFile, kind_order
 
@@ -69,16 +70,18 @@ def outline_blocks(coverage: Coverage) -> list[list[str]]:
     return blocks
 
 
-def joined(record: RecordFile, blocks: list[list[str]]) -> str:
-    heading = f"{record.short_name}: {record.name} ({record.status})"
+def joined(record: RecordFile, state: RecordState, blocks: list[list[str]]) -> str:
+    heading = f"{record.short_name}: {record.name} ({state.heading})"
     return "\n\n".join(["\n".join(block) for block in [[heading], *blocks]])
 
 
-def flat_text(record: RecordFile, units: dict[str, UnitFile], faulty: list[str]) -> str:
+def flat_text(record: RecordFile, state: RecordState, units: dict[str, UnitFile], faulty: list[str]) -> str:
     blocks = [unit_lines(unit, 0, show_of=True) for unit in units.values()]
-    return joined(record, blocks + faulty_lines(faulty))
+    return joined(record, state, blocks + faulty_lines(faulty))
 
 
-def outline_text(record: RecordFile, coverage: Coverage, faulty: list[str], outline_faulty: bool) -> str:
+def outline_text(
+    record: RecordFile, state: RecordState, coverage: Coverage, faulty: list[str], outline_faulty: bool
+) -> str:
     # The gaps come first, so neither the user nor the agent walks the tree to find one.
-    return joined(record, gaps(coverage, outline_faulty) + outline_blocks(coverage) + faulty_lines(faulty))
+    return joined(record, state, gaps(coverage, outline_faulty) + outline_blocks(coverage) + faulty_lines(faulty))

@@ -7,7 +7,8 @@ from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline, place_name
 from blueprint.record import store
 from blueprint.record.coverage import Coverage, cover, misplaced_fix
-from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, RecordFile, Status
+from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, RecordFile
+from blueprint.record.state import RecordState, state_of
 from blueprint.record.tree import in_loop
 from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
@@ -155,7 +156,8 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     coverage = cover(outlines.places_of(outline, record.types), units.sound)
     found = place_issues(coverage, short_name)
     # A planned record may be incomplete (record-validate:D014).
-    return found + (coverage_issues(coverage, short_name) if record.status is Status.BUILT else [])
+    planned = state_of(folder, record).state is RecordState.PLANNED
+    return found + ([] if planned else coverage_issues(coverage, short_name))
 
 
 def record_issues(folder: Path, present: list[str], units: Units) -> list[Issue]:

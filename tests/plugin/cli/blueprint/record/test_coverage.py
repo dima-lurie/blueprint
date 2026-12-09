@@ -105,7 +105,7 @@ def test_units_named_with_unit_come_without_the_coverage(repo, auth, cli):
     add_unit(repo, "D003", topic="flow")
     # The reply is about the units asked for: the outline, what is missing and what is misplaced are the record's.
     reply = shown(cli, "--unit", "D002", "--unit", "D003")
-    assert set(reply) == {"status", "record", "folder", "units", "next"}
+    assert set(reply) == {"status", "record", "folder", "state", "unit_states", "units", "next"}
     assert list(reply["units"]) == ["D002", "D003"]
     assert reply["status"] == "ok"
     assert list(shown(cli)["misplaced"]) == ["D003"]
@@ -179,7 +179,18 @@ def test_the_text_form_names_what_is_misplaced_and_a_faulty_outline_in_fields(re
     outline_file(repo).write_text("[]")
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"status", "record", "folder", "text", "misplaced", "faulty_outline", "hint", "next"}
+    assert set(reply) == {
+        "status",
+        "record",
+        "folder",
+        "state",
+        "unit_states",
+        "text",
+        "misplaced",
+        "faulty_outline",
+        "hint",
+        "next",
+    }
 
 
 @pytest.mark.parametrize(

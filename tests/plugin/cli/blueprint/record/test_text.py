@@ -1,5 +1,7 @@
 import pytest
 
+from blueprint.record.state import RecordState
+
 from tests.plugin.cli.blueprint.support import AUTH, NO_DATA, RETRIES, add_unit, edit_record, outline_file
 
 
@@ -23,9 +25,12 @@ def auth(repo, cli) -> None:
     cli("tree", "init", stdin=AUTH)
 
 
-def test_the_heading_is_the_short_name_the_name_and_the_status(auth, repo, cli):
-    edit_record(repo, status="built")
-    assert text(cli).splitlines()[0] == "auth: Sign-in (built)"
+def test_the_heading_is_the_short_name_the_name_and_the_computed_state(auth, cli, monkeypatch):
+    made(cli, "D", "Passwords")
+    assert text(cli).splitlines()[0] == "auth: Sign-in (planned)"
+    monkeypatch.setattr("blueprint.record.state.computed", lambda counts: RecordState.PARTLY_BUILT)
+    assert text(cli).splitlines()[0] == "auth: Sign-in (partly built)"
+    assert text(cli, "--unit", "D001").splitlines()[0] == "auth: Sign-in (partly built)"
 
 
 def test_units_are_a_tree_ordered_by_kind_then_number(auth, cli):

@@ -21,7 +21,6 @@ def test_a_created_record_is_returned_by_show(repo, cli):
     code, created = cli("tree", "init", stdin=AUTH)
     assert code == 0, created
     expected = AUTH | {
-        "status": "planned",
         "schema_version": 1,
         "next_number": COUNTERS,
     }
@@ -32,6 +31,7 @@ def test_a_created_record_is_returned_by_show(repo, cli):
     assert code == 0
     assert shown["record"] == expected
     assert shown["units"] == {}
+    assert (shown["state"], shown["unit_states"]) == ("planned", {"planned": 0, "implemented": 0, "verified": 0})
 
 
 def test_a_reply_about_a_record_names_its_folder_in_full(repo, cli):
@@ -42,7 +42,7 @@ def test_a_reply_about_a_record_names_its_folder_in_full(repo, cli):
 
     _, again = cli("tree", "init", stdin=AUTH)
     _, no_unit = cli("record", "show", "auth", "--unit", "D001")
-    edit_record(repo, status="done")
+    edit_record(repo, status="planned")
     _, malformed = cli("record", "show", "auth")
     for refusal in (again, no_unit, malformed):
         assert folder in refusal["message"]
@@ -102,7 +102,7 @@ def test_json_is_the_format_when_none_is_named_and_may_be_named(repo, cli, flags
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     code, reply = cli("record", "show", "auth", *flags)
     assert code == 0, reply
-    assert set(reply) == {"status", "record", "folder", "units", "outline", "missing", "next"}
+    assert set(reply) == {"status", "record", "folder", "state", "unit_states", "units", "outline", "missing", "next"}
     assert reply["status"] == "ok"
     assert reply["units"] == {"D001": {"id": "D001.01"} | UNIT}
 
@@ -111,7 +111,7 @@ def test_the_text_format_replaces_the_units_with_text(repo, cli):
     cli("tree", "init", stdin=AUTH)
     code, reply = cli("record", "show", "auth", "--format", "text")
     assert code == 0, reply
-    assert set(reply) == {"status", "record", "folder", "text", "next"}
+    assert set(reply) == {"status", "record", "folder", "state", "unit_states", "text", "next"}
     assert reply["text"] == "auth: Sign-in (planned)\n\nMissing: purpose, scope, interface, interface / failure, data"
 
 
@@ -133,7 +133,15 @@ def test_only_the_files_of_the_units_asked_for_make_the_reply_partial(repo, cli,
     # Nothing in the reply was computed from D002 or the outline: the unit asked for came back whole.
     code, reply = cli("record", "show", "auth", "--unit", "D001", "--format", shape)
     assert (code, reply["status"]) == (0, "ok")
-    assert set(reply) == {"status", "record", "folder", "units" if shape == "json" else "text", "next"}
+    assert set(reply) == {
+        "status",
+        "record",
+        "folder",
+        "state",
+        "unit_states",
+        "units" if shape == "json" else "text",
+        "next",
+    }
     code, reply = cli("record", "show", "auth", "--unit", "D002", "--format", shape)
     assert (code, reply["status"]) == (0, "partial")
     assert list(reply["faulty"]) == ["D002"]
