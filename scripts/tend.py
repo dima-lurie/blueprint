@@ -2,13 +2,13 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""The repo's dev CLI (agent-contracts/env.md E2): `dev <noun> <verb>`, each noun sent to the script behind it.
+"""The repo's own CLI, tend (agent-contracts/env.md E2): `tend <noun> <verb>`, each noun sent to the script behind it.
 
-    dev                         lists the commands
-    dev issue <verb> ...        scripts/issue.py (E4, E5)
-    dev release prepare|publish scripts/release.py (E8)
+    tend                          lists the commands
+    tend issue <verb> ...         scripts/issue.py (E4, E5)
+    tend release prepare|publish  scripts/release.py (E8)
 
-Run through the launcher `dev` at the repo root; `make setup` puts it on the PATH, and until then `./dev`
+Run through the launcher `tend` at the repo root; `make setup` puts it on the PATH, and until then `./tend`
 from the repo root does the same.
 
 Prints one JSON object: {"ok": true, ...} or {"ok": false, "error", "message", "hint"?, ...}.
@@ -39,7 +39,7 @@ COMMANDS = {
 
 
 def listing() -> list[str]:
-    return [f"dev {noun} {verb}" for noun, verbs in COMMANDS.items() for verb in verbs]
+    return [f"tend {noun} {verb}" for noun, verbs in COMMANDS.items() for verb in verbs]
 
 
 def usage(message: str) -> dict[str, Any]:
@@ -47,7 +47,7 @@ def usage(message: str) -> dict[str, Any]:
         "ok": False,
         "error": "usage",
         "message": message,
-        "hint": "run dev with no arguments to list the commands",
+        "hint": "run tend with no arguments to list the commands",
         "commands": listing(),
     }
 
@@ -73,9 +73,9 @@ def execute(argv: list[str], cwd: Path) -> dict[str, Any]:
         case [noun, verb, *rest] if verb in {v.split()[0] for v in COMMANDS.get(noun, [])}:
             return ROUTES[noun](verb, rest, cwd)
         case [noun, *_] if noun in COMMANDS:
-            return usage(f"dev {noun} has no such verb")
+            return usage(f"tend {noun} has no such verb")
         case _:
-            return usage(f"no such command: dev {' '.join(argv)}")
+            return usage(f"no such command: tend {' '.join(argv)}")
 
 
 def main() -> int:

@@ -1,7 +1,7 @@
 #!/bin/sh
-# blueprint-dev: the way into the repo's dev tooling (agent-contracts/env.md E2). It runs scripts/dev.py of the
+# tend: the way into the repo's own tooling (agent-contracts/env.md E2). It runs scripts/tend.py of the
 # checkout the caller stands in, so a worktree runs its own copy, else of the checkout this file lives in.
-# `make setup` links it onto the PATH. The `# blueprint-dev:` line marks a checkout of this repo.
+# `make setup` links it onto the PATH. The `# tend:` line marks a checkout that has it.
 self=$0
 while [ -L "$self" ]; do
   target=$(readlink "$self")
@@ -13,7 +13,7 @@ done
 root=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) &&
-  [ -f "$top/scripts/dev.py" ] && grep -q '^# blueprint-dev:' "$top/dev" 2>/dev/null ||
+  [ -f "$top/scripts/tend.py" ] && grep -q '^# tend:' "$top/tend" 2>/dev/null ||
   top=$root
 
 command -v uv >/dev/null 2>&1 || {
@@ -21,4 +21,4 @@ command -v uv >/dev/null 2>&1 || {
     "uv is not installed or not on the path." "Install uv (https://docs.astral.sh/uv/), then run the command again."
   exit 1
 }
-exec uv run --quiet "$top/scripts/dev.py" "$@"
+exec uv run --quiet "$top/scripts/tend.py" "$@"

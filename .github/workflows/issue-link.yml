@@ -32,7 +32,7 @@ jobs:
             exit 0
           fi
           [[ $BRANCH =~ ^([0-9]+)-[a-z0-9-]+$ ]] \
-            || fail "branch $BRANCH is not <issue#>-<slug>; start work with dev issue start"
+            || fail "branch $BRANCH is not <issue#>-<slug>; start work with tend issue start"
           n=${BASH_REMATCH[1]}
           linked=$(gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number')
           grep -qx "$n" <<<"$linked" \

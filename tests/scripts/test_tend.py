@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-import dev
-from dev import COMMANDS, execute
+import tend
+from tend import COMMANDS, execute
 from tests.scripts.support import git
 
 REPO = Path(__file__).parents[2]
@@ -52,8 +52,8 @@ def test_no_arguments_lists_every_command() -> None:
     result = execute([], Path())
 
     assert result["ok"] is True
-    assert "dev issue start <n> <slug>" in result["commands"]
-    assert "dev issue next" in result["commands"]
+    assert "tend issue start <n> <slug>" in result["commands"]
+    assert "tend issue next" in result["commands"]
     assert len(result["commands"]) == sum(len(v) for v in COMMANDS.values())
 
 
@@ -66,7 +66,7 @@ def test_no_arguments_lists_every_command() -> None:
     ],
 )
 def test_an_issue_command_goes_to_issue_py(monkeypatch: pytest.MonkeyPatch, argv: list[str], sent: list[str]) -> None:
-    calls = recorder(monkeypatch, dev.issue)
+    calls = recorder(monkeypatch, tend.issue)
 
     assert execute(argv, Path()) == {"ok": True, "ran": sent}
     assert calls == [sent]
@@ -83,7 +83,7 @@ def test_an_issue_command_goes_to_issue_py(monkeypatch: pytest.MonkeyPatch, argv
 def test_a_release_command_goes_to_release_py(
     monkeypatch: pytest.MonkeyPatch, argv: list[str], sent: list[str]
 ) -> None:
-    calls = recorder(monkeypatch, dev.release)
+    calls = recorder(monkeypatch, tend.release)
 
     assert execute(argv, Path())["ok"] is True
     assert calls == [sent]
@@ -101,7 +101,7 @@ def test_a_release_command_goes_to_release_py(
     ],
 )
 def test_other_arguments_are_refused_with_the_list(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> None:
-    calls = recorder(monkeypatch, dev.release)
+    calls = recorder(monkeypatch, tend.release)
 
     result = execute(argv, Path())
 
@@ -122,7 +122,7 @@ def test_the_scripts_refusal_comes_back_as_it_is(tmp_path: Path) -> None:
 # the launcher
 
 
-def launch(*argv: str, cwd: Path, path: str | None = None, launcher: Path = REPO / "dev") -> tuple[int, dict]:
+def launch(*argv: str, cwd: Path, path: str | None = None, launcher: Path = REPO / "tend") -> tuple[int, dict]:
     env = {**os.environ, "PATH": path or os.environ["PATH"]}
     proc = subprocess.run([str(launcher), *argv], cwd=cwd, env=env, capture_output=True, text=True, check=False)
     return proc.returncode, json.loads(proc.stdout)
@@ -132,7 +132,7 @@ def test_the_launcher_runs_from_outside_a_checkout(tmp_path: Path) -> None:
     status, reply = launch(cwd=tmp_path)
 
     assert status == 0
-    assert "dev issue next" in reply["commands"]
+    assert "tend issue next" in reply["commands"]
 
 
 def test_a_refusal_exits_with_1(tmp_path: Path) -> None:
@@ -143,9 +143,9 @@ def test_a_refusal_exits_with_1(tmp_path: Path) -> None:
 
 
 def test_the_launcher_runs_the_scripts_of_the_checkout_it_stands_in(clone: Path, tmp_path: Path) -> None:
-    shutil.copy(REPO / "dev", clone / "dev")
+    shutil.copy(REPO / "tend", clone / "tend")
     (clone / "scripts").mkdir()
-    (clone / "scripts" / "dev.py").write_text('print(\'{"ok": true, "this": "checkout"}\')\n')
+    (clone / "scripts" / "tend.py").write_text('print(\'{"ok": true, "this": "checkout"}\')\n')
     (clone / "sub").mkdir()
 
     status, reply = launch(cwd=clone / "sub")
@@ -154,25 +154,25 @@ def test_the_launcher_runs_the_scripts_of_the_checkout_it_stands_in(clone: Path,
 
 
 def test_a_repo_that_is_not_blueprint_runs_the_launchers_own_scripts(clone: Path) -> None:
-    (clone / "dev").write_text("#!/bin/sh\n")
+    (clone / "tend").write_text("#!/bin/sh\n")
     (clone / "scripts").mkdir()
-    (clone / "scripts" / "dev.py").write_text("raise SystemExit(3)\n")
+    (clone / "scripts" / "tend.py").write_text("raise SystemExit(3)\n")
 
     status, reply = launch(cwd=clone)
 
     assert status == 0
-    assert "dev issue next" in reply["commands"]
+    assert "tend issue next" in reply["commands"]
 
 
 def test_the_launcher_runs_through_a_symlink(tmp_path: Path) -> None:
-    link = tmp_path / "bin" / "dev"
+    link = tmp_path / "bin" / "tend"
     link.parent.mkdir()
-    link.symlink_to(os.path.relpath(REPO / "dev", link.parent))  # relative, as ln -s may leave it
+    link.symlink_to(os.path.relpath(REPO / "tend", link.parent))  # relative, as ln -s may leave it
 
     status, reply = launch(cwd=tmp_path, launcher=link)
 
     assert status == 0
-    assert "dev issue next" in reply["commands"]
+    assert "tend issue next" in reply["commands"]
 
 
 def test_without_uv_the_launcher_answers_in_the_envelope(tmp_path: Path) -> None:
@@ -187,7 +187,7 @@ def test_without_uv_the_launcher_answers_in_the_envelope(tmp_path: Path) -> None
 
 def test_the_script_runs_as_a_file(tmp_path: Path) -> None:
     proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "dev.py"), "nope"],
+        [sys.executable, str(REPO / "scripts" / "tend.py"), "nope"],
         cwd=tmp_path, capture_output=True, text=True, check=False,
     )  # fmt: skip
 
@@ -205,14 +205,14 @@ def make_setup(cwd: Path, home: Path, path: str | None = None) -> subprocess.Com
 
 
 def link(home: Path) -> Path:
-    return home / ".local" / "bin" / "dev"
+    return home / ".local" / "bin" / "tend"
 
 
 def test_setup_links_dev_and_points_git_at_the_hooks(clone: Path, home: Path) -> None:
     proc = make_setup(clone, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert link(home).readlink() == clone / "dev"
+    assert link(home).readlink() == clone / "tend"
     assert git(clone, "config", "core.hooksPath") == ".githooks"
     assert "linked" in proc.stdout
 
@@ -225,7 +225,7 @@ def test_setup_in_a_worktree_links_the_main_checkout(clone: Path, home: Path, tm
     proc = make_setup(worktree, home)
 
     assert proc.returncode == 0, proc.stderr
-    assert link(home).readlink() == clone / "dev"
+    assert link(home).readlink() == clone / "tend"
 
 
 def test_a_second_setup_changes_nothing(clone: Path, home: Path) -> None:
@@ -235,7 +235,7 @@ def test_a_second_setup_changes_nothing(clone: Path, home: Path) -> None:
 
     assert proc.returncode == 0, proc.stderr
     assert "already links" in proc.stdout
-    assert link(home).readlink() == clone / "dev"
+    assert link(home).readlink() == clone / "tend"
 
 
 def test_setup_says_when_the_link_is_not_on_the_path(clone: Path, home: Path) -> None:
