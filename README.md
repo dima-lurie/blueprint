@@ -31,12 +31,16 @@ This page describes `main`; a release can be behind it.
 Paste these into Claude Code:
 
 ```
-/plugin marketplace add dima-lurie/blueprint
-/plugin install blueprint@dima-lurie
+/plugin marketplace add dima-lurie/workbench
+/plugin install blueprint@workbench
 ```
 
 - Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
-- Installs the latest release, from the `release` branch. Today that is 0.4.0: the CLI, no skills.
+- Installs the latest release, from the `release` branch. Today that is 0.5.0: the CLI, and a skill and a session-start note that steer Claude to it for records; no lifecycle skills yet.
+
+## With caliper
+
+[caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on (issues, a board, commits, releases and a Python gate, for work with an AI agent), is in the same marketplace, [workbench](https://github.com/dima-lurie/workbench). A new project can start with both: install the two plugins, then start the repo as caliper's README says.
 
 ## The idea
 
