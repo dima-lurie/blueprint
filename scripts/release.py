@@ -435,8 +435,8 @@ def bump(current: tuple[int, int, int], level: Level) -> str:
 
 def project_changed(repo: Repo, paths: tuple[str, ...], previous: str | None, main: str) -> bool:
     if previous is None:
-        return bool(repo.git("ls-tree", "-r", "--name-only", main, "--", *paths).strip())
-    return bool(repo.git("diff", "--name-only", previous, main, "--", *paths).strip())
+        return bool(repo.git("--literal-pathspecs", "ls-tree", "-r", "--name-only", main, "--", *paths).strip())
+    return bool(repo.git("--literal-pathspecs", "diff", "--name-only", previous, main, "--", *paths).strip())
 
 
 def current_version(repo: Repo, main: str, spec: VersionSpec) -> tuple[str, tuple[int, int, int]]:
@@ -484,10 +484,12 @@ def write_version(text: str, spec: VersionSpec, old: str, new: str) -> str:
     if len(before) != len(after) or len(changed) != 1 or before[changed[0]].replace(old, new, 1) != after[changed[0]]:
         raise RefusalError(
             ErrorCode.VERSION_REWRITE,
-            f"Setting `{spec.key}` in {spec.file} would change more than its line: the file is not laid out the way "
-            f"{'json' if spec.file.endswith('.json') else 'tomlkit'} writes it.",
+            f"Setting `{spec.key}` in {spec.file} to {new} would change more than the version in its line: the file "
+            f"is not laid out the way {'json' if spec.file.endswith('.json') else 'tomlkit'} writes it, or {old} "
+            "appears earlier on the version's line.",
             f"Lay out {spec.file} on main the way that library writes it (for JSON: one key a line, the indent of "
-            "the second line throughout, no trailing spaces), in a PR of its own, then run this again.",
+            f"the second line throughout, no trailing spaces), with the version alone on its line, in a PR of its "
+            "own, then run this again.",
         )
     return written
 

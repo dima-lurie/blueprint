@@ -1214,3 +1214,24 @@ def test_the_release_workflow_fires_on_the_version_file_the_settings_name():
     [filtered] = re.findall(r"^    paths: \[(.+)\]$", workflow, re.MULTILINE)
 
     assert filtered == release.commits.load_release(REPO).version.file
+
+
+def test_a_toml_version_whose_old_value_comes_earlier_on_its_line_is_refused(toml_world):
+    (toml_world.dev / "pyproject.toml").write_text('project = { min = "0.1.0", version = "0.1.0" }\n')
+    toml_world.land("chore: an inline table (#2)", path="src/more.py")
+    hub = FakeHub(origin=toml_world.origin)
+
+    reply = execute(["--level", "patch"], toml_checkout(toml_world), hub)
+
+    assert reply["error"] == "version_rewrite", reply
+    assert "appears earlier" in reply["message"]
+    assert hub.calls == []
+
+
+def test_every_name_the_settings_take_is_a_tag_git_takes():
+    for name in ("a", "a.b", "a-b_c", "A9", "x.lock"):
+        found = release.commits.parse_release(
+            {"name": name, "paths": ["p"], "version": {"file": "p/v.json", "key": "version"}}
+        )
+        ref = f"refs/tags/{found.tag_prefix}1.2.3"
+        assert subprocess.run(["git", "check-ref-format", ref], check=False).returncode == 0, ref

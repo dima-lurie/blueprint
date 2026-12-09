@@ -110,11 +110,13 @@ def bad(key: str, message: str, hint: str) -> settings.SettingsError:
     )
 
 
+# A path from the repo's root, read the same way by a plain comparison and by git: no `.`, no `..`, and none of
+# the characters git reads as a pattern or as pathspec magic (a leading `:`).
 def relative_path(text: object) -> str | None:
-    if not isinstance(text, str) or not text or "\\" in text:
+    if not isinstance(text, str) or not text or any(c in text for c in "\\*?[") or text.startswith(":"):
         return None
     path = PurePosixPath(text)
-    if path.is_absolute() or any(part in {"..", "."} for part in path.parts) or str(path) != text.rstrip("/"):
+    if not path.parts or path.is_absolute() or {"..", "."} & set(text.split("/")) or str(path) != text.rstrip("/"):
         return None
     return str(path)
 
@@ -122,17 +124,18 @@ def relative_path(text: object) -> str | None:
 def parse_release(values: dict[str, Any]) -> ReleaseSettings:
     settings.check_keys(TABLE, values, {"name", "paths", "version"})
     name, paths, version = values["name"], values["paths"], values["version"]
-    if not isinstance(name, str) or not NAME.fullmatch(name):
+    if not isinstance(name, str) or not NAME.fullmatch(name) or ".." in name:  # git refuses `..` in a tag
         raise bad(
             "name",
-            "must be letters, digits and inner `.`, `_` or `-`.",
+            "must be letters, digits and inner `.`, `_` or `-`, with no `..`.",
             'Write the project\'s name, for example name = "blueprint".',
         )
     found = [relative_path(p) for p in paths] if isinstance(paths, list) else [None]
     if not found or None in found:
         raise bad(
             "paths",
-            "must be a list of one or more folders or files, each a relative path with no `.` or `..`.",
+            "must be a list of one or more folders or files, each a relative path with no `.`, `..`, `*`, `?`, "
+            "`[` or leading `:`.",
             'Write the paths of what the repo ships, for example paths = ["plugin"].',
         )
     if not isinstance(version, dict):
