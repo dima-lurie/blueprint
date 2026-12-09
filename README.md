@@ -36,6 +36,7 @@ Paste these into Claude Code:
 ```
 
 - Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
+- At the start of each session, the plugin says so when uv is missing or the system is not macOS or Linux, and says nothing when all is well.
 - Installs the latest release, from the `release` branch. Today that is 0.5.0: the CLI, and a skill and a session-start note that steer Claude to it for records; no lifecycle skills yet.
 
 ## With caliper
