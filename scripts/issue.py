@@ -811,7 +811,7 @@ def stale_branches_are_removable(c: StartContext) -> None:
             raise RefusalError(
                 ErrorCode.BRANCH_WITHOUT_PR,
                 f"branch {b} has no PR yet",
-                hint=f"continue in it (run issue.py claim {c.n} if it has no claim), or delete it by hand",
+                hint=f"continue in it (run dev issue claim {c.n} if it has no claim), or delete it by hand",
             )
         if pr.state == "OPEN":
             raise RefusalError(

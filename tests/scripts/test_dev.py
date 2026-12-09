@@ -20,10 +20,9 @@ pytestmark = pytest.mark.usefixtures("isolated_git", "isolated_claude")
 
 
 @pytest.fixture
-def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def home(tmp_path: Path) -> Path:
     folder = tmp_path / "home"
     folder.mkdir()
-    monkeypatch.setenv("HOME", str(folder))
     return folder
 
 
@@ -54,7 +53,7 @@ def test_no_arguments_lists_every_command() -> None:
 
     assert result["ok"] is True
     assert "dev issue start <n> <slug>" in result["commands"]
-    assert "dev env setup" in result["commands"]
+    assert "dev issue next" in result["commands"]
     assert len(result["commands"]) == sum(len(v) for v in COMMANDS.values())
 
 
@@ -97,7 +96,7 @@ def test_a_release_command_goes_to_release_py(
         ["nope", "start"],
         ["issue"],
         ["issue", "begin", "7"],
-        ["env", "setup", "--force"],
+        ["env", "setup"],
         ["release", "prepare", "publish", "a" * 40],
     ],
 )
@@ -120,97 +119,6 @@ def test_the_scripts_refusal_comes_back_as_it_is(tmp_path: Path) -> None:
     assert result["error"] == "command_failed"  # not a git repo
 
 
-# env setup
-
-
-def test_setup_links_dev_and_points_git_at_the_hooks(home: Path, clone: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PATH", f"{home / '.local' / 'bin'}{os.pathsep}{os.environ['PATH']}")
-    (clone / "sub").mkdir()
-
-    result = execute(["env", "setup"], clone / "sub")
-
-    link = home / ".local" / "bin" / "dev"
-    assert result == {
-        "ok": True,
-        "link": str(link),
-        "linked": True,
-        "target": str(clone / "dev"),
-        "hooks": ".githooks",
-        "on_path": True,
-    }
-    assert link.readlink() == clone / "dev"
-    assert git(clone, "config", "core.hooksPath") == ".githooks"
-
-
-def test_setup_from_a_worktree_links_the_main_checkout(home: Path, clone: Path, tmp_path: Path) -> None:
-    git(clone, "commit", "-q", "--allow-empty", "-m", "init")
-    worktree = tmp_path / "worktree"
-    git(clone, "worktree", "add", "-q", str(worktree))
-
-    result = execute(["env", "setup"], worktree)
-
-    assert result["target"] == str(clone / "dev")
-
-
-def test_a_second_setup_changes_nothing(home: Path, clone: Path) -> None:
-    execute(["env", "setup"], clone)
-
-    result = execute(["env", "setup"], clone)
-
-    assert result["ok"] is True
-    assert result["linked"] is False
-
-
-def test_setup_says_when_the_link_is_not_on_the_path(home: Path, clone: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PATH", SYSTEM_PATH)
-
-    result = execute(["env", "setup"], clone)
-
-    assert result["on_path"] is False
-    assert str(home / ".local" / "bin") in result["hint"]
-
-
-@pytest.mark.parametrize("kind", ["file", "other link", "broken link"])
-def test_setup_never_replaces_another_dev(home: Path, clone: Path, tmp_path: Path, kind: str) -> None:
-    link = home / ".local" / "bin" / "dev"
-    link.parent.mkdir(parents=True)
-    if kind == "file":
-        link.write_text("mine\n")
-    else:
-        link.symlink_to(tmp_path / ("elsewhere" if kind == "other link" else "gone"))
-        (tmp_path / "elsewhere").write_text("")
-
-    result = execute(["env", "setup"], clone)
-
-    assert result["error"] == "path_exists"
-    assert result["hint"]
-    assert link.is_symlink() == (kind != "file")
-
-
-def test_setup_outside_a_repo_is_refused(home: Path, tmp_path: Path) -> None:
-    result = execute(["env", "setup"], tmp_path)
-
-    assert result["error"] == "command_failed"
-
-
-def test_a_crash_in_setup_is_reported_as_internal(monkeypatch: pytest.MonkeyPatch) -> None:
-    def crash(_: Path) -> None:
-        raise ValueError("boom")
-
-    monkeypatch.setattr(dev, "setup", crash)
-
-    assert execute(["env", "setup"], Path()) == {"ok": False, "error": "internal", "message": "ValueError: boom"}
-
-
-def test_a_refusal_from_the_repo_comes_back_with_its_hint(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(_: Path) -> None:
-        raise dev.issue.RefusalError(dev.issue.ErrorCode.USAGE, "no", hint="do this")
-
-    monkeypatch.setattr(dev, "setup", refuse)
-
-    assert execute(["env", "setup"], Path()) == {"ok": False, "error": "usage", "message": "no", "hint": "do this"}
-
-
 # the launcher
 
 
@@ -224,7 +132,7 @@ def test_the_launcher_runs_from_outside_a_checkout(tmp_path: Path) -> None:
     status, reply = launch(cwd=tmp_path)
 
     assert status == 0
-    assert "dev env setup" in reply["commands"]
+    assert "dev issue next" in reply["commands"]
 
 
 def test_a_refusal_exits_with_1(tmp_path: Path) -> None:
@@ -253,7 +161,7 @@ def test_a_repo_that_is_not_blueprint_runs_the_launchers_own_scripts(clone: Path
     status, reply = launch(cwd=clone)
 
     assert status == 0
-    assert "dev env setup" in reply["commands"]
+    assert "dev issue next" in reply["commands"]
 
 
 def test_the_launcher_runs_through_a_symlink(tmp_path: Path) -> None:
@@ -264,7 +172,7 @@ def test_the_launcher_runs_through_a_symlink(tmp_path: Path) -> None:
     status, reply = launch(cwd=tmp_path, launcher=link)
 
     assert status == 0
-    assert "dev env setup" in reply["commands"]
+    assert "dev issue next" in reply["commands"]
 
 
 def test_without_uv_the_launcher_answers_in_the_envelope(tmp_path: Path) -> None:
@@ -285,3 +193,89 @@ def test_the_script_runs_as_a_file(tmp_path: Path) -> None:
 
     assert proc.returncode == 1
     assert json.loads(proc.stdout)["error"] == "usage"
+
+
+# make setup: the Makefile links the launcher onto the PATH
+
+
+def make_setup(cwd: Path, home: Path, path: str | None = None) -> subprocess.CompletedProcess[str]:
+    shutil.copy(REPO / "Makefile", cwd / "Makefile")
+    env = {**os.environ, "HOME": str(home), "PATH": path or os.environ["PATH"]}
+    return subprocess.run(["make", "-s", "setup"], cwd=cwd, env=env, capture_output=True, text=True, check=False)
+
+
+def link(home: Path) -> Path:
+    return home / ".local" / "bin" / "dev"
+
+
+def test_setup_links_dev_and_points_git_at_the_hooks(clone: Path, home: Path) -> None:
+    proc = make_setup(clone, home)
+
+    assert proc.returncode == 0, proc.stderr
+    assert link(home).readlink() == clone / "dev"
+    assert git(clone, "config", "core.hooksPath") == ".githooks"
+    assert "linked" in proc.stdout
+
+
+def test_setup_in_a_worktree_links_the_main_checkout(clone: Path, home: Path, tmp_path: Path) -> None:
+    git(clone, "commit", "-q", "--allow-empty", "-m", "init")
+    worktree = tmp_path / "blueprint-7-work"
+    git(clone, "worktree", "add", "-q", str(worktree))
+
+    proc = make_setup(worktree, home)
+
+    assert proc.returncode == 0, proc.stderr
+    assert link(home).readlink() == clone / "dev"
+
+
+def test_a_second_setup_changes_nothing(clone: Path, home: Path) -> None:
+    make_setup(clone, home)
+
+    proc = make_setup(clone, home)
+
+    assert proc.returncode == 0, proc.stderr
+    assert "already links" in proc.stdout
+    assert link(home).readlink() == clone / "dev"
+
+
+def test_setup_says_when_the_link_is_not_on_the_path(clone: Path, home: Path) -> None:
+    uv = Path(shutil.which("uv") or "uv").parent
+    proc = make_setup(clone, home, path=f"{uv}{os.pathsep}/usr/bin{os.pathsep}/bin")
+
+    assert proc.returncode == 0, proc.stderr
+    assert "add " in proc.stdout
+    assert "to PATH" in proc.stdout
+
+
+def test_setup_with_the_link_on_the_path_says_nothing_of_it(clone: Path, home: Path) -> None:
+    proc = make_setup(clone, home, path=f"{link(home).parent}{os.pathsep}{os.environ['PATH']}")
+
+    assert "to PATH" not in proc.stdout
+
+
+@pytest.mark.parametrize("kind", ["file", "other link", "broken link"])
+def test_setup_never_replaces_another_dev(clone: Path, home: Path, tmp_path: Path, kind: str) -> None:
+    there = link(home)
+    there.parent.mkdir(parents=True)
+    if kind == "file":
+        there.write_text("mine\n")
+    else:
+        (tmp_path / "elsewhere").write_text("")
+        there.symlink_to(tmp_path / ("elsewhere" if kind == "other link" else "gone"))
+
+    proc = make_setup(clone, home)
+
+    assert proc.returncode != 0
+    assert "is not a link to" in proc.stderr
+    assert there.is_symlink() == (kind != "file")
+    assert not git(clone, "config", "--default", "", "core.hooksPath")
+
+
+def test_setup_without_uv_stops_first(clone: Path, home: Path) -> None:
+    assert shutil.which("uv", path="/usr/bin:/bin") is None
+
+    proc = make_setup(clone, home, path="/usr/bin:/bin")
+
+    assert proc.returncode != 0
+    assert "uv is not installed" in proc.stderr
+    assert not link(home).is_symlink()

@@ -1,7 +1,7 @@
 #!/bin/sh
 # blueprint-dev: the way into the repo's dev tooling (agent-contracts/env.md E2). It runs scripts/dev.py of the
 # checkout the caller stands in, so a worktree runs its own copy, else of the checkout this file lives in.
-# `./dev env setup` links it onto the PATH. The line above marks a checkout of this repo.
+# `make setup` links it onto the PATH. The `# blueprint-dev:` line marks a checkout of this repo.
 self=$0
 while [ -L "$self" ]; do
   target=$(readlink "$self")
