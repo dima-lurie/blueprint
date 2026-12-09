@@ -1,7 +1,0 @@
-{
-  "id": "D003.01",
-  "title": "The check step counts an open unit and does not fail it",
-  "statement": "An open unit, which no implementer has claimed, is not checked against code. The check step reports each open unit and counts them, as it counts the unproven ones; a planned record is all open units.",
-  "why": "An open unit has no code yet. Counting it keeps a unit that nobody built from passing unseen.",
-  "topic": "scope"
-}
