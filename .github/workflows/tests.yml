@@ -4,8 +4,9 @@
 # two PRs that each pass can break main together, and this run shows it at once. It blocks no merge, but a release
 # waits for the run of its commit (release.yml, #238); the README's badge shows the latest one (issue #192). Linux
 # only for now: macOS is checked by the author's own use (issue #197).
-# On main, the job badges writes the coverage total to the branch badges, where the README's coverage badge reads it
-# through shields.io (issue #280). It alone may write, and only that branch: protect-main covers main alone.
+# On main, the job badges writes the coverage total and the share of units implemented to the branch badges, where the
+# README's badges read them through shields.io (issues #280, #302). It alone may write, and only that branch:
+# protect-main covers main alone.
 name: Tests
 
 on:
@@ -21,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       coverage: ${{ steps.total.outputs.coverage }}
+      implemented: ${{ steps.units.outputs.implemented }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
@@ -34,6 +36,17 @@ jobs:
         run: |
           total=$(uv run --locked coverage report --format=total --fail-under=0)
           echo "coverage=$total" >> "$GITHUB_OUTPUT"
+      # The share of the decisions and constraints beneath the top record that are implemented or verified, as the
+      # CLI computes it (blueprint:D023), rounded down so 100% means every one.
+      # A badge that fails to update never makes the run fail; the badges job then leaves units.json as it is.
+      - id: units
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          share=$(plugin/bin/blueprint record show blueprint | jq -r '.record.unit_states
+            | (.implemented + .verified) as $done | ([.[]] | add) as $all
+            | if $all == 0 then 0 else ($done * 100 / $all | floor) end')
+          echo "implemented=$share" >> "$GITHUB_OUTPUT"
 
   # One shields.io endpoint file per badge on the branch badges, written only from a passing run on main.
   badges:
@@ -50,10 +63,11 @@ jobs:
       group: badges
       queue: max
     steps:
-      - name: Write coverage.json to the branch badges
+      - name: Write coverage.json and units.json to the branch badges
         env:
           GH_TOKEN: ${{ github.token }}
           COVERAGE: ${{ needs.tests.outputs.coverage }}
+          IMPLEMENTED: ${{ needs.tests.outputs.implemented }}
         run: |
           case "$COVERAGE" in ''|*[!0-9]*) echo "No coverage total from the tests job: '$COVERAGE'"; exit 1;; esac
           git init -q -b badges badges && cd badges
@@ -69,6 +83,18 @@ jobs:
           printf '{"schemaVersion": 1, "label": "coverage", "message": "%s%%", "color": "brightgreen"}\n' \
             "$COVERAGE" > coverage.json
           git add coverage.json
-          if git diff --cached --quiet; then echo "Coverage unchanged at $COVERAGE%."; exit 0; fi
-          git commit -q -m "ci: coverage $COVERAGE% at $GITHUB_SHA"
+          # Green once every unit is implemented; blue while the build is under way.
+          units="units implemented $IMPLEMENTED%"
+          case "$IMPLEMENTED" in
+            ''|*[!0-9]*)
+              echo "No share of units from the tests job: '$IMPLEMENTED'; units.json left as is."
+              units="units implemented unchanged" ;;
+            *)
+              colour=blue; if [ "$IMPLEMENTED" = 100 ]; then colour=brightgreen; fi
+              printf '{"schemaVersion": 1, "label": "units implemented", "message": "%s%%", "color": "%s"}\n' \
+                "$IMPLEMENTED" "$colour" > units.json
+              git add units.json ;;
+          esac
+          if git diff --cached --quiet; then echo "Badges unchanged: coverage $COVERAGE%, $units."; exit 0; fi
+          git commit -q -m "ci: coverage $COVERAGE%, $units at $GITHUB_SHA"
           git push -q "$url" HEAD:badges
