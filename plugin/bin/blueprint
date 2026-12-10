@@ -18,6 +18,11 @@ refuse() {
   exit 1
 }
 
+# Run by uvx in place of a pinned release that has no blueprint entry point (see below).
+[ -z "${BLUEPRINT_PINNED-}" ] ||
+  refuse "Blueprint $BLUEPRINT_PINNED, the release this repository pins, cannot run as a pinned release: it is from before Blueprint's CLI was a package." \
+    "Tell the user: the repository has to move to a newer release, by changing the version line of its .blueprint.toml in a PR of its own."
+
 command -v uv >/dev/null 2>&1 ||
   refuse "uv is not installed or not on the path." \
     "Tell the user to install uv (https://docs.astral.sh/uv/), then run the command again."
@@ -53,9 +58,12 @@ if [ "${BLUEPRINT_RELEASE-}" != bundled ] && [ -n "$top" ] && [ -f "$top/.bluepr
 fi
 own=$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -n 1)
 if [ -n "$pin" ] && [ "$pin" != "$own" ]; then
-  # Git's variables for the repository it runs in (a git hook sets GIT_DIR and GIT_INDEX_FILE) would point uv's own
-  # git, and this lookup, at the user's repository.
-  command -v git >/dev/null 2>&1 && unset $(git rev-parse --local-env-vars 2>/dev/null)
+  # The variables that tie git to a repository (a git hook sets GIT_DIR and GIT_INDEX_FILE) would point uv's own git,
+  # and this lookup, at the user's repository. The user's git config (GIT_CONFIG_*) is kept: a proxy or a URL rewrite
+  # may be in it.
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
+    GIT_PREFIX GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_IMPLICIT_WORK_TREE GIT_NO_REPLACE_OBJECTS \
+    GIT_REPLACE_REF_BASE
   # The release runs by the commit of its tag: uv fetches a tag again on every run, a commit only once, so after the
   # first run it works offline. The commit is looked up once per version and kept in the user's cache.
   ref=$(cat "$cache/blueprint--v$pin" 2>/dev/null) || ref=
@@ -69,9 +77,21 @@ if [ -n "$pin" ] && [ "$pin" != "$own" ]; then
           "The first run of a pinned release needs git and network access. If there is both, the pin names no release: check its version line against the tags blueprint--v*."
       { mkdir -p "$cache" && printf '%s\n' "$ref" >"$cache/blueprint--v$pin"; } 2>/dev/null ;;
   esac
-  # The CLI always prints its reply, so no output means it never got that far, whatever the exit status.
-  reply=$(BLUEPRINT_VERSION=$pin uvx --quiet --from "git+$SOURCE_URL@$ref#subdirectory=plugin/cli" blueprint "$@")
+  # A release with no blueprint entry point, from before Blueprint was a package, makes uvx run the blueprint on the
+  # PATH, this launcher, which would call uvx again without end: BLUEPRINT_PINNED marks the run, and the check at the
+  # top refuses it. --default-index: as for the bundled CLI below, an index the user set elsewhere must not be used.
+  # Offline first: uv rechecks the index every few minutes, and a release fetched once needs no network; online only
+  # when it is not in uv's cache yet. The CLI always prints its reply, so no output means it never started.
+  pinned() {
+    BLUEPRINT_VERSION=$pin BLUEPRINT_PINNED=$pin uvx --quiet --default-index https://pypi.org/simple \
+      --from "git+$SOURCE_URL@$ref#subdirectory=plugin/cli" blueprint "$@"
+  }
+  reply=$(UV_OFFLINE=1 pinned "$@" 2>/dev/null)
   status=$?
+  if [ -z "$reply" ]; then
+    reply=$(pinned "$@")
+    status=$?
+  fi
   [ -n "$reply" ] ||
     refuse "Blueprint $pin, the release this repository pins, stopped without a reply (exit status $status)." \
       "Show the user the error printed above. If uv could not fetch or build it, the first run of a pinned release needs network access."

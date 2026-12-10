@@ -208,19 +208,20 @@ def pinned(tmp_path: Path, source: Path, text: str | None, *args: str, **env: st
     (repo / "sub").mkdir(exist_ok=True)
     if text is not None:
         (repo / ".blueprint.toml").write_text(text)
-    config = tmp_path / "gitconfig"
-    config.write_text(f'[url "{source}"]\n\tinsteadOf = {SOURCE_URL}\n')
     uv_cache = subprocess.run(["uv", "cache", "dir"], check=True, capture_output=True, text=True).stdout.strip()
     return subprocess.run(
         [BIN / "blueprint", *(args or ("status", "show"))],
         check=False,
         env={
             **os.environ, "UV_CACHE_DIR": uv_cache, "XDG_CACHE_HOME": str(tmp_path / "cache"),
-            "GIT_CONFIG_GLOBAL": str(config), **env,
+            # Sent to source through the user's own git config in the environment, which the launcher must keep.
+            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{source}.insteadOf", "GIT_CONFIG_VALUE_0": SOURCE_URL,
+            **env,
         },
         cwd=repo / "sub",
         capture_output=True,
         text=True,
+        timeout=300,  # a launcher that called itself would never end
     )  # fmt: skip
 
 
@@ -238,25 +239,56 @@ def test_a_pin_to_another_release_runs_that_release(tmp_path, source):
     )
 
 
-def test_a_pinned_release_runs_again_without_the_network(tmp_path, source):
-    pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n')
+def spy_on(tmp_path: Path, name: str, line: str) -> Path:
+    """A stand-in for a tool on the PATH that logs line, with the shell's expansions, and runs the real one."""
+    real = shutil.which(name)
+    spy = tmp_path / "spy"
+    spy.mkdir(exist_ok=True)
+    (spy / name).write_text(f'#!/bin/sh\n{line} >> "$SPY_LOG"\nexec {real} "$@"\n')
+    (spy / name).chmod(0o755)
+    return spy
+
+
+def test_a_pinned_release_runs_again_offline_without_asking_the_network(tmp_path, source):
+    spy = spy_on(tmp_path, "uvx", 'echo "offline=${UV_OFFLINE-}"')
+    log = tmp_path / "uvx.log"
+    env = {"PATH": f"{spy}:{os.environ['PATH']}", "SPY_LOG": str(log)}
+    pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', **env)
+    log.unlink()
     shutil.rmtree(source)
 
-    result = pinned(tmp_path, source, None, UV_OFFLINE="1")
+    result = pinned(tmp_path, source, None, **env)
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout + result.stderr
+    assert log.read_text().splitlines() == ["offline=1"]
+
+
+def test_the_users_index_does_not_stop_a_pinned_release(tmp_path, source):
+    result = pinned(
+        tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', UV_DEFAULT_INDEX="https://index.invalid/simple"
+    )
 
     assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout + result.stderr
 
 
+def test_a_pinned_release_that_is_not_a_package_is_refused_and_does_not_call_itself(tmp_path, source):
+    project = source / "plugin" / "cli" / "pyproject.toml"
+    text = project.read_text()
+    project.write_text(text.replace('[project.scripts]\nblueprint = "blueprint.cli.main:run"\n', ""))
+    assert project.read_text() != text
+    git("commit", "-qam", "a release from before the package", cwd=source)
+    git("tag", "-f", "blueprint--v9.9.9", cwd=source)
+
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', PATH=f"{BIN}:{os.environ['PATH']}")
+
+    reply = json.loads(result.stdout)
+    assert reply["error"] == "environment"
+    assert "Blueprint 9.9.9, the release this repository pins, cannot run as a pinned release" in reply["message"]
+
+
 def test_from_a_git_hook_git_is_never_pointed_at_the_users_repository(tmp_path, source):
     # A git hook runs with git's variables naming the repository it runs for; a fetch must not inherit them.
-    real = shutil.which("git")
-    spy = tmp_path / "spy"
-    spy.mkdir()
-    (spy / "git").write_text(
-        '#!/bin/sh\n[ "$1" = rev-parse ] || echo "${GIT_DIR-}|${GIT_INDEX_FILE-}" >> "$SPY_LOG"\n'
-        f'exec {real} "$@"\n'
-    )
-    (spy / "git").chmod(0o755)
+    spy = spy_on(tmp_path, "git", 'echo "${GIT_DIR-}|${GIT_INDEX_FILE-}"')
     log = tmp_path / "git.log"
 
     result = pinned(
