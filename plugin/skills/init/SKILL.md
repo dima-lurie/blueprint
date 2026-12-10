@@ -1,6 +1,6 @@
 ---
 name: init
-description: "Set up a repository to keep its design in Blueprint records, step by step with the user: check what Blueprint needs, create the top record of the tree with blueprint tree init, add the first records beneath it, and tell future sessions about them in CLAUDE.md. Use it when the user wants to start using Blueprint in a repository, or asks how to begin."
+description: "Set up a repository to keep its design in Blueprint records, step by step with the user: check what Blueprint needs, pin the repository to a Blueprint release with blueprint repo setup, create the top record of the tree with blueprint tree init, add the first records beneath it, and tell future sessions about them in CLAUDE.md. Use it when the user wants to start using Blueprint in a repository, or asks how to begin."
 allowed-tools: Bash(blueprint *)
 ---
 
@@ -14,9 +14,17 @@ Tell the user first, plainly: Blueprint is under active development, its lifecyc
 
 - uv on the PATH (`uv --version`): the plugin's `blueprint` runs with it, and fetches its one dependency on first run.
 - A git repository: Blueprint keeps its records in `blueprint/` at the repository's root. `git rev-parse --show-toplevel` finds it; if there is none, ask whether to `git init`.
-- `blueprint record validate` says how many records the repository has (`checked`). If it has any, stop here: it is set up, and `/blueprint:records` is the skill to use. With none, it answers `"checked": 0`.
+- `blueprint record validate` says how many records the repository has (`checked`). If it has any, it is set up: run step 2 if `.blueprint.toml` is missing, then stop, as `/blueprint:records` is the skill to use. With none, it answers `"checked": 0`.
 
-## 2. The top record
+## 2. The release it runs on
+
+```bash
+blueprint repo setup
+```
+
+It writes `.blueprint.toml` at the repository's root, pinning the repository to the Blueprint release that runs it (`version` in the reply). From then on the `blueprint` command runs that release in this repository, whatever release of the plugin is installed, and each session start says when a newer one is out. Moving to a newer release is a change to that file's version line, in a PR of its own. If it answers `conflict`, the repository already pins another release: leave it as it is.
+
+## 3. The top record
 
 The tree of records has one top record: a `system` record for the whole of what the repository builds. Ask the user for:
 
@@ -31,7 +39,7 @@ EOF
 
 `blueprint record schema` lists every field and type.
 
-## 3. The first records beneath it
+## 4. The first records beneath it
 
 Ask what the system is made of: each part someone would change on its own, such as a service, a library, a command-line tool, a skill or an agent, gets a record beneath the top one. Its types come from what it is (`code`, `command`, `skill`, `agent`, or `system` for a part that has parts of its own). Create them one by one, with the user:
 
@@ -43,12 +51,12 @@ EOF
 
 `blueprint record schema --type code` says which topics a record of that type must cover; covering them is the work of design, not of setup. A record with no units yet is fine.
 
-## 4. Check and commit
+## 5. Check and commit
 
 - `blueprint record validate` checks every record: it should answer `"valid": true`, with `checked` the number of records made. A record with no units yet is valid; covering the topics its types require is the work of design. If a record is invalid, its `invalid` entry says what is wrong; fix it through the command.
 - Add a line to the repository's `CLAUDE.md`, creating it if there is none: "This repository keeps its design in Blueprint records in `blueprint/`; they change only through the `blueprint` command." Once records exist, the plugin tells each session this too.
-- Commit `blueprint/` and `CLAUDE.md`, as the repository usually works; in a repository that uses caliper, through an issue and its branch (`/caliper:caliper`).
+- Commit `.blueprint.toml`, `blueprint/` and `CLAUDE.md`, as the repository usually works; in a repository that uses caliper, through an issue and its branch (`/caliper:caliper`).
 
-## 5. Next
+## 6. Next
 
 Units, the decisions, constraints and rejected approaches, are added with `blueprint unit create`, as `/blueprint:records` shows. If the repository also uses caliper, `/caliper:init` sets that up.
