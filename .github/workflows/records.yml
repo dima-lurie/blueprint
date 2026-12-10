@@ -1,0 +1,38 @@
+# Blueprint's own records (#380): `blueprint record validate` checks every record in blueprint/, on every PR and on
+# each commit to main, and the run fails when any record has an issue, such as a unit missing its links file. The CLI
+# answers `ok` with `valid: false` for a record with issues (agent-contracts/code.md C2), so the step reads the reply
+# rather than the exit status, and then prints the issues of each invalid record, each with its fix.
+# Runs on every PR, not only ones touching blueprint/: a change to the CLI can make a record that was valid invalid.
+name: Records
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - name: Validate every record
+        run: |
+          reply=$(plugin/bin/blueprint record validate) || true
+          if jq -e '.status == "ok" and .valid == true' <<< "$reply" > /dev/null; then
+            jq -r '"All \(.checked) records are valid."' <<< "$reply"
+            exit 0
+          fi
+          echo "::error::blueprint record validate found records with issues, or did not answer."
+          jq 'del(.next)' <<< "$reply" || echo "$reply"
+          for name in $(jq -r '.invalid // {} | keys[]' <<< "$reply" 2> /dev/null); do
+            echo "::group::Issues of $name"
+            plugin/bin/blueprint record validate "$name" | jq '.issues'
+            echo "::endgroup::"
+          done
+          exit 1
