@@ -38,10 +38,14 @@ def read_links(path: Path) -> LinksFile | Faulty:
         return Faulty(field_errors(error), as_far_as_read(data))
 
 
+def make_folder(folder: Path) -> None:
+    # Made before a write that needs it, so a folder that cannot be made fails the write before anything changed.
+    (folder / LINKS_FOLDER).mkdir(exist_ok=True)
+
+
 def write_links(folder: Path, number: str, links: LinksFile) -> None:
-    path = links_file(folder, number)
-    path.parent.mkdir(exist_ok=True)
-    repo.write_json(path, links.stored())
+    make_folder(folder)
+    repo.write_json(links_file(folder, number), links.stored())
 
 
 def write_planned(folder: Path, number: str) -> None:

@@ -7,6 +7,7 @@ from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
 from blueprint.links import store as links
+from blueprint.links.model import LINKED_KINDS
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store as records
@@ -132,9 +133,14 @@ def repeated(units: Units, new: NewUnit, kind: Kind) -> UnitFile | None:
     return None
 
 
+def has_links(record: RecordFile, kind: Kind) -> bool:
+    # A system's units are implemented only through its components (links:D013).
+    return kind in LINKED_KINDS and SYSTEM not in record.types
+
+
 def write_links(folder: Path, record: RecordFile, number: str) -> bool:
-    # A system's units are implemented only through its components (links:D013). Returns whether it wrote one.
-    if not links.is_linked(number) or SYSTEM in record.types or links.links_file(folder, number).exists():
+    # Returns whether it wrote one.
+    if not has_links(record, Kind(number[0])) or links.links_file(folder, number).exists():
         return False
     links.write_planned(folder, number)
     return True
@@ -166,6 +172,8 @@ def create(args: list[str]) -> dict[str, object] | Partial:
             check_of(folder, units.numbers, new, None)
             check_place(folder, record, outline, new, None)
             check_title(folder, units.titles(), new, kind, None)
+            if has_links(record, kind):
+                links.make_folder(folder)
             # Taken only once every check passed, so a refused unit uses up no number.
             number = f"{kind.value}{records.take_number(folder, record, kind):03}"
             unit = UnitFile(id=unit_id(number, FIRST_REVISION), **new.model_dump())

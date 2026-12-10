@@ -591,3 +591,14 @@ def test_the_units_of_a_system_get_no_links_file(repo, cli):
         cli("unit", "create", "blueprint", "--kind", kind, stdin=titled(kind))
     assert (repo / "blueprint" / "blueprint" / "D001.json").is_file()
     assert list(repo.rglob(".links")) == []
+
+
+def test_a_links_folder_that_cannot_be_made_fails_the_create_before_anything_is_written(repo, auth, cli):
+    (auth / ".links").write_text("")
+    before = {path: path.read_bytes() for path in auth.rglob("*") if path.is_file()}
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    assert (code, reply["error"]) == (1, "environment")
+    assert ".links" in reply["message"]
+    assert {path: path.read_bytes() for path in auth.rglob("*") if path.is_file()} == before
+    code, reply = cli("unit", "create", "auth", "--kind", "R", stdin=UNIT)
+    assert (code, reply["unit"]["id"]) == (0, "R001.01")
