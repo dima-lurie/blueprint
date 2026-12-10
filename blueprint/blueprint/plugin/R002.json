@@ -1,7 +1,7 @@
 {
   "id": "R002.01",
-  "title": "A pinned release run as a package, with uvx",
-  "statement": "The CLI would become a package with an entry point, and the launcher would run uvx --from git+\u2026@<tag>#subdirectory=plugin/cli blueprint, as caliper's does.",
-  "why": "It needs a build backend, a dependency fetched on every user's machine (C1), and could run only releases whose CLI is a package. A clone of the tag runs any release, with its own launcher.",
+  "title": "A pinned release fetched by cloning its tag",
+  "statement": "The launcher would shallow-clone the pinned release's tag into the user's cache and run that release's own launcher, with no build backend.",
+  "why": "Our own fetch, cache and race handling, where the PR's review found two bugs; uv already does all of it, as for caliper (the user's choice). Old releases that are not a package need not run: Blueprint keeps no backward compatibility.",
   "of": "D008"
 }

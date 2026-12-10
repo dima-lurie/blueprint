@@ -1,7 +1,7 @@
 {
   "id": "D008.01",
   "title": "The launcher runs the release the repository pins",
-  "statement": "bin/blueprint reads the first .blueprint.toml up. A pin other than the plugin's own version: it clones that release's tag once into the user's cache and runs its launcher. No pin, the same version, or BLUEPRINT_RELEASE=bundled: it runs its own CLI.",
-  "why": "As caliper's launcher runs its pin. Delegated (U4): a clone needs only git and runs any release; the usual case stays offline; CI sets bundled, so it checks the code under review, not the pin.",
+  "statement": "bin/blueprint reads .blueprint.toml at the git root. A pin other than its own release runs as a package: uvx installs the CLI from the tag's commit, looked up once. No pin, its own release, its own checkout, or BLUEPRINT_RELEASE=bundled: its own CLI.",
+  "why": "As caliper's launcher runs its pin, with uv doing the fetching and caching (the user's choice). Its own checkout and CI run the code under work, not the pin. Git's variables are cleared, as a git hook sets them.",
   "topic": "interface"
 }
