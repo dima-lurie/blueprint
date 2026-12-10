@@ -6,11 +6,12 @@ from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
+from blueprint.links import store as links
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store as records
 from blueprint.tree import store as tree
-from blueprint.record.model import RecordFile
+from blueprint.record.model import SYSTEM, RecordFile
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
 from blueprint.unit import store
@@ -143,6 +144,9 @@ def create(args: list[str]) -> dict[str, object] | Partial:
             number = f"{kind.value}{records.take_number(folder, record, kind):03}"
             unit = UnitFile(id=unit_id(number, FIRST_REVISION), **new.model_dump())
             store.write_unit(folder, unit)
+            # A system's units are implemented only through its components (links:D013).
+            if links.is_linked(number) and SYSTEM not in record.types:
+                links.write_planned(folder, number)
     return reply(folder, unit, units, outline, None)
 
 

@@ -13,7 +13,9 @@ from tests.plugin.cli.blueprint.support import (
     AUTH,
     CLI,
     NO_DATA,
+    PLANNED_LINKS,
     RETRIES,
+    SYSTEM,
     UNIT,
     add_unit,
     edit_record,
@@ -74,7 +76,8 @@ def test_a_refused_create_writes_nothing_and_uses_up_no_number(repo, auth, cli, 
     code, _ = cli("unit", "create", "auth", "--kind", "D", stdin=unit)
     assert code == 1
     assert counters(repo) == before
-    assert sorted(path.name for path in auth.iterdir()) == ["D001.json", "record.json"]
+    assert sorted(path.name for path in auth.iterdir()) == [".links", "D001.json", "record.json"]
+    assert [path.name for path in (auth / ".links").iterdir()] == ["D001.links.json"]
     _, reply = cli("unit", "create", "auth", "--kind", "D", stdin=titled("two"))
     assert reply["unit"]["id"] == "D002.01"
 
@@ -526,3 +529,20 @@ def test_revise_that_repairs_the_only_faulty_unit_over_a_faulty_outline_names_on
     assert "faulty" not in reply
     assert list(reply["faulty_outline"]) == ["problems"]
     assert "A unit in `faulty`" not in reply["hint"]
+
+
+def test_a_created_decision_or_constraint_of_a_component_gets_a_planned_links_file_and_a_rejection_none(auth, cli):
+    for kind in "DCR":
+        cli("unit", "create", "auth", "--kind", kind, stdin=titled(kind))
+    assert sorted(path.name for path in (auth / ".links").iterdir()) == ["C001.links.json", "D001.links.json"]
+    assert json.loads((auth / ".links" / "D001.links.json").read_text()) == PLANNED_LINKS
+    _, reply = cli("record", "validate", "auth")
+    assert [issue for issue in reply["issues"] if issue["kind"] == "links"] == []
+
+
+def test_the_units_of_a_system_get_no_links_file(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    for kind in "DC":
+        cli("unit", "create", "blueprint", "--kind", kind, stdin=titled(kind))
+    assert (repo / "blueprint" / "blueprint" / "D001.json").is_file()
+    assert list(repo.rglob(".links")) == []

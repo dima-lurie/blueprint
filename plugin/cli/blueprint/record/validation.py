@@ -3,12 +3,14 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from blueprint.links import store as links
+from blueprint.links.model import LINKS_FILE, LINKS_FOLDER, LinksFile
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline, place_name
 from blueprint.record import store
 from blueprint.record.coverage import Coverage, cover, misplaced_fix
 from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, RecordFile
-from blueprint.record.state import RecordState, state_of
+from blueprint.record.state import RecordState, is_system, state_of
 from blueprint.record.tree import in_loop
 from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
@@ -16,6 +18,7 @@ from blueprint.unit.store import Units, read_units, unit_numbers
 UNIT_FILE_IN_ANY_CASE = re.compile(rf"({NUMBER_PATTERN})\.json", re.IGNORECASE)
 RECORD_FILES = frozenset({store.RECORD_FILE, outlines.OUTLINE_FILE})
 AGAIN = "validate again after the repair"
+MISSING_LINKS_FIX = "TODO"
 
 
 class IssueKind(StrEnum):
@@ -28,6 +31,7 @@ class IssueKind(StrEnum):
     PLACE = "place"
     COVERAGE = "coverage"
     STRUCTURE = "structure"
+    LINKS = "links"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,6 +164,75 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     return found + ([] if planned else coverage_issues(coverage, short_name))
 
 
+def missing_links(number: str) -> Issue:
+    return Issue(
+        file=links.relative(number),
+        unit=number,
+        kind=IssueKind.LINKS,
+        problem=f"{number} has no links file, which every decision and constraint of a component record has.",
+        fix=MISSING_LINKS_FIX,
+    )
+
+
+def unwanted_links(number: str, why: str) -> Issue:
+    return Issue(
+        file=links.relative(number),
+        unit=number,
+        kind=IssueKind.LINKS,
+        problem=f"{links.relative(number)} has no unit to belong to: {why}.",
+        fix="Tell the user to remove it with `git rm`.",
+    )
+
+
+def faulty_links(number: str, problems: str) -> Issue:
+    return Issue(
+        file=links.relative(number),
+        unit=number,
+        kind=IssueKind.LINKS,
+        problem=problems,
+        fix=f"Tell the user that {links.relative(number)} has to be repaired by hand: only the CLI writes it.",
+    )
+
+
+def stray_in_links(name: str) -> Issue:
+    return Issue(
+        file=f"{LINKS_FOLDER}/{name}",
+        kind=IssueKind.LINKS,
+        problem=f"{name} is not a links file: {LINKS_FOLDER} holds only files named after a unit, as in "
+        "D003.links.json.",
+        fix=f"Tell the user to move it out of {LINKS_FOLDER} or remove it.",
+    )
+
+
+def links_issues(folder: Path, present: list[str]) -> list[Issue]:
+    # Every decision and constraint of a component record has its links file, and every links file its unit
+    # (links:D013).
+    system = is_system(folder)
+    kept = links.links_numbers(folder)
+    found = [
+        missing_links(number) for number in present if not system and links.is_linked(number) and number not in kept
+    ]
+    for number in kept:
+        if system:
+            found.append(unwanted_links(number, "the record is a system, whose units no code implements"))
+        elif number not in present:
+            found.append(unwanted_links(number, f"the record has no unit {number}"))
+        elif not links.is_linked(number):
+            found.append(unwanted_links(number, f"{number} is a rejected approach, which no code implements"))
+        else:
+            read = links.read_links(links.links_file(folder, number))
+            if not isinstance(read, LinksFile):
+                found.append(faulty_links(number, read.problems))
+    hidden = folder / LINKS_FOLDER
+    if hidden.is_dir():
+        found += [
+            stray_in_links(path.name)
+            for path in sorted(hidden.iterdir())
+            if not (LINKS_FILE.fullmatch(path.name) and path.is_file()) and not path.name.startswith(".")
+        ]
+    return found
+
+
 def record_issues(folder: Path, present: list[str], units: Units) -> list[Issue]:
     record = store.read_record(folder)
     if not isinstance(record, RecordFile):
@@ -199,4 +272,5 @@ def issues_of(folder: Path) -> list[Issue]:
         *unit_file_issues(units, short_name),
         *file_name_issues(folder),
         *of_issues(units, short_name),
+        *links_issues(folder, present),
     ]

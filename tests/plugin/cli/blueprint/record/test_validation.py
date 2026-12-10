@@ -10,6 +10,7 @@ from tests.plugin.cli.blueprint.support import (
     SYSTEM,
     add_unit,
     edit_record,
+    links_file,
     outline_file,
     record_file,
     unit_file,
@@ -144,6 +145,7 @@ def test_a_unit_file_that_does_not_fit_the_model_is_an_issue_with_its_repair(rep
 
 def test_a_unit_file_that_is_not_json_is_an_issue(repo, auth, cli):
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    add_unit(repo, "D001")
     unit_file(repo, "D001").write_text("{")
     [issue] = issues(cli)
     assert (issue["unit"], issue["kind"]) == ("D001", "unit_file")
@@ -266,7 +268,8 @@ def test_without_a_name_every_record_is_checked_and_only_the_broken_are_summaris
     reply = validated(cli)
     assert reply["valid"] is False
     assert reply["checked"] == 2
-    assert reply["invalid"] == {"auth": {"issues": 3, "kinds": {"counter": 1, "unit_file": 1, "reference": 1}}}
+    kinds = {"counter": 1, "unit_file": 1, "reference": 1, "links": 2}
+    assert reply["invalid"] == {"auth": {"issues": 5, "kinds": kinds}}
     assert "record validate <short_name>" in reply["detail"]
     assert "issues" not in reply
 
@@ -308,9 +311,9 @@ def test_an_extra_or_malformed_argument_is_refused(repo, auth, cli, argv):
 def test_validating_writes_nothing_and_a_repeat_answers_the_same(repo, auth, cli):
     add_unit(repo, "D001")
     folder = repo / "blueprint" / "auth"
-    before = {path.name: path.read_bytes() for path in folder.iterdir()}
+    before = {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
     assert validated(cli, "auth") == validated(cli, "auth")
-    assert {path.name: path.read_bytes() for path in folder.iterdir()} == before
+    assert {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()} == before
 
 
 def test_a_broken_record_is_validated_with_the_status_ok_since_its_faults_are_the_answer(repo, auth, cli):
@@ -325,3 +328,75 @@ def test_a_broken_record_is_validated_with_the_status_ok_since_its_faults_are_th
     # The same record is partial when it is shown: there the faulty files are left out of the answer.
     code, reply = cli("record", "show", "auth")
     assert (code, reply["status"]) == (0, "partial")
+
+
+def links_issues(cli) -> list[tuple[str | None, str]]:
+    return [(issue.get("unit"), issue["problem"]) for issue in issues(cli) if issue["kind"] == "links"]
+
+
+def test_a_decision_or_constraint_without_its_links_file_is_an_issue(repo, auth, cli):
+    for unit in ("D001", "C001", "R001"):
+        add_unit(repo, unit)
+    edit_record(repo, next_number={"D": 2, "C": 2, "R": 2})
+    links_file(repo, "C001").unlink()
+    [issue] = [issue for issue in issues(cli) if issue["kind"] == "links"]
+    assert (issue["file"], issue["unit"]) == (".links/C001.links.json", "C001")
+    assert "has no links file" in issue["problem"]
+
+
+@pytest.mark.parametrize(
+    ("unit", "why"),
+    [("D002", "the record has no unit D002"), ("R001", "R001 is a rejected approach")],
+)
+def test_a_links_file_without_its_unit_is_an_issue(repo, auth, cli, unit, why):
+    add_unit(repo, "R001")
+    edit_record(repo, next_number={"D": 3, "C": 1, "R": 2})
+    links_file(repo, unit).parent.mkdir(exist_ok=True)
+    links_file(repo, unit).write_text(json.dumps({"state": "planned"}))
+    [(found, problem)] = links_issues(cli)
+    assert found == unit
+    assert why in problem
+
+
+def test_the_units_of_a_system_have_no_links_files(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    cli("unit", "create", "blueprint", "--kind", "D", stdin={"title": "t", "statement": "s.", "why": "w."})
+    folder = repo / "blueprint" / "blueprint"
+    reply = validated(cli, "blueprint")
+    assert [issue for issue in reply["issues"] if issue["kind"] == "links"] == []
+
+    (folder / ".links").mkdir()
+    (folder / ".links" / "D001.links.json").write_text("{}")
+    reply = validated(cli, "blueprint")
+    [issue] = [issue for issue in reply["issues"] if issue["kind"] == "links"]
+    assert "the record is a system" in issue["problem"]
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("{", "Invalid JSON"),
+        (json.dumps({"state": "stale"}), "state"),
+        (
+            json.dumps({"state": "planned", "revision": 2, "anchors": [], "proofs": [], "references": {}}),
+            "a planned unit",
+        ),
+    ],
+)
+def test_a_links_file_that_does_not_fit_its_model_is_an_issue(repo, auth, cli, text, problem):
+    add_unit(repo, "D001")
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    links_file(repo, "D001").write_text(text)
+    [(found, problems)] = links_issues(cli)
+    assert found == "D001"
+    assert problem in problems
+
+
+def test_a_file_in_the_links_folder_that_is_not_a_links_file_is_an_issue_and_a_dot_file_is_not(repo, auth, cli):
+    add_unit(repo, "D001")
+    edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
+    folder = links_file(repo, "D001").parent
+    (folder / "notes.txt").write_text("")
+    (folder / ".D002.links.json.123.tmp").write_text("")
+    [issue] = [issue for issue in issues(cli) if issue["kind"] == "links"]
+    assert (issue["file"], "unit" in issue) == (".links/notes.txt", False)

@@ -40,7 +40,7 @@ def test_a_file_that_is_no_part_of_the_record_is_a_structure_issue(repo, auth, c
     found = issues(cli)
     assert kinds(found) == ["file_name", *["structure"] * 4]
     assert list(structure(found)) == ["D0001.json", "D1.json", "README.md", "notes.json"]
-    assert "outline.json, its unit files and the folders of its records" in found[1]["problem"]
+    assert "outline.json, its unit files, its .links folder and the folders of its records" in found[1]["problem"]
     assert "move it out of blueprint/ or remove it" in found[1]["fix"]
 
 
