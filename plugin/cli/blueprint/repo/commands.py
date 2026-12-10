@@ -17,8 +17,11 @@ def setup(args: list[str]) -> dict[str, object]:
     with repo.file_errors_refused():
         if not path.exists():
             temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-            temporary.write_text(pin.text(own), encoding="utf-8")
-            temporary.replace(path)
+            try:
+                temporary.write_text(pin.text(own), encoding="utf-8")
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
             return {"file": str(path), "version": own, "written": True}
         pinned = pin.read(path)
     if pinned is None:
