@@ -106,8 +106,8 @@ def test_a_faulty_record_file_is_an_issue_and_the_units_are_still_checked(repo, 
     assert (first["file"], first["kind"]) == ("record.json", "record_file")
     assert named in first["problem"] + first["fix"]
     assert (
-        "The counters, outline.json, the units' places, the coverage and whether the record may hold records "
-        "were not checked" in first["fix"]
+        "The counters, outline.json, the units' places, the coverage, the links files and whether the record "
+        "may hold records were not checked" in first["fix"]
     )
     # The counter is unknown, so D001 is no counter issue; its own fault is still found.
     assert (second["file"], second["unit"], second["kind"]) == ("D001.json", "D001", "unit_file")
@@ -145,7 +145,7 @@ def test_a_unit_file_that_does_not_fit_the_model_is_an_issue_with_its_repair(rep
 
 def test_a_unit_file_that_is_not_json_is_an_issue(repo, auth, cli):
     edit_record(repo, next_number={"D": 2, "C": 1, "R": 1})
-    add_unit(repo, "D001")
+    # A faulty unit with no links file is repaired first: its unit_file issue is its only one.
     unit_file(repo, "D001").write_text("{")
     [issue] = issues(cli)
     assert (issue["unit"], issue["kind"]) == ("D001", "unit_file")
@@ -268,8 +268,9 @@ def test_without_a_name_every_record_is_checked_and_only_the_broken_are_summaris
     reply = validated(cli)
     assert reply["valid"] is False
     assert reply["checked"] == 2
-    kinds = {"counter": 1, "unit_file": 1, "reference": 1, "links": 2}
-    assert reply["invalid"] == {"auth": {"issues": 5, "kinds": kinds}}
+    # D001 is faulty, so only D002 is missing its links file.
+    kinds = {"counter": 1, "unit_file": 1, "reference": 1, "links": 1}
+    assert reply["invalid"] == {"auth": {"issues": 4, "kinds": kinds}}
     assert "record validate <short_name>" in reply["detail"]
     assert "issues" not in reply
 
@@ -401,3 +402,13 @@ def test_a_file_in_the_links_folder_that_is_not_a_links_file_is_an_issue_and_a_d
     (folder / ".D002.links.json.123.tmp").write_text("")
     [issue] = [issue for issue in issues(cli) if issue["kind"] == "links"]
     assert (issue["file"], "unit" in issue) == (".links/notes.txt", False)
+
+
+def test_a_faulty_record_file_leaves_the_links_files_unchecked(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    cli("unit", "create", "blueprint", "--kind", "D", stdin={"title": "t", "statement": "s.", "why": "w."})
+    path = repo / "blueprint" / "blueprint" / "record.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"extra": 1}))
+    found = validated(cli, "blueprint")["issues"]
+    assert [issue["kind"] for issue in found] == ["record_file"]
+    assert "the links files" in found[0]["fix"]

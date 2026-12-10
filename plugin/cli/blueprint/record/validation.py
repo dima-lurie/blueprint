@@ -9,8 +9,8 @@ from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline, place_name
 from blueprint.record import store
 from blueprint.record.coverage import Coverage, cover, misplaced_fix
-from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, RecordFile
-from blueprint.record.state import RecordState, is_system, state_of
+from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, RecordFile
+from blueprint.record.state import RecordState, state_of
 from blueprint.record.tree import in_loop
 from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
@@ -205,14 +205,15 @@ def stray_in_links(name: str) -> Issue:
     )
 
 
-def links_issues(folder: Path, present: list[str]) -> list[Issue]:
+def links_issues(folder: Path, record: RecordFile, units: Units) -> list[Issue]:
     # Every decision and constraint of a component record has its links file, and every links file its unit
-    # (links:D013).
-    system = is_system(folder)
+    # (links:D013). A unit whose own file is faulty is repaired first, and its unit_file issue says how.
+    system = SYSTEM in record.types
     kept = links.links_numbers(folder)
+    present = units.numbers
     found = [
         missing_links(number, folder.name)
-        for number in present
+        for number in units.sound
         if not system and links.is_linked(number) and number not in kept
     ]
     for number in kept:
@@ -236,16 +237,16 @@ def links_issues(folder: Path, present: list[str]) -> list[Issue]:
     return found
 
 
-def record_issues(folder: Path, present: list[str], units: Units) -> list[Issue]:
-    record = store.read_record(folder)
+def record_issues(folder: Path, record: RecordFile | store.Fault, present: list[str], units: Units) -> list[Issue]:
     if not isinstance(record, RecordFile):
+        # Whether the record is a system decides which units have links files, so they wait for it too.
         return [
             Issue(
                 file=store.RECORD_FILE,
                 kind=IssueKind.RECORD_FILE,
                 problem=record.problem,
-                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places, the coverage and "
-                f"whether the record may hold records were not checked; {AGAIN}.",
+                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places, the coverage, the "
+                f"links files and whether the record may hold records were not checked; {AGAIN}.",
             )
         ]
     counters = [
@@ -270,10 +271,11 @@ def issues_of(folder: Path) -> list[Issue]:
     # Listed before the record file is read, as when a record is loaded.
     present = unit_numbers(folder)
     units = read_units(folder, present)
+    record = store.read_record(folder)
     return [
-        *record_issues(folder, present, units),
+        *record_issues(folder, record, present, units),
         *unit_file_issues(units, short_name),
         *file_name_issues(folder),
         *of_issues(units, short_name),
-        *links_issues(folder, present),
+        *(links_issues(folder, record, units) if isinstance(record, RecordFile) else []),
     ]
