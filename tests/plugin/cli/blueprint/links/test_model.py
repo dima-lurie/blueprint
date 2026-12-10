@@ -48,3 +48,39 @@ def test_places_and_references_are_written_sorted_and_keys_in_a_fixed_order():
     assert list(stored["anchors"][1]) == ["file", "start", "end", "name", "fingerprint"]
     assert "name" not in stored["anchors"][0]
     assert list(stored["references"]) == ["auth:D003", "zeta:D001"]
+
+
+@pytest.mark.parametrize("file", ["a.py", "src/a.py", ".github/workflows/x.yml"])
+def test_a_path_runs_from_the_repository_root(file):
+    assert place(file, 1, 1).file == file
+
+
+@pytest.mark.parametrize("file", ["", "/etc/x", "a/../b", "..", "./a", "a\\b", "a//b", "a/"])
+def test_a_path_that_does_not_run_from_the_root_with_slashes_is_refused(file):
+    with pytest.raises(ValidationError, match="from the repository root"):
+        place(file, 1, 1)
+
+
+def linked(state: str, **fields: object) -> dict[str, object]:
+    anchor = place("a.py", 1, 2).model_dump()
+    return {"state": state, "revision": 1, "anchors": [anchor], "proofs": [anchor], "references": {}} | fields
+
+
+@pytest.mark.parametrize(
+    ("fields", "problem"),
+    [
+        (linked("implemented", revision=None), "has a revision and at least one anchor"),
+        (linked("implemented", anchors=[]), "has a revision and at least one anchor"),
+        (linked("verified", anchors=[]), "has a revision and at least one anchor"),
+        (linked("verified", proofs=[]), "a verified unit has at least one proof"),
+        (linked("implemented", references={"auth:D003": "C001.02"}), "auth:D003 is of another unit"),
+    ],
+)
+def test_a_links_file_fits_its_state_and_its_references_name_their_units(fields, problem):
+    with pytest.raises(ValidationError, match=problem):
+        LinksFile.model_validate(fields)
+
+
+def test_an_implemented_unit_may_lack_a_proof_and_a_verified_one_has_one():
+    assert LinksFile.model_validate(linked("implemented", proofs=[])).state is UnitState.IMPLEMENTED
+    assert LinksFile.model_validate(linked("verified", references={"auth:D003": "D003.02"})).proofs

@@ -1,8 +1,9 @@
 import re
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from blueprint.record.model import SHORT_NAME_PATTERN
 from blueprint.shared.described import DescribedEnum
 from blueprint.unit.model import ID_PATTERN, NUMBER_PATTERN, Kind
 
@@ -13,7 +14,7 @@ LINKS_SUFFIX = ".links.json"
 LINKS_FILE = re.compile(rf"({NUMBER_PATTERN})\.links\.json")
 FINGERPRINT_PATTERN = r"^[0-9a-f]{16}$"
 # A reference names the record always, as in auth:D003 (links:D012).
-REFERENCE_PATTERN = rf"^[a-z][a-z0-9-]{{0,39}}:{NUMBER_PATTERN}$"
+REFERENCE_PATTERN = rf"^{SHORT_NAME_PATTERN.strip('^$')}:{NUMBER_PATTERN}$"
 
 
 class UnitState(DescribedEnum):
@@ -26,11 +27,20 @@ class Place(BaseModel):
     # An anchor or a proof: lines from 1, both ends included, and a path from the repository root (links:D015).
     model_config = ConfigDict(extra="forbid")
 
-    file: Annotated[str, Field(min_length=1)]
+    file: str
     start: Annotated[int, Field(ge=1)]
     end: Annotated[int, Field(ge=1)]
-    name: str | None = None
+    name: Annotated[str, Field(min_length=1)] | None = None
     fingerprint: Annotated[str, Field(pattern=FINGERPRINT_PATTERN)]
+
+    @field_validator("file")
+    @classmethod
+    def from_the_root(cls, value: str) -> str:
+        # A path from the repository root, with / (links:D015): no backslash, and no empty, . or .. segment.
+        if "\\" in value or any(part in {"", ".", ".."} for part in value.split("/")):
+            msg = "a path runs from the repository root with /, and has no empty, . or .. part"
+            raise ValueError(msg)
+        return value
 
     @model_validator(mode="after")
     def in_order(self) -> "Place":
@@ -52,10 +62,28 @@ class LinksFile(BaseModel):
     references: dict[Annotated[str, Field(pattern=REFERENCE_PATTERN)], Annotated[str, Field(pattern=ID_PATTERN)]]
 
     @model_validator(mode="after")
-    def planned_is_empty(self) -> "LinksFile":
-        # A planned unit's file has every field, its lists empty and no revision (links:D018).
-        if self.state is UnitState.PLANNED and (self.revision or self.anchors or self.proofs or self.references):
-            msg = "a planned unit has no revision, anchors, proofs or references"
+    def fits_its_state(self) -> "LinksFile":
+        # A planned unit's file has every field, its lists empty and no revision (links:D018); an implemented one
+        # has a revision and at least one anchor (links:D014); a verified one also a proof the verifier confirmed.
+        if self.state is UnitState.PLANNED:
+            if self.revision is not None or self.anchors or self.proofs or self.references:
+                msg = "a planned unit has no revision, anchors, proofs or references"
+                raise ValueError(msg)
+            return self
+        if self.revision is None or not self.anchors:
+            msg = f"an {self.state} unit has a revision and at least one anchor"
+            raise ValueError(msg)
+        if self.state is UnitState.VERIFIED and not self.proofs:
+            msg = "a verified unit has at least one proof"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def references_match(self) -> "LinksFile":
+        # The revision kept for auth:D003 is a revision of D003.
+        wrong = [key for key, kept in self.references.items() if key.partition(":")[2] != kept.partition(".")[0]]
+        if wrong:
+            msg = f"the revision kept for {', '.join(wrong)} is of another unit"
             raise ValueError(msg)
         return self
 
