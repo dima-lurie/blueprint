@@ -1,0 +1,7 @@
+{
+  "id": "R002.01",
+  "title": "A pinned release run as a package, with uvx",
+  "statement": "The CLI would become a package with an entry point, and the launcher would run uvx --from git+\u2026@<tag>#subdirectory=plugin/cli blueprint, as caliper's does.",
+  "why": "It needs a build backend, a dependency fetched on every user's machine (C1), and could run only releases whose CLI is a package. A clone of the tag runs any release, with its own launcher.",
+  "of": "D008"
+}

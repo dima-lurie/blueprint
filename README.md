@@ -37,6 +37,7 @@ Paste these into Claude Code:
 
 - Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
 - At the start of each session, the plugin says so when uv is missing or the system is not macOS or Linux, and says nothing when all is well.
+- A repository pins the Blueprint release it uses in `.blueprint.toml`, which `blueprint repo setup` (or the skill `/blueprint:init`) writes. The `blueprint` command runs that release there, whatever release of the plugin is installed; the skills and hooks are the installed plugin's ([#387](https://github.com/dima-lurie/blueprint/issues/387)). When a newer release is out, the session start says so, and Claude knows how to move the repository to it in a PR of its own.
 - Installs the latest release, from the `release` branch. Today that is 0.5.0: the CLI, and a skill and a session-start note that steer Claude to it for records; no lifecycle skills yet.
 
 ## With caliper
@@ -99,6 +100,7 @@ It is not for you if you want your own spec format or process, another agent or 
 | --- | --- | --- |
 | [`plugin/`](plugin/) | What a user installs: the manifest, the `blueprint` launcher and the CLI, a Python program | Yes |
 | [`blueprint/`](blueprint/) | Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component | No |
+| [`.blueprint.toml`](.blueprint.toml) | The Blueprint release this repo's own records are kept with; CI checks them with the CLI in the tree | No |
 | [`agent-contracts/`](agent-contracts/) | The rules the agents working on this repo follow, each with its why and what enforces it | No |
 | [`.caliper.toml`](.caliper.toml), [`Makefile`](Makefile), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins, which the caliper plugin runs; `make setup` points git at the hooks; most of `.githooks/` and `.github/` is written by `caliper repo setup`. The tests | No |
 

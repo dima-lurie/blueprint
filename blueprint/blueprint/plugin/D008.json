@@ -1,0 +1,7 @@
+{
+  "id": "D008.01",
+  "title": "The launcher runs the release the repository pins",
+  "statement": "bin/blueprint reads the first .blueprint.toml up. A pin other than the plugin's own version: it clones that release's tag once into the user's cache and runs its launcher. No pin, the same version, or BLUEPRINT_RELEASE=bundled: it runs its own CLI.",
+  "why": "As caliper's launcher runs its pin. Delegated (U4): a clone needs only git and runs any release; the usual case stays offline; CI sets bundled, so it checks the code under review, not the pin.",
+  "topic": "interface"
+}

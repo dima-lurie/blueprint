@@ -1,0 +1,7 @@
+{
+  "id": "D007.01",
+  "title": "A repository pins the Blueprint release it uses in .blueprint.toml",
+  "statement": ".blueprint.toml at a repository's root holds a [blueprint] table with one key, version: the release the repository uses, in the shape of caliper's .caliper.toml. blueprint repo setup writes it. Blueprint's own repository has one.",
+  "why": "One release checks and writes a repository's records, whatever plugin is installed for others. The name and shape match caliper; Blueprint pins itself because it documents itself with Blueprint (the user's choices, #385).",
+  "topic": "interface"
+}
