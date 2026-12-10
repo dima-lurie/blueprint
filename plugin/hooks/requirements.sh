@@ -1,5 +1,5 @@
 #!/bin/sh
-# Claude Code runs this at the start of a session. When something Blueprint needs is missing, uv or a supported
+# Claude Code runs this at the start of a session. When something Blueprint needs is missing, uv, git or a supported
 # system, it shows the user one note and tells Claude the same, each line with its fix; when all is well it prints
 # nothing. It never fails the session, and, like every hook, needs only the shell and POSIX tools.
 problems=
@@ -12,6 +12,8 @@ case $(uname -s) in
 esac
 command -v uv >/dev/null 2>&1 ||
   add "uv is not installed, so the blueprint command cannot run: install it from https://docs.astral.sh/uv/."
+command -v git >/dev/null 2>&1 ||
+  add "git is not installed, so a repository's pinned Blueprint release cannot be fetched, nor a newer one found: install it."
 
 [ -n "$problems" ] || exit 0
 # Into JSON: escape backslashes and quotes, and join the lines with \n.

@@ -24,6 +24,7 @@ def bin_dir(tmp_path: Path) -> Path:
         found = shutil.which(name)
         assert found, name
         (folder / name).symlink_to(found)
+    tool(folder, "git", "#!/bin/sh\n")
     return folder
 
 
@@ -62,3 +63,14 @@ def test_on_another_system_it_says_so_and_names_both_problems_in_one_note(bin_di
     message = reply["systemMessage"]
     assert "MINGW64_NT-10.0; Blueprint runs on macOS and Linux only" in message
     assert message.count("\n- ") == 2
+
+
+def test_without_git_it_says_how_to_get_it(bin_dir: Path) -> None:
+    tool(bin_dir, "uv", "#!/bin/sh\n")
+    (bin_dir / "git").unlink()
+
+    reply = run(bin_dir)
+
+    assert reply is not None
+    assert "git is not installed" in reply["systemMessage"]
+    assert reply["systemMessage"].count("\n- ") == 1
