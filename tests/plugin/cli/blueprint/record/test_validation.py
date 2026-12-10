@@ -342,6 +342,7 @@ def test_a_decision_or_constraint_without_its_links_file_is_an_issue(repo, auth,
     [issue] = [issue for issue in issues(cli) if issue["kind"] == "links"]
     assert (issue["file"], issue["unit"]) == (".links/C001.links.json", "C001")
     assert "has no links file" in issue["problem"]
+    assert "unit create auth --kind C" in issue["fix"]
 
 
 @pytest.mark.parametrize(

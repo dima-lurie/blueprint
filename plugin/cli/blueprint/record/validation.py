@@ -18,7 +18,6 @@ from blueprint.unit.store import Units, read_units, unit_numbers
 UNIT_FILE_IN_ANY_CASE = re.compile(rf"({NUMBER_PATTERN})\.json", re.IGNORECASE)
 RECORD_FILES = frozenset({store.RECORD_FILE, outlines.OUTLINE_FILE})
 AGAIN = "validate again after the repair"
-MISSING_LINKS_FIX = "TODO"
 
 
 class IssueKind(StrEnum):
@@ -164,13 +163,15 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     return found + ([] if planned else coverage_issues(coverage, short_name))
 
 
-def missing_links(number: str) -> Issue:
+def missing_links(number: str, short_name: str) -> Issue:
     return Issue(
         file=links.relative(number),
         unit=number,
         kind=IssueKind.LINKS,
         problem=f"{number} has no links file, which every decision and constraint of a component record has.",
-        fix=MISSING_LINKS_FIX,
+        fix=f"`blueprint record show {short_name} --unit {number}` returns the unit. Send its fields, all but id, "
+        f"to `blueprint unit create {short_name} --kind {number[0]}`: a create that repeats a unit writes the links "
+        "file it lacks.",
     )
 
 
@@ -210,7 +211,9 @@ def links_issues(folder: Path, present: list[str]) -> list[Issue]:
     system = is_system(folder)
     kept = links.links_numbers(folder)
     found = [
-        missing_links(number) for number in present if not system and links.is_linked(number) and number not in kept
+        missing_links(number, folder.name)
+        for number in present
+        if not system and links.is_linked(number) and number not in kept
     ]
     for number in kept:
         if system:

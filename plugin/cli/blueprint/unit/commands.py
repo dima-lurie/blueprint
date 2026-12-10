@@ -114,12 +114,30 @@ def check_title(folder: Path, titles: dict[str, str], new: NewUnit, kind: Kind, 
 
 
 def reply(
-    folder: Path, unit: UnitFile, units: Units, outline: Outline | Faulty, number: str | None
+    folder: Path, unit: UnitFile, units: Units, outline: Outline | Faulty, wrote: str
 ) -> dict[str, object] | Partial:
     # The unit just written is sound, whatever its file held before.
     others = Units(units.sound, {other: faulty for other, faulty in units.faulty.items() if other != unit.number})
     fields: dict[str, object] = {"unit": unit.stored(), "folder": str(folder)}
-    return answered(fields, folder.name, others, outline, wrote=f"{unit.number} was {done(number)}.")
+    return answered(fields, folder.name, others, outline, wrote=wrote)
+
+
+def repeated(units: Units, new: NewUnit, kind: Kind) -> UnitFile | None:
+    # A create that repeats a unit in every field is the same write again, after a lost reply or to write a
+    # links file the unit lacks; one that matches only its title is refused by the title check.
+    wanted = new.model_dump(exclude_none=True)
+    for unit in units.sound.values():
+        if unit.kind is kind and unit.model_dump(exclude={"id"}, exclude_none=True) == wanted:
+            return unit
+    return None
+
+
+def write_links(folder: Path, record: RecordFile, number: str) -> bool:
+    # A system's units are implemented only through its components (links:D013). Returns whether it wrote one.
+    if not links.is_linked(number) or SYSTEM in record.types or links.links_file(folder, number).exists():
+        return False
+    links.write_planned(folder, number)
+    return True
 
 
 def create(args: list[str]) -> dict[str, object] | Partial:
@@ -137,6 +155,14 @@ def create(args: list[str]) -> dict[str, object] | Partial:
             units = store.read_units(folder, store.unit_numbers(folder))
             # Read for every unit, placed or not, so the reply says the same of one record whatever the unit.
             outline = outlines.read_outline(folder, record.types)
+            same = repeated(units, new, kind)
+            if same is not None:
+                wrote = (
+                    "its missing links file was written"
+                    if write_links(folder, record, same.number)
+                    else ("nothing was written")
+                )
+                return reply(folder, same, units, outline, f"{same.number} was there already, and {wrote}.")
             check_of(folder, units.numbers, new, None)
             check_place(folder, record, outline, new, None)
             check_title(folder, units.titles(), new, kind, None)
@@ -144,10 +170,8 @@ def create(args: list[str]) -> dict[str, object] | Partial:
             number = f"{kind.value}{records.take_number(folder, record, kind):03}"
             unit = UnitFile(id=unit_id(number, FIRST_REVISION), **new.model_dump())
             store.write_unit(folder, unit)
-            # A system's units are implemented only through its components (links:D013).
-            if links.is_linked(number) and SYSTEM not in record.types:
-                links.write_planned(folder, number)
-    return reply(folder, unit, units, outline, None)
+            write_links(folder, record, number)
+    return reply(folder, unit, units, outline, f"{number} was created.")
 
 
 def revise(args: list[str]) -> dict[str, object] | Partial:
@@ -186,7 +210,7 @@ def revise(args: list[str]) -> dict[str, object] | Partial:
             # The id stays as it is, revision included, until the revision rule of unit-id:D004 is built.
             unit = UnitFile(id=kept, **new.model_dump())
             store.write_unit(folder, unit)
-    return reply(folder, unit, units, outline, number)
+    return reply(folder, unit, units, outline, f"{number} was revised.")
 
 
 COMMANDS = [

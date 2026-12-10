@@ -19,6 +19,7 @@ from tests.plugin.cli.blueprint.support import (
     UNIT,
     add_unit,
     edit_record,
+    links_file,
     lock_is_held,
     outline_file,
     parse_reply,
@@ -68,7 +69,7 @@ def test_the_number_of_a_deleted_unit_is_not_handed_out_again(auth, cli):
 
 @pytest.mark.parametrize(
     "unit",
-    [titled("one"), titled("x" * 89), titled("new", of="D007"), titled("new", of="D1")],
+    [titled("one", why="Another reason."), titled("x" * 89), titled("new", of="D007"), titled("new", of="D1")],
 )
 def test_a_refused_create_writes_nothing_and_uses_up_no_number(repo, auth, cli, unit):
     cli("unit", "create", "auth", "--kind", "D", stdin=titled("one"))
@@ -82,9 +83,53 @@ def test_a_refused_create_writes_nothing_and_uses_up_no_number(repo, auth, cli, 
     assert reply["unit"]["id"] == "D002.01"
 
 
-def test_creating_the_same_unit_twice_is_a_conflict_that_names_it(repo, auth, cli):
+def test_a_repeated_create_returns_the_unit_and_writes_nothing(repo, auth, cli):
+    _, first = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "purpose"})
+    before = {path: path.read_bytes() for path in auth.rglob("*") if path.is_file()}
+    code, second = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"topic": "purpose"})
+    assert code == 0, second
+    assert second == first
+    assert {path: path.read_bytes() for path in auth.rglob("*") if path.is_file()} == before
+
+
+def test_a_repeated_create_writes_the_links_file_its_unit_lacks(repo, auth, cli):
+    edit_record(repo, next_number={"D": 2, "C": 2, "R": 2})
+    for unit in ("D001", "C001", "R001"):
+        add_unit(repo, unit)
+    for unit in ("D001", "C001"):
+        links_file(repo, unit).unlink()
+    for unit in ("D001", "C001", "R001"):
+        fields = {"title": f"unit {unit}", "statement": "A statement.", "why": "A reason."}
+        code, reply = cli("unit", "create", "auth", "--kind", unit[0], stdin=fields)
+        assert code == 0, reply
+        assert reply["unit"]["id"] == f"{unit}.01"
+    assert json.loads(links_file(repo, "D001").read_text()) == PLANNED_LINKS
+    assert sorted(path.name for path in links_file(repo, "D001").parent.iterdir()) == [
+        "C001.links.json",
+        "D001.links.json",
+    ]
+    assert counters(repo) == {"D": 2, "C": 2, "R": 2}
+    _, validated = cli("record", "validate", "auth")
+    assert [issue for issue in validated["issues"] if issue["kind"] == "links"] == []
+
+
+def test_a_repeat_of_a_system_unit_writes_no_links_file(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    cli("unit", "create", "blueprint", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "create", "blueprint", "--kind", "D", stdin=UNIT)
+    assert (code, reply["unit"]["id"]) == (0, "D001.01")
+    assert list(repo.rglob(".links")) == []
+
+
+def test_a_unit_of_another_kind_with_the_same_fields_is_no_repeat(repo, auth, cli):
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
-    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=UNIT)
+    assert (code, reply["unit"]["id"]) == (0, "C001.01")
+
+
+def test_the_same_title_with_another_text_is_a_conflict_that_names_the_unit(repo, auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code, reply = cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"statement": "Another statement."})
     assert code == 1
     assert reply["error"] == "conflict"
     assert "D001" in reply["message"]
