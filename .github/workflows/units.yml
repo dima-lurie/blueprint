@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+# The CLI in this checkout, the code under review, and not the release .blueprint.toml pins (blueprint:plugin).
+env:
+  BLUEPRINT_RELEASE: bundled
+
 jobs:
   # Runs the CLI, and so its dependencies, with no token that can write.
   share:

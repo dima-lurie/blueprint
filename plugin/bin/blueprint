@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the bundled CLI with uv. When the CLI gives no reply, this file answers in the reply envelope.
+# Runs the CLI of the Blueprint release the repository pins, with uv. When the CLI gives no reply, this file answers in the reply envelope.
 self=$0
 while [ -L "$self" ]; do
   target=$(readlink "$self")
@@ -10,8 +10,11 @@ while [ -L "$self" ]; do
 done
 root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
 
+# A JSON string's text: backslashes and quotes escaped, as a path may hold them.
+json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 refuse() {
-  printf '{"status": "failed", "error": "environment", "message": "%s", "hint": "%s", "next": []}\n' "$1" "$2"
+  printf '{"status": "failed", "error": "environment", "message": "%s", "hint": "%s", "next": []}\n' \
+    "$(json "$1")" "$(json "$2")"
   exit 1
 }
 
@@ -19,14 +22,62 @@ command -v uv >/dev/null 2>&1 ||
   refuse "uv is not installed or not on the path." \
     "Tell the user to install uv (https://docs.astral.sh/uv/), then run the command again."
 
-# cli/ is a uv project; uv installs its locked dependencies into an environment of its own.
-# The environment, and Python's bytecode cache, live in the user's cache, one environment per lock, never in the
-# plugin's folder: Claude Code manages that folder, and it may be read-only. A relative XDG_CACHE_HOME is ignored,
-# as the XDG spec says, or uv would place the environment relative to cli/.
+# The release this repository pins: the version key of the [blueprint] table of the first .blueprint.toml from here
+# up. When it is not this plugin's own release, that release's launcher runs in this one's place, fetched once from
+# its tag into the user's cache, so a repository runs the release it pins whatever plugin is installed. With no pin,
+# or with BLUEPRINT_RELEASE=bundled (CI, and the release whose launcher this is, which is run with it), the CLI here
+# runs. [ \t] rather than a character class, for old awks.
+SOURCE_URL=https://github.com/dima-lurie/blueprint
 case ${XDG_CACHE_HOME-} in
   /*) cache=$XDG_CACHE_HOME/blueprint ;;
   *) cache=$HOME/.cache/blueprint ;;
 esac
+if [ "${BLUEPRINT_RELEASE-}" != bundled ]; then
+  pin=
+  dir=$(pwd -P 2>/dev/null) || dir=
+  while [ -n "$dir" ]; do
+    if [ -f "$dir/.blueprint.toml" ]; then
+      pin=$(tr -d '\r' <"$dir/.blueprint.toml" | awk '
+        /^[ \t]*\[/ { inside = ($0 ~ /^[ \t]*\[[ \t]*"?blueprint"?[ \t]*\][ \t]*(#.*)?$/); next }
+        inside && /^[ \t]*version[ \t]*=/ {
+          if (match($0, /["\047][0-9]+\.[0-9]+\.[0-9]+["\047]/)) { print substr($0, RSTART + 1, RLENGTH - 2); exit }
+        }')
+      [ -n "$pin" ] ||
+        refuse "$dir/.blueprint.toml names no Blueprint release." \
+          "Tell the user: its [blueprint] table needs a line such as version = \"1.2.3\", the release this repository uses."
+      break
+    fi
+    [ "$dir" = / ] && break
+    dir=$(dirname -- "$dir")
+  done
+  own=$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -n 1)
+  if [ -n "$pin" ] && [ "$pin" != "$own" ]; then
+    release=$cache/release/$pin
+    if [ ! -f "$release/bin/blueprint" ]; then
+      command -v git >/dev/null 2>&1 ||
+        refuse "git is not installed, and Blueprint $pin, the release this repository pins, has to be fetched with it." \
+          "Tell the user to install git, then run the command again."
+      mkdir -p "$cache/release" && fetch=$(mktemp -d "$cache/release/.fetch.XXXXXX") ||
+        refuse "Blueprint's cache, $cache/release, cannot be written." "Tell the user: that folder has to be writable."
+      if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -oBatchMode=yes' git -c advice.detachedHead=false clone --quiet \
+        --depth 1 --branch "blueprint--v$pin" "$SOURCE_URL" "$fetch/repo" </dev/null >/dev/null 2>&1 &&
+        [ -f "$fetch/repo/plugin/bin/blueprint" ]; then
+        # Moved in whole, so another launcher never runs half of it; one that got there first is kept.
+        [ -e "$release" ] || mv "$fetch/repo/plugin" "$release" 2>/dev/null
+      fi
+      rm -rf "$fetch"
+      [ -f "$release/bin/blueprint" ] ||
+        refuse "Blueprint $pin, the release this repository pins in .blueprint.toml, cannot be fetched from $SOURCE_URL." \
+          "The first run of a pinned release needs network access. If there is network, the pin names no release: check the version line against the tags blueprint--v*."
+    fi
+    BLUEPRINT_RELEASE=bundled exec sh "$release/bin/blueprint" "$@"
+  fi
+fi
+
+# cli/ is a uv project; uv installs its locked dependencies into an environment of its own.
+# The environment, and Python's bytecode cache, live in the user's cache, one environment per lock, never in the
+# plugin's folder: Claude Code manages that folder, and it may be read-only. A relative XDG_CACHE_HOME is ignored,
+# as the XDG spec says, or uv would place the environment relative to cli/.
 lock=$(cksum <"$root/cli/uv.lock") && [ -n "$lock" ] ||
   refuse "The Blueprint CLI's lock file, cli/uv.lock, cannot be read." \
     "The plugin's install is broken: tell the user to reinstall Blueprint. If it persists, it is a bug in Blueprint."

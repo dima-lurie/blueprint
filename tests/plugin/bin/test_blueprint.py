@@ -175,6 +175,109 @@ def test_an_unreadable_lock_is_an_environment_error(tmp_path):
     assert not (tmp_path / "cache" / "blueprint" / "env").exists()
 
 
+OWN = json.loads((BIN.parent / ".claude-plugin" / "plugin.json").read_text())["version"]
+SOURCE_URL = "https://github.com/dima-lurie/blueprint"
+
+
+def git(*args: str, cwd: Path) -> None:
+    subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args], cwd=cwd, check=True,
+                   capture_output=True)  # fmt: skip
+
+
+@pytest.fixture
+def source(tmp_path: Path) -> Path:
+    """A stand-in for Blueprint's repository, with release 9.9.9 tagged as Blueprint tags its releases."""
+    folder = tmp_path / "source"
+    folder.mkdir()
+    plugin = copied_plugin(folder)
+    manifest = plugin / ".claude-plugin" / "plugin.json"
+    manifest.write_text(manifest.read_text().replace(f'"version": "{OWN}"', '"version": "9.9.9"'))
+    git("init", "-q", cwd=folder)
+    git("add", ".", cwd=folder)
+    git("commit", "-qm", "release", cwd=folder)
+    git("tag", "blueprint--v9.9.9", cwd=folder)
+    return folder
+
+
+def pinned(tmp_path: Path, source: Path, text: str | None, **env: str) -> subprocess.CompletedProcess[str]:
+    """Runs this plugin's launcher in a repository whose .blueprint.toml holds text, with git sent to source."""
+    repo = tmp_path / "repo"
+    (repo / "sub").mkdir(parents=True, exist_ok=True)
+    if text is not None:
+        (repo / ".blueprint.toml").write_text(text)
+    uv_cache = subprocess.run(["uv", "cache", "dir"], check=True, capture_output=True, text=True).stdout.strip()
+    redirect = {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": f"url.{source}.insteadOf",
+        "GIT_CONFIG_VALUE_0": SOURCE_URL,
+    }
+    return subprocess.run(
+        [BIN / "blueprint", "status", "show"],
+        check=False,
+        env={**os.environ, "UV_CACHE_DIR": uv_cache, "XDG_CACHE_HOME": str(tmp_path / "cache"), **redirect, **env},
+        cwd=repo / "sub",
+        capture_output=True,
+        text=True,
+    )
+
+
+def releases(tmp_path: Path) -> list[str]:
+    folder = tmp_path / "cache" / "blueprint" / "release"
+    return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
+
+
+def test_a_pin_to_another_release_runs_that_release(tmp_path, source):
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n')
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout
+    assert releases(tmp_path) == ["9.9.9"]
+
+
+def test_a_fetched_release_runs_again_without_the_network(tmp_path, source):
+    pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n')
+    shutil.rmtree(source)
+
+    result = pinned(tmp_path, source, None)
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout
+
+
+@pytest.mark.parametrize(
+    ("text", "env"),
+    [
+        (f'[blueprint]\nversion = "{OWN}"\n', {}),  # the pin is this release
+        (None, {}),  # no pin
+        ('[blueprint]\nversion = "9.9.9"\n', {"BLUEPRINT_RELEASE": "bundled"}),  # the pin is set aside
+        ('[other]\nversion = "9.9.9"\n[blueprint] # the release\nversion = "' + OWN + '"\n', {}),
+    ],
+)
+def test_the_bundled_cli_runs_with_no_fetch(tmp_path, source, text, env):
+    result = pinned(tmp_path, source, text, **env)
+
+    assert json.loads(result.stdout)["version"] == OWN, result.stdout
+    assert releases(tmp_path) == []
+
+
+def test_a_pin_to_a_release_that_does_not_exist_is_an_environment_error(tmp_path, source):
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "1.2.3"\n')
+
+    reply = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert reply["error"] == "environment"
+    assert "Blueprint 1.2.3, the release this repository pins" in reply["message"]
+    assert "blueprint--v*" in reply["hint"]
+    assert releases(tmp_path) == []  # nothing half-fetched is left behind
+
+
+def test_a_pin_file_that_names_no_release_is_an_environment_error(tmp_path, source):
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "latest"\n')
+
+    reply = json.loads(result.stdout)
+    assert reply["error"] == "environment"
+    assert ".blueprint.toml names no Blueprint release" in reply["message"]
+    assert 'version = "1.2.3"' in reply["hint"]
+
+
 @pytest.mark.skipif(
     not os.environ.get("BLUEPRINT_LIVE"),
     reason="starts a real Claude Code session; set BLUEPRINT_LIVE=1 to run",
