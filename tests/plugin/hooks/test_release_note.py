@@ -46,6 +46,7 @@ def bin_dir(tmp_path: Path) -> Path:
 def repo(tmp_path: Path) -> Path:
     folder = tmp_path / "repo"
     (folder / "sub").mkdir(parents=True)
+    (folder / ".git").mkdir()
     (folder / ".blueprint.toml").write_text('[blueprint]\nversion = "0.2.0"\n')
     return folder
 
@@ -111,6 +112,22 @@ def test_a_pin_file_that_names_no_release_is_not_asked_about(bin_dir, repo):
     (repo / ".blueprint.toml").write_text('[other]\nversion = "0.2.0"\n')
 
     assert run(bin_dir, repo, FAKE_TAGS="9.0.0") is None
+    assert asks(bin_dir) == 0
+
+
+def test_a_pin_file_below_the_repository_root_is_not_read(bin_dir, repo):
+    (repo / ".blueprint.toml").rename(repo / "sub" / ".blueprint.toml")
+
+    assert run(bin_dir, repo / "sub", FAKE_TAGS="9.0.0") is None
+    assert asks(bin_dir) == 0
+
+
+def test_a_pin_file_that_cannot_be_read_is_passed_over_quietly(bin_dir, repo):
+    (repo / ".blueprint.toml").chmod(0)
+    try:
+        assert run(bin_dir, repo, FAKE_TAGS="9.0.0") is None
+    finally:
+        (repo / ".blueprint.toml").chmod(0o644)
     assert asks(bin_dir) == 0
 
 

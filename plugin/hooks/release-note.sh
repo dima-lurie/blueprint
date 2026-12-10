@@ -9,12 +9,15 @@ case ${XDG_CACHE_HOME-} in
   *) cache=${HOME:-/tmp}/.cache/blueprint ;;
 esac
 
-# The pin, read as the launcher reads it: the [blueprint] table of the first .blueprint.toml from the session's
-# folder up.
+# The pin, read as the launcher reads it: the [blueprint] table of .blueprint.toml at the root of the git repository
+# the session is in, the first folder up that holds .git.
 root=$(pwd -P 2>/dev/null) || exit 0
-while [ ! -f "$root/.blueprint.toml" ] && [ "$root" != / ]; do root=$(dirname -- "$root"); done
-[ -f "$root/.blueprint.toml" ] || exit 0
-pin=$(tr -d '\r' <"$root/.blueprint.toml" | awk '
+while [ ! -e "$root/.git" ]; do
+  [ "$root" = / ] && exit 0
+  root=$(dirname -- "$root")
+done
+text=$({ tr -d '\r' <"$root/.blueprint.toml"; } 2>/dev/null) || exit 0
+pin=$(printf '%s\n' "$text" | awk '
   /^[ \t]*\[/ { inside = ($0 ~ /^[ \t]*\[[ \t]*"?blueprint"?[ \t]*\][ \t]*(#.*)?$/); next }
   inside && /^[ \t]*version[ \t]*=/ {
     if (match($0, /["\047][0-9]+\.[0-9]+\.[0-9]+["\047]/)) { print substr($0, RSTART + 1, RLENGTH - 2); exit }
