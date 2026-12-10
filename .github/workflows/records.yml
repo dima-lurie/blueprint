@@ -30,9 +30,12 @@ jobs:
           fi
           echo "::error::blueprint record validate found records with issues, or did not answer."
           jq 'del(.next)' <<< "$reply" || echo "$reply"
+          # Every invalid record is shown, even when the CLI refuses one of them (two folders sharing a name): its
+          # refusal is printed in place of the issues, and the loop goes on.
           for name in $(jq -r '.invalid // {} | keys[]' <<< "$reply" 2> /dev/null); do
             echo "::group::Issues of $name"
-            plugin/bin/blueprint record validate "$name" | jq '.issues'
+            detail=$(plugin/bin/blueprint record validate "$name") || true
+            jq '.issues // del(.next)' <<< "$detail" || echo "$detail"
             echo "::endgroup::"
           done
           exit 1
