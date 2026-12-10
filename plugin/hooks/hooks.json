@@ -1,5 +1,5 @@
 {
-  "description": "Warns at the start of each session that this release of Blueprint is not usable yet; in a repository with Blueprint records, tells Claude that they change only through the blueprint command; and warns when uv is missing or the system is not macOS or Linux.",
+  "description": "Warns at the start of each session that this release of Blueprint is not usable yet; in a repository with Blueprint records, tells Claude that they change only through the blueprint command; warns when uv is missing or the system is not macOS or Linux; and in a repository pinned behind the newest Blueprint release, says so and tells Claude how to move it.",
   "hooks": {
     "SessionStart": [
       {
@@ -30,6 +30,17 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/requirements.sh",
+            "args": [],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/release-note.sh",
             "args": [],
             "timeout": 10
           }
