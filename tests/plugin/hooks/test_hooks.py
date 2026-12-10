@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -27,9 +28,13 @@ def run_registered(group: dict, tmp_path: Path, stdin: str) -> subprocess.Comple
     root = tmp_path / "plugin root"
     root.symlink_to(PLUGIN)
     command = hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(root))
+    # Away from this repository, which pins a release, and from the user's cache: no hook reaches the network.
+    home = tmp_path / "home"
+    home.mkdir()
     return subprocess.run(
-        [command, *hook["args"]], check=False, input=stdin, capture_output=True, text=True, timeout=10
-    )
+        [command, *hook["args"]], check=False, input=stdin, capture_output=True, text=True, timeout=10,
+        cwd=tmp_path, env={"PATH": os.environ["PATH"], "HOME": str(home)},
+    )  # fmt: skip
 
 
 def test_the_plugin_registers_its_four_hooks():

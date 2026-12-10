@@ -135,6 +135,7 @@ def test_without_git_it_says_nothing(bin_dir, repo):
     (bin_dir / "git").unlink()
 
     assert run(bin_dir, repo, FAKE_TAGS="9.0.0") is None
+    assert not cache(bin_dir).exists()  # nothing asked, so no day's ask is kept
 
 
 def test_the_newest_release_is_asked_at_most_once_a_day(bin_dir, repo):
