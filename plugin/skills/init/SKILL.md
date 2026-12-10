@@ -12,7 +12,8 @@ Tell the user first, plainly: Blueprint is under active development, its lifecyc
 
 ## 1. What Blueprint needs
 
-- uv on the PATH (`uv --version`): the plugin's `blueprint` runs with it, and fetches its one dependency on first run.
+- uv on the PATH (`uv --version`): the plugin's `blueprint` runs with it, and fetches what it needs on first run.
+- git on the PATH (`git --version`): a repository pinned to another release than the plugin's fetches that release with it.
 - A git repository: Blueprint keeps its records in `blueprint/` at the repository's root. `git rev-parse --show-toplevel` finds it; if there is none, ask whether to `git init`.
 - `blueprint record validate` says how many records the repository has (`checked`). If it has any, it is set up: run step 2 if `.blueprint.toml` is missing, then stop, as `/blueprint:records` is the skill to use. With none, it answers `"checked": 0`.
 
