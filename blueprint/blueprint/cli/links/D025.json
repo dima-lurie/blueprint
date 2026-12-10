@@ -1,0 +1,7 @@
+{
+  "id": "D025.01",
+  "title": "A faulty links file is repaired by hand until units can be linked",
+  "statement": "A links file that does not fit its model is reported, and repaired by hand until the command that links a unit to its code can rewrite it.",
+  "why": "Only that command can say what the file should hold; repeating a unit's create writes only a missing file. This was delegated (U4).",
+  "topic": "data"
+}

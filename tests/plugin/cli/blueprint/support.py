@@ -53,6 +53,9 @@ def edit_record(repo: Path, **changes: object) -> None:
     path.write_text(json.dumps(json.loads(path.read_text()) | changes))
 
 
+PLANNED_LINKS = {"state": "planned", "revision": None, "anchors": [], "proofs": [], "references": {}}
+
+
 UNIT = {"title": "Use passwords", "statement": "Users sign in with a password.", "why": "Nothing else is needed yet."}
 
 
@@ -60,9 +63,17 @@ def unit_file(repo: Path, unit: str) -> Path:
     return repo / "blueprint" / "auth" / f"{unit}.json"
 
 
+def links_file(repo: Path, unit: str, short_name: str = "auth") -> Path:
+    return repo / "blueprint" / short_name / ".links" / f"{unit}.links.json"
+
+
 def add_unit(repo: Path, unit: str, **fields: object) -> dict[str, object]:
+    # As `unit create` writes it: a decision or a constraint of auth, a component, comes with its planned links file.
     written = {"id": f"{unit}.01", "title": f"unit {unit}", "statement": "A statement.", "why": "A reason."} | fields
     unit_file(repo, unit).write_text(json.dumps(written))
+    if unit[0] in "DC":
+        links_file(repo, unit).parent.mkdir(exist_ok=True)
+        links_file(repo, unit).write_text(json.dumps(PLANNED_LINKS))
     return written
 
 

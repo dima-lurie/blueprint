@@ -4,18 +4,10 @@ from pathlib import Path
 from blueprint.record import store
 from blueprint.record.model import SYSTEM, RecordFile
 from blueprint.shared.described import DescribedEnum
+from blueprint.links import store as links
+from blueprint.links.model import LinksFile, UnitState
 from blueprint.tree import store as tree
-from blueprint.unit.model import Kind
 from blueprint.unit.store import unit_numbers
-
-# The units a links file is kept for (links:D001): a rejected approach is implemented by nothing.
-IMPLEMENTED_KINDS = frozenset({Kind.DECISION, Kind.CONSTRAINT})
-
-
-class UnitState(DescribedEnum):
-    PLANNED = "planned", "No code is linked to the unit yet."
-    IMPLEMENTED = "implemented", "Code and proofs are linked to the unit; no verifier has confirmed them."
-    VERIFIED = "verified", "An independent verifier confirmed that the proofs prove the unit."
 
 
 class RecordState(DescribedEnum):
@@ -37,9 +29,15 @@ class State:
         return {"state": self.state.value, "unit_states": {state.value: count for state, count in self.units.items()}}
 
 
+def unit_state(folder: Path, number: str) -> UnitState:
+    # A unit is planned until its links file says otherwise; a missing or faulty one is for validate to report.
+    path = links.links_file(folder, number)
+    found = links.read_links(path) if path.is_file() else None
+    return found.state if isinstance(found, LinksFile) else UnitState.PLANNED
+
+
 def unit_states(folder: Path) -> list[UnitState]:
-    # A unit is planned until its links file says otherwise; the links files are not written yet (#315).
-    return [UnitState.PLANNED for number in unit_numbers(folder) if number[0] in IMPLEMENTED_KINDS]
+    return [unit_state(folder, number) for number in unit_numbers(folder) if links.is_linked(number)]
 
 
 def is_system(folder: Path) -> bool:
@@ -67,7 +65,7 @@ def state_of(folder: Path, record: RecordFile) -> State:
 
 
 def computed(counts: dict[UnitState, int]) -> RecordState:
-    # Declared unproven counts as verified (D023) once the links files can say it (#315).
+    # Declared unproven counts as verified (D023) once a links file can say it (#317).
     if counts[UnitState.IMPLEMENTED] + counts[UnitState.VERIFIED] == 0:
         return RecordState.PLANNED
     if counts[UnitState.VERIFIED] == sum(counts.values()):

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from blueprint.record.state import RecordState, UnitState, combined, computed, unit_states
@@ -75,7 +77,7 @@ def test_a_record_beneath_a_system_whose_file_cannot_be_read_is_counted_as_a_com
     ],
 )
 def test_the_state_follows_the_counts(planned_units, implemented, verified, expected):
-    # No command links a unit to code yet (#315), so the rule is tested on its own.
+    # No command links a unit to code yet (#317), so the rule is tested on its own.
     counts = {UnitState.PLANNED: planned_units, UnitState.IMPLEMENTED: implemented, UnitState.VERIFIED: verified}
     assert computed(counts) is expected
 
@@ -115,3 +117,16 @@ def test_show_with_unit_leaves_the_state_out(tree, repo, cli):
 
 def test_the_text_heading_spells_the_state_out():
     assert RecordState.PARTLY_BUILT.heading == "partly built"
+
+
+def test_a_unit_takes_its_state_from_its_links_file(tree, repo, cli):
+    units(cli, "auth", "D", "C")
+    path = repo / "blueprint" / "blueprint" / "auth" / ".links" / "D001.links.json"
+    anchor = {"file": "a.py", "start": 1, "end": 2, "fingerprint": "0123456789abcdef"}
+    path.write_text(
+        json.dumps({"state": "implemented", "revision": 1, "anchors": [anchor], "proofs": [], "references": {}})
+    )
+    assert states(cli, "auth") == ("partly_built", {"planned": 1, "implemented": 1, "verified": 0})
+    # A faulty links file is for validate to report; until then its unit counts as planned.
+    path.write_text("{")
+    assert states(cli, "auth") == ("planned", planned(2))

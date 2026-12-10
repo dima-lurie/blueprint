@@ -2,6 +2,7 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
+from blueprint.links.model import LINKS_FOLDER
 from blueprint.outline.store import OUTLINE_FILE
 from blueprint.record import store
 from blueprint.record.model import SYSTEM, RecordFile
@@ -10,7 +11,10 @@ from blueprint.tree import store as tree
 from blueprint.tree.store import RECORD_FILE, RECORDS_FOLDER
 
 MOVE_OUT = f"Tell the user to move it out of {RECORDS_FOLDER}/ or remove it"
-HOLDS = f"a record's folder holds only {RECORD_FILE}, {OUTLINE_FILE}, its unit files and the folders of its records"
+HOLDS = (
+    f"a record's folder holds only {RECORD_FILE}, {OUTLINE_FILE}, its unit files, its {LINKS_FOLDER} folder and "
+    "the folders of its records"
+)
 
 
 def entries(folder: Path) -> list[os.DirEntry[str]]:

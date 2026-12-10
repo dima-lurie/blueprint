@@ -3,11 +3,13 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from blueprint.links import store as links
+from blueprint.links.model import LINKS_FILE, LINKS_FOLDER, LinksFile
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline, place_name
 from blueprint.record import store
 from blueprint.record.coverage import Coverage, cover, misplaced_fix
-from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, RecordFile
+from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, RecordFile
 from blueprint.record.state import RecordState, state_of
 from blueprint.record.tree import in_loop
 from blueprint.unit.model import NUMBER_PATTERN
@@ -28,6 +30,7 @@ class IssueKind(StrEnum):
     PLACE = "place"
     COVERAGE = "coverage"
     STRUCTURE = "structure"
+    LINKS = "links"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,16 +163,90 @@ def outline_issues(record: RecordFile, units: Units, folder: Path) -> list[Issue
     return found + ([] if planned else coverage_issues(coverage, short_name))
 
 
-def record_issues(folder: Path, present: list[str], units: Units) -> list[Issue]:
-    record = store.read_record(folder)
+def missing_links(number: str, short_name: str) -> Issue:
+    return Issue(
+        file=links.relative(number),
+        unit=number,
+        kind=IssueKind.LINKS,
+        problem=f"{number} has no links file, which every decision and constraint of a component record has.",
+        fix=f"`blueprint record show {short_name} --unit {number}` returns the unit. Send its fields, all but id, "
+        f"to `blueprint unit create {short_name} --kind {number[0]}`: a create that repeats a unit writes the links "
+        "file it lacks.",
+    )
+
+
+def unwanted_links(number: str, why: str) -> Issue:
+    return Issue(
+        file=links.relative(number),
+        unit=number,
+        kind=IssueKind.LINKS,
+        problem=f"{links.relative(number)} has no unit to belong to: {why}.",
+        fix="Tell the user to remove it with `git rm`.",
+    )
+
+
+def faulty_links(number: str, problems: str) -> Issue:
+    return Issue(
+        file=links.relative(number),
+        unit=number,
+        kind=IssueKind.LINKS,
+        problem=problems,
+        fix=f"Tell the user that {links.relative(number)} has to be repaired by hand: only the CLI writes it.",
+    )
+
+
+def stray_in_links(name: str) -> Issue:
+    return Issue(
+        file=f"{LINKS_FOLDER}/{name}",
+        kind=IssueKind.LINKS,
+        problem=f"{name} is not a links file: {LINKS_FOLDER} holds only files named after a unit, as in "
+        "D003.links.json.",
+        fix=f"Tell the user to move it out of {LINKS_FOLDER} or remove it.",
+    )
+
+
+def links_issues(folder: Path, record: RecordFile, units: Units) -> list[Issue]:
+    # Every decision and constraint of a component record has its links file, and every links file its unit
+    # (links:D013). A unit whose own file is faulty is repaired first, and its unit_file issue says how.
+    system = SYSTEM in record.types
+    kept = links.links_numbers(folder)
+    present = units.numbers
+    found = [
+        missing_links(number, folder.name)
+        for number in units.sound
+        if not system and links.is_linked(number) and number not in kept
+    ]
+    for number in kept:
+        if system:
+            found.append(unwanted_links(number, "the record is a system, whose units no code implements"))
+        elif number not in present:
+            found.append(unwanted_links(number, f"the record has no unit {number}"))
+        elif not links.is_linked(number):
+            found.append(unwanted_links(number, f"{number} is a rejected approach, which no code implements"))
+        else:
+            read = links.read_links(links.links_file(folder, number))
+            if not isinstance(read, LinksFile):
+                found.append(faulty_links(number, read.problems))
+    hidden = folder / LINKS_FOLDER
+    if hidden.is_dir():
+        found += [
+            stray_in_links(path.name)
+            for path in sorted(hidden.iterdir())
+            if not (LINKS_FILE.fullmatch(path.name) and path.is_file()) and not path.name.startswith(".")
+        ]
+    return found
+
+
+def record_issues(folder: Path, record: RecordFile | store.Fault, present: list[str], units: Units) -> list[Issue]:
     if not isinstance(record, RecordFile):
+        # Whether the record is a system decides which units have links files, so they wait for it too.
         return [
             Issue(
                 file=store.RECORD_FILE,
                 kind=IssueKind.RECORD_FILE,
                 problem=record.problem,
-                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places, the coverage and "
-                f"whether the record may hold records were not checked; {AGAIN}.",
+                fix=f"{record.fix} The counters, {outlines.OUTLINE_FILE}, the units' places, the coverage, the "
+                f"links files and whether the record may hold records were not checked; {AGAIN}.",
             )
         ]
     counters = [
@@ -194,9 +271,11 @@ def issues_of(folder: Path) -> list[Issue]:
     # Listed before the record file is read, as when a record is loaded.
     present = unit_numbers(folder)
     units = read_units(folder, present)
+    record = store.read_record(folder)
     return [
-        *record_issues(folder, present, units),
+        *record_issues(folder, record, present, units),
         *unit_file_issues(units, short_name),
         *file_name_issues(folder),
         *of_issues(units, short_name),
+        *(links_issues(folder, record, units) if isinstance(record, RecordFile) else []),
     ]
