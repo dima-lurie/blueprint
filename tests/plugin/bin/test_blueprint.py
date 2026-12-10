@@ -175,6 +175,215 @@ def test_an_unreadable_lock_is_an_environment_error(tmp_path):
     assert not (tmp_path / "cache" / "blueprint" / "env").exists()
 
 
+OWN = json.loads((BIN.parent / ".claude-plugin" / "plugin.json").read_text())["version"]
+SOURCE_URL = "https://github.com/dima-lurie/blueprint"
+
+
+def git(*args: str, cwd: Path) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args],
+        cwd=cwd, check=True, capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+
+
+@pytest.fixture
+def source(tmp_path: Path) -> Path:
+    """A stand-in for Blueprint's repository, with release 9.9.9 tagged as Blueprint tags its releases."""
+    folder = tmp_path / "source"
+    folder.mkdir()
+    plugin = copied_plugin(folder)
+    manifest = plugin / ".claude-plugin" / "plugin.json"
+    manifest.write_text(manifest.read_text().replace(f'"version": "{OWN}"', '"version": "9.9.9"'))
+    git("init", "-q", cwd=folder)
+    git("add", ".", cwd=folder)
+    git("commit", "-qm", "release", cwd=folder)
+    git("tag", "blueprint--v9.9.9", cwd=folder)
+    return folder
+
+
+def pinned(tmp_path: Path, source: Path, text: str | None, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+    """Runs this plugin's launcher in a repository whose .blueprint.toml holds text, with GitHub sent to source."""
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True, exist_ok=True)
+    (repo / "sub").mkdir(exist_ok=True)
+    if text is not None:
+        (repo / ".blueprint.toml").write_text(text)
+    uv_cache = subprocess.run(["uv", "cache", "dir"], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        [BIN / "blueprint", *(args or ("status", "show"))],
+        check=False,
+        env={
+            **os.environ, "UV_CACHE_DIR": uv_cache, "XDG_CACHE_HOME": str(tmp_path / "cache"),
+            # Sent to source through the user's own git config in the environment, which the launcher must keep.
+            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{source}.insteadOf", "GIT_CONFIG_VALUE_0": SOURCE_URL,
+            **env,
+        },
+        cwd=repo / "sub",
+        capture_output=True,
+        text=True,
+        timeout=300,  # a launcher that called itself would never end
+    )  # fmt: skip
+
+
+def looked_up(tmp_path: Path) -> list[str]:
+    folder = tmp_path / "cache" / "blueprint"
+    return sorted(p.name for p in folder.iterdir() if p.name.startswith("blueprint--v")) if folder.exists() else []
+
+
+def test_a_pin_to_another_release_runs_that_release(tmp_path, source):
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n')
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout + result.stderr
+    assert (tmp_path / "cache" / "blueprint" / "blueprint--v9.9.9").read_text().strip() == git(
+        "rev-parse", "blueprint--v9.9.9", cwd=source
+    )
+
+
+def spy_on(tmp_path: Path, name: str, line: str) -> Path:
+    """A stand-in for a tool on the PATH that logs line, with the shell's expansions, and runs the real one."""
+    real = shutil.which(name)
+    spy = tmp_path / "spy"
+    spy.mkdir(exist_ok=True)
+    (spy / name).write_text(f'#!/bin/sh\n{line} >> "$SPY_LOG"\nexec {real} "$@"\n')
+    (spy / name).chmod(0o755)
+    return spy
+
+
+def test_a_pinned_release_runs_again_offline_without_asking_the_network(tmp_path, source):
+    spy = spy_on(tmp_path, "uvx", 'echo "offline=${UV_OFFLINE-}"')
+    log = tmp_path / "uvx.log"
+    env = {"PATH": f"{spy}:{os.environ['PATH']}", "SPY_LOG": str(log)}
+    pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', **env)
+    log.unlink()
+    shutil.rmtree(source)
+
+    result = pinned(tmp_path, source, None, **env)
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout + result.stderr
+    assert log.read_text().splitlines() == ["offline=1"]
+
+
+def test_the_users_index_does_not_stop_a_pinned_release(tmp_path, source):
+    result = pinned(
+        tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', UV_DEFAULT_INDEX="https://index.invalid/simple"
+    )
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout + result.stderr
+
+
+def test_a_pinned_release_that_is_not_a_package_is_refused_and_does_not_call_itself(tmp_path, source):
+    project = source / "plugin" / "cli" / "pyproject.toml"
+    text = project.read_text()
+    project.write_text(text.replace('[project.scripts]\nblueprint = "blueprint.cli.main:run"\n', ""))
+    assert project.read_text() != text
+    git("commit", "-qam", "a release from before the package", cwd=source)
+    git("tag", "-f", "blueprint--v9.9.9", cwd=source)
+
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', PATH=f"{BIN}:{os.environ['PATH']}")
+
+    reply = json.loads(result.stdout)
+    assert reply["error"] == "environment"
+    assert "Blueprint 9.9.9, the release this repository pins, cannot run as a pinned release" in reply["message"]
+
+
+def test_from_a_git_hook_git_is_never_pointed_at_the_users_repository(tmp_path, source):
+    # A git hook runs with git's variables naming the repository it runs for; a fetch must not inherit them.
+    spy = spy_on(tmp_path, "git", 'echo "${GIT_DIR-}|${GIT_INDEX_FILE-}"')
+    log = tmp_path / "git.log"
+
+    result = pinned(
+        tmp_path, source, '[blueprint]\nversion = "9.9.9"\n',
+        GIT_DIR=str(tmp_path / "repo" / ".git"), GIT_INDEX_FILE=str(tmp_path / "index"),
+        PATH=f"{spy}:{os.environ['PATH']}", SPY_LOG=str(log),
+    )  # fmt: skip
+
+    assert json.loads(result.stdout)["version"] == "9.9.9", result.stdout + result.stderr
+    calls = log.read_text().splitlines()
+    assert calls
+    assert set(calls) == {"|"}
+
+
+@pytest.mark.parametrize(
+    ("text", "env"),
+    [
+        (f'[blueprint]\nversion = "{OWN}"\n', {}),  # the pin is this release
+        (None, {}),  # no pin
+        ('[blueprint]\nversion = "9.9.9"\n', {"BLUEPRINT_RELEASE": "bundled"}),  # the pin is set aside
+        ('[other]\nversion = "9.9.9"\n[blueprint] # the release\nversion = "' + OWN + '"\n', {}),
+    ],
+)
+def test_the_bundled_cli_runs_with_no_lookup(tmp_path, source, text, env):
+    result = pinned(tmp_path, source, text, **env)
+
+    assert json.loads(result.stdout)["version"] == OWN, result.stdout
+    assert looked_up(tmp_path) == []
+
+
+def test_a_pin_file_below_the_repository_root_is_not_read(tmp_path, source):
+    (tmp_path / "repo" / "sub").mkdir(parents=True)
+    (tmp_path / "repo" / "sub" / ".blueprint.toml").write_text('[blueprint]\nversion = "9.9.9"\n')
+
+    result = pinned(tmp_path, source, None)
+
+    assert json.loads(result.stdout)["version"] == OWN, result.stdout
+
+
+def test_in_its_own_checkout_the_launcher_runs_its_own_cli_whatever_the_pin(tmp_path):
+    checkout = tmp_path / "blueprint"
+    (checkout / ".git").mkdir(parents=True)
+    plugin = copied_plugin(checkout)
+    (checkout / ".blueprint.toml").write_text('[blueprint]\nversion = "0.0.1"\n')
+
+    result = launch(plugin, checkout)
+
+    assert json.loads(result.stdout)["version"] == OWN, result.stdout
+    assert looked_up(checkout) == []
+
+
+def test_a_pin_to_a_release_that_does_not_exist_is_an_environment_error(tmp_path, source):
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "1.2.3"\n')
+
+    reply = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert reply["error"] == "environment"
+    assert "Blueprint 1.2.3, the release this repository pins" in reply["message"]
+    assert "blueprint--v*" in reply["hint"]
+    assert looked_up(tmp_path) == []
+
+
+def test_a_pin_file_that_names_no_release_is_an_environment_error(tmp_path, source):
+    result = pinned(tmp_path, source, '[blueprint]\nversion = "latest"\n')
+
+    reply = json.loads(result.stdout)
+    assert reply["error"] == "environment"
+    assert ".blueprint.toml names no Blueprint release" in reply["message"]
+    assert 'version = "1.2.3"' in reply["hint"]
+
+
+def test_a_pin_file_that_cannot_be_read_is_named_and_stays_quiet(tmp_path, source):
+    pinned(tmp_path, source, '[blueprint]\nversion = "9.9.9"\n', "status", "show", BLUEPRINT_RELEASE="bundled")
+    pin = tmp_path / "repo" / ".blueprint.toml"
+    pin.chmod(0)
+    try:
+        result = pinned(tmp_path, source, None)
+    finally:
+        pin.chmod(0o644)
+
+    reply = json.loads(result.stdout)
+    assert reply["error"] == "environment"
+    assert ".blueprint.toml cannot be read" in reply["message"]
+    assert not result.stderr
+
+
+def test_a_tab_in_a_path_keeps_the_refusal_json(tmp_path, source):
+    odd = tmp_path / "odd\tdir"
+    odd.mkdir()
+
+    result = pinned(odd, source, '[blueprint]\nversion = "latest"\n')
+
+    assert "odd\tdir" in json.loads(result.stdout)["message"]
+
+
 @pytest.mark.skipif(
     not os.environ.get("BLUEPRINT_LIVE"),
     reason="starts a real Claude Code session; set BLUEPRINT_LIVE=1 to run",

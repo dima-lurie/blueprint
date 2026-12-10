@@ -18,4 +18,4 @@ version = { file = "plugin/.claude-plugin/plugin.json", key = "version" }  # cal
 
 # The Python gate's own settings (agent-contracts/gate.md C4).
 [gate]
-unset = ["BLUEPRINT_LIVE"]  # the live Claude Code test runs by hand only (C3), never in .githooks/pytest or CI
+unset = ["BLUEPRINT_LIVE", "BLUEPRINT_RELEASE", "BLUEPRINT_VERSION", "BLUEPRINT_PINNED"]  # the live Claude Code test runs by hand only (C3); the launcher tests set the pin aside themselves

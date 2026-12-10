@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -27,17 +28,22 @@ def run_registered(group: dict, tmp_path: Path, stdin: str) -> subprocess.Comple
     root = tmp_path / "plugin root"
     root.symlink_to(PLUGIN)
     command = hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(root))
+    # Away from this repository, which pins a release, and from the user's cache: no hook reaches the network.
+    home = tmp_path / "home"
+    home.mkdir()
     return subprocess.run(
-        [command, *hook["args"]], check=False, input=stdin, capture_output=True, text=True, timeout=10
-    )
+        [command, *hook["args"]], check=False, input=stdin, capture_output=True, text=True, timeout=10,
+        cwd=tmp_path, env={"PATH": os.environ["PATH"], "HOME": str(home)},
+    )  # fmt: skip
 
 
-def test_the_plugin_registers_its_three_hooks():
+def test_the_plugin_registers_its_four_hooks():
     assert set(json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]) == {"SessionStart"}
     assert [group["hooks"][0]["command"] for group in groups("SessionStart")] == [
         "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
         "${CLAUDE_PLUGIN_ROOT}/hooks/records-note.sh",
         "${CLAUDE_PLUGIN_ROOT}/hooks/requirements.sh",
+        "${CLAUDE_PLUGIN_ROOT}/hooks/release-note.sh",
     ]
 
 
@@ -75,4 +81,16 @@ def test_the_requirements_check_runs_when_a_session_starts_but_not_after_a_compa
 
 def test_the_registered_requirements_check_runs_from_the_plugin_root(tmp_path):
     result = run_registered(group_running("SessionStart", "requirements.sh"), tmp_path, "{}")
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("source", ["startup", "resume", "clear", "fork"])
+def test_the_release_note_runs_when_a_session_starts_but_not_after_a_compaction(source):
+    matcher = group_running("SessionStart", "release-note.sh")["matcher"]
+    assert re.fullmatch(matcher, source)
+    assert not re.fullmatch(matcher, "compact")
+
+
+def test_the_registered_release_note_runs_from_the_plugin_root(tmp_path):
+    result = run_registered(group_running("SessionStart", "release-note.sh"), tmp_path, "{}")
     assert result.returncode == 0, result.stderr

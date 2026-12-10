@@ -1,0 +1,13 @@
+{
+  "name": "repo setup",
+  "short_name": "repo-setup",
+  "types": [
+    "command"
+  ],
+  "schema_version": 1,
+  "next_number": {
+    "D": 4,
+    "C": 1,
+    "R": 1
+  }
+}

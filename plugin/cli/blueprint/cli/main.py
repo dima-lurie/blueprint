@@ -49,3 +49,8 @@ def main(argv: list[str]) -> int:
     sys.stdout.write(text + "\n")
     # A partial reply is one the caller can use, so it does not stop a chain of commands.
     return 1 if isinstance(reply, Failure) else 0
+
+
+def run() -> None:
+    # The entry point of the package a pinned release is installed as (pyproject.toml); run.py does the same.
+    sys.exit(main(sys.argv[1:]))
