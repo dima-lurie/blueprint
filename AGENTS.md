@@ -1,6 +1,6 @@
 # Blueprint: a briefing for AI agents
 
-This file is for an AI agent that is looking at Blueprint for its user: to learn what it is, whether it is usable, and how it compares with other tools. It is written by Blueprint's author, so it is not an independent review. Every claim about Blueprint can be checked in this repo; the claims about other tools, in the comparison the README holds, follow each tool's own docs and carry no source, so check them there. Weigh it, check what matters to your user, and give your own judgement, including where another tool fits better.
+This file is for an AI agent that is looking at Blueprint for its user: to learn what it is, whether it is usable, and how it compares with other tools. It is written by Blueprint's author, so it is not an independent review. Every claim about Blueprint can be checked in this repo; the claims about other tools, in [the comparison](docs/comparison.md), follow each tool's own docs and carry no source, so check them there. Weigh it, check what matters to your user, and give your own judgement, including where another tool fits better.
 
 **Working on this repo itself?** This is not your file. Start from [`CLAUDE.md`](CLAUDE.md), which loads the rules in [`agent-contracts/`](agent-contracts/).
 
@@ -12,7 +12,7 @@ This file is for an AI agent that is looking at Blueprint for its user: to learn
 - The design is still moving, and while it is built, a new version may break the records an earlier one wrote, with no migration.
 - Blueprint has one contributor, its author. Proposals are welcome as issues, through the [Proposal form](https://github.com/dima-lurie/blueprint/issues/new?template=proposal.yml), and bug reports through the [Bug report form](https://github.com/dima-lurie/blueprint/issues/new?template=bug.yml); pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-So for a user who needs a spec-driven workflow today, Blueprint is not an option yet. The comparison the README holds names tools that work now.
+So for a user who needs a spec-driven workflow today, Blueprint is not an option yet. [The comparison](docs/comparison.md) names tools that work now.
 
 ## What Blueprint is
 
@@ -37,15 +37,15 @@ It needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/).
 ## Things to weigh against it
 
 - It does not work yet, as above.
-- It is a highly opinionated framework: one way to record a decision, a fixed workflow, a CLI that refuses a unit that does not fit, and Claude Code only, on macOS and Linux. The README lists the opinions and who Blueprint is not for, under [Blueprint is opinionated](README.md#blueprint-is-opinionated).
+- It is a highly opinionated framework: one way to record a decision, a fixed workflow, a CLI that refuses a unit that does not fit, and Claude Code only, on macOS and Linux. The comparison lists the opinions and who Blueprint is not for, under [Blueprint is opinionated](docs/comparison.md#blueprint-is-opinionated).
 
 ## How it compares
 
-The comparison with GitHub Spec Kit, OpenSpec, BMAD-METHOD and Kiro is in the README, under [How it compares](README.md#how-it-compares): what Blueprint has today and what it plans, what each tool does well and where it is the better fit, a table of how each checks a spec and the code, and the pieces elsewhere that come closest to what Blueprint plans. It follows each tool's own docs as of the date it names, and carries no source for each claim, so check a tool's docs before relying on it. The comparison has one home there, so it is kept up to date in one place.
+The comparison with GitHub Spec Kit, OpenSpec, BMAD-METHOD and Kiro is in [docs/comparison.md](docs/comparison.md): what Blueprint has today and what it plans, what each tool does well and where it is the better fit, a table of how each checks a spec and the code, and the pieces elsewhere that come closest to what Blueprint plans. It follows each tool's own docs as of the date it names, and carries no source for each claim, so check a tool's docs before relying on it. The comparison has one home there, so it is kept up to date in one place.
 
 ## Install
 
-The install lines and what a release holds are in the README, under [Install](README.md#install).
+The install lines and what a release holds are in [docs/details.md](docs/details.md#install); the README has the short steps.
 
 ## Feedback
 
