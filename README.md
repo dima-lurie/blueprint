@@ -5,8 +5,7 @@
 **Opinionated spec-driven development: the model judges, a CLI keeps the books.**
 
 > [!WARNING]
-> # 🚧 Work in progress
-> **Blueprint is under construction.** Its lifecycle skills, the part you would use, do not exist yet. Installing it today brings the command-line tool, and a skill and a session-start note that tell Claude to change records only through it.
+> **Work in progress.** The lifecycle skills, the part that guides a design session, do not exist yet. Today you get the record commands and two skills.
 
 <div align="center">
 
@@ -16,100 +15,67 @@
 
 </div>
 
-A design-record system for AI coding agents: it keeps what a system should do, and why, next to the code that does it. Built for [Claude Code](https://code.claude.com/docs/en/overview); other agent harnesses are not planned for now.
+## Try it
 
-## What works today
+1. **Install the plugin.** Paste into Claude Code:
 
-- **Works:** the CLI's record commands. Create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it. In a repository with records, the plugin tells Claude to change them only through the CLI, with the skill `/blueprint:records` to say how; the skill `/blueprint:init` sets up a repository's first records with you.
-- **Not yet:** the lifecycle skills, so nothing guides a design session.
-- **The plan:** phases, each a GitHub issue, on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0, the first working version, ships when the phases planned before it are done; phases may still be added. There is no date.
+   ```
+   /plugin marketplace add dima-lurie/workbench
+   /plugin install blueprint@workbench
+   ```
 
-This page describes `main`; a release can be behind it.
+2. **Set up your repo.** Open it in Claude Code and run:
 
-## Install
+   ```
+   /blueprint:init
+   ```
 
-Paste these into Claude Code:
+   It walks you through each step: the release the repo runs on, the top record, and a record for each part of your system.
 
-```
-/plugin marketplace add dima-lurie/workbench
-/plugin install blueprint@workbench
-```
+3. **Record a decision.** "Record that we chose Postgres over SQLite, and why."
 
-- Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
-- At the start of each session, the plugin says so when uv or git is missing or the system is not macOS or Linux, and says nothing when all is well.
-- A repository pins the Blueprint release it uses in `.blueprint.toml`, which `blueprint repo setup` (or the skill `/blueprint:init`) writes. The `blueprint` command runs that release there, whatever release of the plugin is installed; the skills and hooks are the installed plugin's ([#387](https://github.com/dima-lurie/blueprint/issues/387)). When a newer release is out, the session start says so, and Claude knows how to move the repository to it in a PR of its own.
-- Installs the latest release, from the `release` branch. Today that is 0.8.0: the CLI, the skills records and init, and session-start notes that steer Claude to it for records and say when a newer release is out; no lifecycle skills yet.
+You now have:
 
-## With caliper
+- **A tree of records** in `blueprint/`: one for the system, one for each part of it.
+- **Units.** Each decision, constraint or rejected approach is one numbered unit, with its why.
+- **A strict CLI.** It refuses a unit that does not fit, and calls no model.
+- **A pinned release** in `.blueprint.toml`, so the format does not move under you.
+- **A Claude that knows the rule**: records change only through the `blueprint` command.
 
-[caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on (issues, a board, commits, releases and a Python gate, for work with an AI agent), is in the same marketplace, [workbench](https://github.com/dima-lurie/workbench). A new project can start with both: install the two plugins, then start the repo as caliper's README says.
+Needs macOS or Linux, [uv](https://docs.astral.sh/uv/) and git. Built for [Claude Code](https://code.claude.com/docs/en/overview) only.
+
+## The commands
+
+| You run | You get |
+|---|---|
+| `blueprint tree init` | The top record of the tree. |
+| `blueprint record create` | A record beneath it, for one part of the system. |
+| `blueprint unit create` | A new unit in a record, its number filled in. |
+| `blueprint unit revise` | A unit overwritten, its id kept. |
+| `blueprint record show` | A record, as JSON or as text. |
+| `blueprint record validate` | What is wrong, in one record or in all of them. |
+
+Input is JSON on standard input, and every reply is JSON. `blueprint status show` says what can be done now.
 
 ## The idea
 
-- **A record is made of units.** Each decision, constraint or rejected approach is one numbered unit with its why. A record holds what was decided, never how the code works today, so it stays true when the code is rewritten.
-- **The model judges; a CLI keeps the books.** Skills and agents will do the judgement with you. A deterministic CLI, which calls no model, checks, stores and places the units, so the format never depends on a model getting it right.
-- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests, wording or cited units changed, and blocks the merge until none of them is stale. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
+- **Decisions, not descriptions.** A record holds what was decided and why, never how the code works today. It stays true when the code is rewritten.
+- **The model judges, a CLI keeps the books.** The CLI checks, stores and places the units. The format never depends on a model getting it right.
+- **One way to do it.** Three kinds of unit, a closed list of topics, length limits. Blueprint is opinionated.
+- **Planned: records tied to the code that proves them.** Each unit links to its code and tests. A unit gone stale blocks the merge.
 
-## How it compares
+## Not yet
 
-Blueprint beside four well-known tools for spec-driven development, as their own docs described them on 2026-12-04. Tools change, so check a tool's docs before you rely on a cell. An AI agent looking at this repo for its user has its own briefing, [`AGENTS.md`](AGENTS.md).
+- The lifecycle skills (design, build, implement, sync), so nothing guides a design session.
+- The plan is phases on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0 ships when the phases planned before it are done. There is no date.
 
-### Blueprint today and planned
+## More
 
-| | Today | Planned |
-| --- | --- | --- |
-| **The record's format** | The CLI stores units and records, and refuses a unit that does not fit. It reports the topics a record has not covered. No model is involved. | No change |
-| **Code against the record** | Nothing: Blueprint holds no code to its record yet. | The CLI keeps the links from each unit to its code and tests, and marks a unit stale when its code, a test, the unit itself or a unit it cites changes. The model judges whether the tests prove the unit. |
-| **Sync after a change** | Nothing. | Just before the merge, judges each unit the CLI's check reports stale and brings the record up to date, raising with the user what it is unsure of. Designed; its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211). |
-
-### The four tools
-
-| Tool | What it is | Does well | The better fit when you want |
-| --- | --- | --- | --- |
-| [GitHub Spec Kit](https://github.com/github/spec-kit) | An open-source toolkit: a CLI and commands for over 40 coding agents, Claude Code among them | A full feature workflow, from spec to plan, tasks and code, that a team can adapt | A spec workflow that works today, with many agents, shaped to your own process |
-| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | A CLI with skills for over 40 tools, Claude Code among them | A light layer: specs hold the current requirements, and a change folder merges into them on archive | A light spec layer that works today, or one plan shared across several repositories (its Stores, in beta) |
-| [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) | Specialist agents, as skills, for analysis, product, UX, architecture and development | The whole effort, from an idea to built and verified code | Agents that take an idea through product, UX and architecture to stories and code |
-| [Kiro](https://kiro.dev) | An agentic development platform from Amazon: an IDE, a CLI and a web app | Specs with requirements, design and tasks; in the IDE, code tested against the requirements it can test | One product that takes a spec to code and tests the code against it today |
-
-### How each checks
-
-| Tool | The spec is checked by | Code is checked against the spec by | Starts from a version-control change | Direction |
-| --- | --- | --- | --- | --- |
-| Spec Kit | The model | The model | No | Spec to code; reconciling the spec is manual |
-| OpenSpec | The CLI | The model, advisory | A change folder | Change to spec on archive; code to spec by editing |
-| BMAD-METHOD | A script | Model reviewers, on the diff | Yes, the diff since the build began | Code against the plan; a flaw in the plan amends it |
-| Kiro | Its requirements analysis | Generated property tests, optional; in its Crew task runner, an independent reviewer of each step's git diff | Per step, in the Crew task runner | Requirements to tasks, and tasks marked done from the codebase; a failing test can change the code or the spec |
-| **Blueprint** | The CLI, no model (today) | Planned: the model, with tests as the proof | Planned | Planned: both ways |
-
-None of the four, as their docs describe them, has in its core a sync that starts from a version-control change and runs both ways; that is what Blueprint's sync step is meant to be. The closest pieces elsewhere: BMAD's build review; [Spec Kit Canon](https://github.com/maximiliamus/spec-kit-canon), a community extension for Spec Kit; and, outside spec-driven development, [Tracey](https://github.com/bearcove/tracey) and [Duvet](https://github.com/awslabs/duvet).
-
-### Blueprint is opinionated
-
-- **One way to record a decision:** a unit of one of three kinds (decision, constraint, rejected approach), each with a why, within length limits, under a closed list of topics.
-- **Decisions only:** a record never describes how the code works, and holds only the current state; git holds the history.
-- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and sync, one skill each.
-- **A strict CLI:** it refuses a unit that does not fit, rather than storing it with a warning.
-- **One pull request:** a record change and its code land together, so a large design makes a large pull request.
-- **Claude Code only,** on macOS and Linux.
-
-It is not for you if you want your own spec format or process, another agent or Windows, planning of product, UX and delivery, or quick prototypes. And it is not for anyone who needs it working today.
-
-## What is in this repo
-
-| Path | What it holds | Ships with the plugin |
-| --- | --- | --- |
-| [`plugin/`](plugin/) | What a user installs: the manifest, the `blueprint` launcher and the CLI, a Python program | Yes |
-| [`blueprint/`](blueprint/) | Blueprint's own records: the system in [`blueprint/blueprint`](blueprint/blueprint/), and one record for each component | No |
-| [`.blueprint.toml`](.blueprint.toml) | The Blueprint release this repo's own records are kept with; CI checks them with the CLI in the tree | No |
-| [`agent-contracts/`](agent-contracts/) | The rules the agents working on this repo follow, each with its why and what enforces it | No |
-| [`.caliper.toml`](.caliper.toml), [`Makefile`](Makefile), [`.githooks/`](.githooks/), [`.github/`](.github/), [`tests/`](tests/) | The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins, which the caliper plugin runs; `make setup` points git at the hooks; most of `.githooks/` and `.github/` is written by `caliper repo setup`. The tests | No |
-
-- Read the records as text: `plugin/bin/blueprint record show blueprint --format text | jq -r .text` (needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/)).
-- An agent that works on the repo starts from [`CLAUDE.md`](CLAUDE.md), which loads the contracts.
-
-## Contributing
-
-Proposals are welcome as issues, through the Proposal form, and so are bug reports, through the Bug report form; pull requests are not open. See [CONTRIBUTING.md](CONTRIBUTING.md). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in an issue.
+- [How Blueprint compares](docs/comparison.md) with Spec Kit, OpenSpec, BMAD-METHOD and Kiro, and who it is not for
+- [Install notes, and what is in this repo](docs/details.md)
+- [`AGENTS.md`](AGENTS.md), a briefing for an AI agent that looks at this repo for its user
+- [caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on, is in the same marketplace, [workbench](https://github.com/dima-lurie/workbench).
+- Proposals and bug reports are welcome as issues, pull requests are not: [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
 ## Get in touch
 

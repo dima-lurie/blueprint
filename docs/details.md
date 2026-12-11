@@ -1,0 +1,46 @@
+# Blueprint, in detail
+
+The short version is the [README](../README.md). This page holds the rest. It describes `main`; a release can be behind it.
+
+## What works today
+
+- **Works:** the CLI's record commands. Create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it. In a repository with records, the plugin tells Claude to change them only through the CLI, with the skill `/blueprint:records` to say how; the skill `/blueprint:init` sets up a repository's first records with you.
+- **Not yet:** the lifecycle skills, so nothing guides a design session.
+- **The plan:** phases, each a GitHub issue, on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0, the first working version, ships when the phases planned before it are done; phases may still be added. There is no date.
+
+## Install
+
+Paste these into Claude Code:
+
+```
+/plugin marketplace add dima-lurie/workbench
+/plugin install blueprint@workbench
+```
+
+- Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
+- At the start of each session, the plugin says so when uv or git is missing or the system is not macOS or Linux, and says nothing when all is well.
+- A repository pins the Blueprint release it uses in `.blueprint.toml`, which `blueprint repo setup` (or the skill `/blueprint:init`) writes. The `blueprint` command runs that release there, whatever release of the plugin is installed; the skills and hooks are the installed plugin's ([#387](https://github.com/dima-lurie/blueprint/issues/387)). When a newer release is out, the session start says so, and Claude knows how to move the repository to it in a PR of its own.
+- Installs the latest release, from the `release` branch. Today that is 0.8.0: the CLI, the skills records and init, and session-start notes that steer Claude to it for records and say when a newer release is out; no lifecycle skills yet.
+
+## With caliper
+
+[caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on (issues, a board, commits, releases and a Python gate, for work with an AI agent), is in the same marketplace, [workbench](https://github.com/dima-lurie/workbench). A new project can start with both: install the two plugins, then start the repo as caliper's README says.
+
+## The idea
+
+- **A record is made of units.** Each decision, constraint or rejected approach is one numbered unit with its why. A record holds what was decided, never how the code works today, so it stays true when the code is rewritten.
+- **The model judges; a CLI keeps the books.** Skills and agents will do the judgement with you. A deterministic CLI, which calls no model, checks, stores and places the units, so the format never depends on a model getting it right.
+- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests, wording or cited units changed, and blocks the merge until none of them is stale. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
+
+## What is in this repo
+
+| Path | What it holds | Ships with the plugin |
+| --- | --- | --- |
+| [`plugin/`](../plugin/) | What a user installs: the manifest, the `blueprint` launcher and the CLI, a Python program | Yes |
+| [`blueprint/`](../blueprint/) | Blueprint's own records: the system in [`blueprint/blueprint`](../blueprint/blueprint/), and one record for each component | No |
+| [`.blueprint.toml`](../.blueprint.toml) | The Blueprint release this repo's own records are kept with; CI checks them with the CLI in the tree | No |
+| [`agent-contracts/`](../agent-contracts/) | The rules the agents working on this repo follow, each with its why and what enforces it | No |
+| [`.caliper.toml`](../.caliper.toml), [`Makefile`](../Makefile), [`.githooks/`](../.githooks/), [`.github/`](../.github/), [`tests/`](../tests/) | The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins, which the caliper plugin runs; `make setup` points git at the hooks; most of `.githooks/` and `.github/` is written by `caliper repo setup`. The tests | No |
+
+- Read the records as text: `plugin/bin/blueprint record show blueprint --format text | jq -r .text` (needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/)).
+- An agent that works on the repo starts from [`CLAUDE.md`](../CLAUDE.md), which loads the contracts.
