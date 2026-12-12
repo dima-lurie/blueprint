@@ -1,7 +1,7 @@
 {
   "id": "R001.01",
-  "title": "The agent that places the units also checks them",
-  "statement": "The units would be placed and checked by one agent, with no reviewer after it.",
+  "title": "The agent that writes the units also checks them",
+  "statement": "The units would be written and checked by one agent, with no reviewer after it.",
   "why": "Nothing independent checks the result.",
   "of": "D001"
 }

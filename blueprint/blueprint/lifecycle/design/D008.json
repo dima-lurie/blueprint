@@ -1,7 +1,7 @@
 {
   "id": "D008.01",
-  "title": "One brief may hold units for several records",
-  "statement": "One brief may hold units for several records. Each unit names its destination.",
-  "why": "Component decisions made in a system session would otherwise be lost with the brief.",
+  "title": "One design session may write units in several records",
+  "statement": "One design session may write units in several records. Each unit goes to the record it belongs to.",
+  "why": "Component decisions made in a system session then land in their own records, not in the system's.",
   "topic": "scope"
 }

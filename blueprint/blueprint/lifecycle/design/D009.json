@@ -1,7 +1,7 @@
 {
   "id": "D009.01",
-  "title": "A design session runs in six beats",
-  "statement": "Start: get the contract and the record types. Scope: choose the record and its types. Explore. Discuss: one question at a time, each logged as open until it settles. Coverage: uncovered topics and open questions go back to Discuss. Close: nothing open, every topic covered or not applicable.",
-  "why": "Each beat has its own instructions and its own done check, so the session holds one beat at a time and the agent cannot jump to a beat it does not know.",
+  "title": "A design session follows a short checklist",
+  "statement": "Choose the record and its types. Explore. Discuss, one question at a time. Check coverage: uncovered topics and open questions go back to discussing. Close: nothing open, every topic covered or not applicable.",
+  "why": "The skill's text is the checklist, with no workflow engine behind it: the session is short, and coverage is what sends it back (the user's decision, #397).",
   "topic": "flow"
 }
