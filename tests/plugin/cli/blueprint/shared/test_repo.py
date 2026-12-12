@@ -67,4 +67,4 @@ def test_a_staged_rename_counts_once_by_its_new_path(repo):
     (folder / "D001.json").write_text("{}")
     commit_all(repo)
     subprocess.run(["git", "mv", "D001.json", "D002.json"], cwd=folder, check=True)
-    assert uncommitted(repo, folder) == ["blueprint/auth/D002.json"]
+    assert uncommitted(repo, [folder]) == ["blueprint/auth/D002.json"]

@@ -13,6 +13,7 @@ COMMANDS = {
     "unit create": (("unit", "create", "auth", "--kind", "D"), UNIT | {"title": "Another"}),
     "unit revise": (("unit", "revise", "auth", "--unit", "D001"), UNIT | {"title": "Revised"}),
     "outline revise": (("outline", "revise", "auth"), {}),
+    "unit remove": (("unit", "remove", "auth", "--unit", "D001"), None),
     "record remove": (("record", "remove", "auth"), None),
 }
 

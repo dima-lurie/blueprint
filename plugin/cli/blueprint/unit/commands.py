@@ -15,7 +15,7 @@ from blueprint.tree import store as tree
 from blueprint.record.model import SYSTEM, RecordFile
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
-from blueprint.unit import store
+from blueprint.unit import removal, store
 from blueprint.unit.model import FIRST_REVISION, Kind, NewUnit, UnitFile, unit_id
 from blueprint.unit.store import Faulty, Units
 
@@ -29,6 +29,12 @@ REVISE = Usage(
     "blueprint unit revise <short_name> --unit <number>, with all the unit's fields as JSON on standard input",
     positional="short_name",
     singles=frozenset({"unit"}),
+)
+
+REMOVE = Usage(
+    "blueprint unit remove <short_name> --unit <number> [--unit <number>]...",
+    positional="short_name",
+    lists=frozenset({"unit"}),
 )
 
 
@@ -221,8 +227,30 @@ def revise(args: list[str]) -> dict[str, object] | Partial:
     return reply(folder, unit, units, outline, f"{number} was revised.")
 
 
+def remove(args: list[str]) -> dict[str, object]:
+    parsed = parse(args, REMOVE)
+    short_name = parsed.positional
+    records.check_short_name(short_name)
+    numbers = list(dict.fromkeys(parsed.lists["unit"]))
+    if not numbers:
+        raise RefusalError(ErrorCode.INVALID_INPUT, "No unit was given.", f"Run it as: {REMOVE.text}")
+    store.check_numbers(numbers)
+    root = repo.repo_root()
+    with repo.file_errors_refused():
+        folder = tree.find(root, short_name)
+        with repo.locked(folder):
+            removal.remove(root, folder, numbers)
+    return {"removed": numbers, "folder": str(folder)}
+
+
 COMMANDS = [
     Command("unit", "schema", "Return the schema of the JSON that `unit create` and `unit revise` take.", schema),
     Command("unit", "create", "Add a unit to a record, from JSON on standard input; the number is filled in.", create),
     Command("unit", "revise", "Overwrite a unit of a record with JSON on standard input; its id stays.", revise),
+    Command(
+        "unit",
+        "remove",
+        "Delete units of a record, each named with --unit, once nothing left behind refers to them.",
+        remove,
+    ),
 ]
