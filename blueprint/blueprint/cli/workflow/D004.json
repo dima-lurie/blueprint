@@ -1,7 +1,0 @@
-{
-  "id": "D004.01",
-  "title": "The workflow graph stays simple",
-  "statement": "A graph is beats, one done check each, and an arrow to the next; an arrow may point to an earlier beat. There are no parallel beats and no nesting. If a workflow needs more, an existing workflow engine is adopted; the CLI's own is not grown.",
-  "why": "A graph this plain is tested without a model, and a skill can say where its session is from the names of the beats alone.",
-  "topic": "interface"
-}

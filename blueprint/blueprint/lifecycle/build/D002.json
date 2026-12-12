@@ -1,7 +1,0 @@
-{
-  "id": "D002.01",
-  "title": "The build step never invents or resolves",
-  "statement": "The build step does not invent a unit and does not resolve anything. A conflict, a gap or a finding of the reviewer goes back to design.",
-  "why": "Design owns the meaning of a unit, and works with the user; the one other writer of a unit's meaning is sync (sync:D008). Build only places units.",
-  "topic": "scope"
-}

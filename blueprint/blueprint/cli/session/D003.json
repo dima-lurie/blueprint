@@ -1,7 +1,0 @@
-{
-  "id": "D003.01",
-  "title": "The log is append-only and written only by the CLI",
-  "statement": "The log is append-only and written only by the CLI. It has one line per command: the time, the command, the beat, the result, and a fingerprint of anything written. The current beat is computed by replaying it; no stage value is stored.",
-  "why": "The log lets the CLI name what comes next and resume a session, and a stored stage could go out of sync.",
-  "topic": "data"
-}

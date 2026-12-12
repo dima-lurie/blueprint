@@ -1,7 +1,0 @@
-{
-  "id": "D012.01",
-  "title": "The units above a component are loaded as read-only context",
-  "statement": "When a component is designed, the CLI loads the units of every record above it, its ancestors in the tree, and the records it depends on with their ancestors, as read-only context.",
-  "why": "A decision lives at the highest level it applies to, so those units already bind the component.",
-  "of": "D005"
-}

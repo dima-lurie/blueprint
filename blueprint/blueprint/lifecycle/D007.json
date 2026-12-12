@@ -1,7 +1,0 @@
-{
-  "id": "D007.01",
-  "title": "A record change lands with its code or before it, never after",
-  "statement": "Main never holds an implemented or verified unit that is stale. A record change may land with its implementation or before it, its new units planned until they are implemented; code never lands before the units it implements.",
-  "why": "The merge gate (D009) refuses only an implemented or verified unit that is stale and counts the planned ones, so a design can be reviewed and merged on its own. Code that lands first is code no unit explains.",
-  "topic": "conventions"
-}

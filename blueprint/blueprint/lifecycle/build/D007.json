@@ -1,7 +1,0 @@
-{
-  "id": "D007.01",
-  "title": "The build step makes the record commit itself",
-  "statement": "The build step makes the record commit itself.",
-  "why": "A hand-off goes through files: the committed record change is what the build step leaves for the next step.",
-  "topic": "flow"
-}

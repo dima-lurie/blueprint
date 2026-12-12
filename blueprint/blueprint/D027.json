@@ -1,7 +1,0 @@
-{
-  "id": "D027.01",
-  "title": "An independent verifier confirms that the proofs test the claim",
-  "statement": "The verifier confirms that the proofs pass and that they actually test the claim, for example by breaking the anchored code.",
-  "why": "A writer judging its own work tends to approve it.",
-  "of": "D026"
-}
