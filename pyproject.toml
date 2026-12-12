@@ -12,7 +12,7 @@ dev = [
     "pydantic>=2.12,<3",
     "pytest",
     "ruff",
-    "ty>=1.0.0",
+    "ty>=1.2.0",
 ]
 
 [tool.uv]
