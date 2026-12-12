@@ -54,6 +54,7 @@ Needs macOS or Linux, [uv](https://docs.astral.sh/uv/) and git. Built for [Claud
 | `blueprint unit revise` | A unit overwritten, its id kept. |
 | `blueprint record show` | A record, as JSON or as text. |
 | `blueprint record validate` | What is wrong, in one record or in all of them. |
+| `blueprint record remove` | A record no longer wanted, deleted; git keeps its history. |
 
 Input is JSON on standard input, and every reply is JSON. `blueprint status show` says what can be done now.
 

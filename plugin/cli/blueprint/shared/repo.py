@@ -1,11 +1,14 @@
 import fcntl
 import json
 import os
+import shutil
+import subprocess
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
+from blueprint.tree.store import RECORDS_FOLDER
 
 
 def repo_root() -> Path:
@@ -61,3 +64,52 @@ def write_json(path: Path, data: object) -> None:
         raise OSError(error.errno, error.strerror, str(path)) from None
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def uncommitted(root: Path, folder: Path) -> list[str]:
+    # What git does not hold in the folder: changed, staged or untracked files, by path from the root. A file
+    # only deleted is not one of them, as git holds what it was.
+    result = subprocess.run(
+        ["git", "status", "--porcelain", "-z", "--untracked-files=all", "--", str(folder)],
+        cwd=root,
+        capture_output=True,
+        env=os.environ | {"LC_ALL": "C"},
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RefusalError(
+            ErrorCode.ENVIRONMENT,
+            f"git could not tell what is committed in {folder}: {result.stderr.decode(errors='replace').strip()}",
+            "Run the command in a git repository, where git works.",
+        )
+    # Each entry is two status letters, a space and the path; a rename carries its old path as the next entry.
+    entries = result.stdout.decode(errors="replace").split("\0")
+    found: list[str] = []
+    skip = False
+    for entry in entries:
+        if skip or not entry:
+            skip = False
+            continue
+        if set(entry[:2]) - {"D", " "}:
+            found.append(entry[3:])
+        skip = entry[0] in "RC"
+    return found
+
+
+def discard(root: Path, paths: list[Path]) -> None:
+    # All or nothing: each path is moved into one hidden folder first, and moved back if any move fails; only
+    # then is that folder deleted. The tree walk skips a dot-folder, so a leftover is never read as a record.
+    holding = root / RECORDS_FOLDER / f".removing-{os.getpid()}"
+    holding.mkdir()
+    moved: list[tuple[Path, Path]] = []
+    try:
+        for index, path in enumerate(paths):
+            target = holding / f"{index}-{path.name}"
+            path.rename(target)
+            moved.append((path, target))
+    except OSError:
+        for path, target in reversed(moved):
+            target.rename(path)
+        holding.rmdir()
+        raise
+    shutil.rmtree(holding, ignore_errors=True)

@@ -12,6 +12,7 @@ from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store
 from blueprint.record.coverage import cover
+from blueprint.record import removal
 from blueprint.record.model import SYSTEM, NewRecord
 from blueprint.record.state import state_of
 from blueprint.record.text import flat_text, outline_text
@@ -43,6 +44,7 @@ SHOW = Usage(
     lists=frozenset({"unit"}),
     singles=frozenset({"format"}),
 )
+REMOVE = Usage("blueprint record remove <short_name>", positional="short_name")
 VALIDATE = Usage(
     "blueprint record validate [<short_name>]",
     positional="short_name",
@@ -213,6 +215,15 @@ def validate(args: list[str]) -> dict[str, object]:
     }
 
 
+def remove(args: list[str]) -> dict[str, object]:
+    short_name = parse(args, REMOVE).positional
+    store.check_short_name(short_name)
+    root = repo.repo_root()
+    with repo.file_errors_refused(), repo.locked(root):
+        folder = removal.remove(root, short_name)
+    return {"removed": short_name, "folder": str(folder)}
+
+
 COMMANDS = [
     Command(
         "record",
@@ -234,5 +245,11 @@ COMMANDS = [
         "validate",
         "Check a record as it stands on disk and return its issues; without a name, every record as a summary.",
         validate,
+    ),
+    Command(
+        "record",
+        "remove",
+        "Delete a record's folder, once no other record refers to its units and no record sits inside it.",
+        remove,
     ),
 ]

@@ -1,6 +1,9 @@
+import subprocess
+
 import pytest
 
-from tests.plugin.cli.blueprint.support import AUTH, record_file
+from blueprint.shared.repo import discard, uncommitted
+from tests.plugin.cli.blueprint.support import AUTH, commit_all, record_file
 
 
 def test_the_repository_is_found_from_a_folder_inside_it(repo, cli, monkeypatch):
@@ -45,3 +48,23 @@ def test_a_current_folder_that_was_deleted_is_an_environment_error(tmp_path, mon
     code, reply = cli("record", "show", "auth")
     assert code == 1
     assert reply["error"] == "environment"
+
+
+def test_discard_puts_everything_back_when_one_move_fails(repo):
+    (repo / "blueprint").mkdir()
+    first, second = repo / "blueprint" / "a", repo / "blueprint" / "b"
+    first.mkdir()
+    (first / "D001.json").write_text("{}")
+    with pytest.raises(OSError):
+        discard(repo, [first, second])
+    assert (first / "D001.json").is_file()
+    assert [path.name for path in (repo / "blueprint").iterdir()] == ["a"]
+
+
+def test_a_staged_rename_counts_once_by_its_new_path(repo):
+    folder = repo / "blueprint" / "auth"
+    folder.mkdir(parents=True)
+    (folder / "D001.json").write_text("{}")
+    commit_all(repo)
+    subprocess.run(["git", "mv", "D001.json", "D002.json"], cwd=folder, check=True)
+    assert uncommitted(repo, folder) == ["blueprint/auth/D002.json"]
