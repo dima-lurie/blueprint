@@ -1,0 +1,13 @@
+{
+  "name": "record remove",
+  "short_name": "record-remove",
+  "types": [
+    "command"
+  ],
+  "schema_version": 1,
+  "next_number": {
+    "D": 6,
+    "C": 2,
+    "R": 1
+  }
+}
