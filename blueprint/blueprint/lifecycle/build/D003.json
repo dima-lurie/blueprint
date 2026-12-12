@@ -1,7 +1,0 @@
-{
-  "id": "D003.01",
-  "title": "Every change takes the same path",
-  "statement": "Every change takes the same path through the build step. There is no short path for a small change. The one exception is a revision sync applies on its own (sync:D008).",
-  "why": "A change that holds only revisions is not thereby small, since a revision can invert a decision. Sync's revision is judged and listed instead, and is likely to be how most revisions are made.",
-  "topic": "scope"
-}

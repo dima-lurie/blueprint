@@ -1,7 +1,7 @@
 {
   "id": "D002.01",
-  "title": "The reviewer reports conflicts and changed meanings",
-  "statement": "The reviewer reports any unit that conflicts with another unit, and any unit whose meaning changed between the brief and the record.",
+  "title": "The reviewer reports conflicts between units",
+  "statement": "The reviewer reports any unit that conflicts with another unit of the record, or with a unit of a record above it.",
   "why": "The judge looks at one unit against the rules. The reviewer looks at the set against the record.",
   "topic": "scope"
 }

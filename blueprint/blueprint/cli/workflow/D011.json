@@ -1,7 +1,0 @@
-{
-  "id": "D011.01",
-  "title": "The CLI does not police the confirmation",
-  "statement": "The CLI does not check that the user confirmed a unit or approved the set at close.",
-  "why": "It cannot prove the approval.",
-  "of": "D005"
-}

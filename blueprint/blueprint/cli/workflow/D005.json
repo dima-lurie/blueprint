@@ -1,7 +1,0 @@
-{
-  "id": "D005.01",
-  "title": "What the CLI returns at the beats of a design session",
-  "statement": "At Scope the CLI loads the existing record and its parent. At Coverage it lists the uncovered topics and the open questions. At Close it prints every unit in plain text.",
-  "why": "Each beat then gets from the CLI what it works on, and the skill restates none of it.",
-  "topic": "interface"
-}

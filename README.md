@@ -2,10 +2,10 @@
 
 # Blueprint
 
-**Opinionated spec-driven development: the model judges, a CLI keeps the books.**
+**Write the spec, keep it true: the model judges, a CLI keeps the books.**
 
 > [!WARNING]
-> **Work in progress.** The lifecycle skills, the part that guides a design session, do not exist yet. Today you get the record commands and two skills.
+> **Work in progress.** The design and sync skills, the part that guides a design session and keeps records true, do not exist yet. Today you get the record commands and two skills.
 
 <div align="center">
 
@@ -62,11 +62,12 @@ Input is JSON on standard input, and every reply is JSON. `blueprint status show
 - **Decisions, not descriptions.** A record holds what was decided and why, never how the code works today. It stays true when the code is rewritten.
 - **The model judges, a CLI keeps the books.** The CLI checks, stores and places the units. The format never depends on a model getting it right.
 - **One way to do it.** Three kinds of unit, a closed list of topics, length limits. Blueprint is opinionated.
+- **The spec, not the code.** Blueprint writes the spec and keeps it true. Writing the code is left to any workflow, which links the units it implements.
 - **Planned: records tied to the code that proves them.** Each unit links to its code and tests. A unit gone stale blocks the merge.
 
 ## Not yet
 
-- The lifecycle skills (design, build, implement, sync), so nothing guides a design session.
+- The skills design and sync, so nothing guides a design session or keeps the records in step with the code.
 - The plan is phases on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0 ships when the phases planned before it are done. There is no date.
 
 ## More

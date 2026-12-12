@@ -1,7 +1,7 @@
 {
   "id": "D003.01",
-  "title": "A design goes through four steps, with one skill per step",
-  "statement": "The steps are design, build, implement and sync, in that order. Each step is a skill, with its own structure and instructions.",
-  "why": "A session then holds the work of one step. The order follows architecture decision records, where the decision is written before the code.",
+  "title": "Blueprint writes the spec and keeps it true, with two skills",
+  "statement": "Design writes the units into the record with the user, and sync keeps them true as the code changes. Writing and verifying the code is not Blueprint's: any workflow may do it, and it links the units it implements.",
+  "why": "One team works spec-driven, another as a factory; the spec is the same whatever writes the code, so Blueprint holds the spec and stays out of the rest (the user's decision, #397).",
   "topic": "purpose"
 }

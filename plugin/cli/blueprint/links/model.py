@@ -20,7 +20,7 @@ REFERENCE_PATTERN = rf"^{SHORT_NAME_PATTERN.strip('^$')}:{NUMBER_PATTERN}$"
 class UnitState(DescribedEnum):
     PLANNED = "planned", "No code is linked to the unit yet."
     IMPLEMENTED = "implemented", "Code and proofs are linked to the unit; no verifier has confirmed them."
-    VERIFIED = "verified", "An independent verifier confirmed that the proofs prove the unit."
+    VERIFIED = "verified", "A verifier confirmed that the proofs test the unit's claim."
 
 
 class Place(BaseModel):

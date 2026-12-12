@@ -1,8 +1,8 @@
 {
   "id": "D021.01",
   "title": "A hand-off goes through files",
-  "statement": "Design leaves the brief, build leaves the committed record change, and implement leaves the code and the links files. Each skill's `start` works out what it needs from those files.",
-  "why": "A step can then run in a fresh session.",
+  "statement": "Design leaves the committed record change, sync leaves the revised units and links files, and whatever writes the code leaves the code and the links files. Each skill works out what it needs from those files.",
+  "why": "Each skill can then run in a fresh session, and the code workflow needs nothing from Blueprint but the files.",
   "topic": "conventions",
   "section": "lifecycle"
 }

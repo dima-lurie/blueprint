@@ -1,7 +1,0 @@
-{
-  "id": "D008.01",
-  "title": "A system unit lands with the changes it forces on components with code",
-  "statement": "A system record's units are implemented by no code directly, so a system record can land alone. A new or revised system unit lands together with the changes it forces on components that are built or partly built, and alone only when none of them is affected.",
-  "why": "A convention the components share is implemented by component code.",
-  "topic": "conventions"
-}
