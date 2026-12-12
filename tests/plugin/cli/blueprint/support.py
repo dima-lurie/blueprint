@@ -1,6 +1,7 @@
 import fcntl
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -95,3 +96,9 @@ def lock_is_held(folder: Path) -> bool:
     finally:
         os.close(handle)
     return False
+
+
+def commit_all(repo: Path) -> None:
+    # A real repository behind the bare .git folder of the repo fixture, holding every file as it is now.
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "records"]):
+        subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args], cwd=repo, check=True)

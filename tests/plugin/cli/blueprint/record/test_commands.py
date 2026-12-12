@@ -10,7 +10,9 @@ from tests.plugin.cli.blueprint.support import (
     SYSTEM,
     UNIT,
     add_unit,
+    commit_all,
     edit_record,
+    lock_is_held,
     outline_file,
     record_file,
     unit_file,
@@ -232,22 +234,24 @@ def test_with_unit_no_file_but_those_of_the_units_asked_for_is_read(repo, cli, s
 
 @pytest.fixture
 def two_records(repo, cli) -> Path:
-    # A system with two records beneath it: auth, and billing, which refers to nothing yet.
+    # A system with two records beneath it, committed: auth, and billing, which refers to nothing yet.
     cli("tree", "init", stdin=SYSTEM)
     cli("record", "create", "--under", "blueprint", stdin=AUTH)
     cli("record", "create", "--under", "blueprint", stdin=AUTH | {"name": "Billing", "short_name": "billing"})
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     cli("unit", "create", "billing", "--kind", "D", stdin=UNIT)
+    commit_all(repo)
     return repo / "blueprint" / "blueprint"
 
 
-def test_remove_deletes_the_records_folder_and_a_repeat_finds_nothing(two_records, cli):
+def test_remove_deletes_the_records_folder_and_a_repeat_finds_nothing(two_records, repo, cli):
     code, reply = cli("record", "remove", "auth")
     assert code == 0, reply
     assert reply["removed"] == "auth"
     assert reply["folder"] == str(two_records / "auth")
     assert not (two_records / "auth").exists()
     assert (two_records / "billing" / "D001.json").is_file()
+    assert [path.name for path in (repo / "blueprint").iterdir()] == ["blueprint"]
 
     code, again = cli("record", "remove", "auth")
     assert code == 1
@@ -271,25 +275,69 @@ def test_remove_refuses_a_record_another_record_refers_to(two_records, cli, wher
     assert reply["error"] == "not_allowed_now"
     assert f"billing/{where} names auth:D001" in reply["message"]
     assert "authors" not in reply["message"]
+    assert ("no command changes it" in reply["hint"]) == where.startswith(".links")
     assert (two_records / "auth").is_dir()
 
 
-def test_remove_refuses_a_record_that_holds_another_and_the_top_record(two_records, repo, cli):
+def test_remove_refuses_a_record_that_holds_another(two_records, cli):
     cli("record", "create", "--under", "blueprint", stdin=SYSTEM | {"short_name": "lifecycle"})
     cli("record", "create", "--under", "lifecycle", stdin=AUTH | {"short_name": "design"})
+    commit_all(two_records.parents[1])
 
     code, holds = cli("record", "remove", "lifecycle")
     assert code == 1
     assert holds["error"] == "not_allowed_now"
-    assert "design" in holds["message"]
-
-    code, top = cli("record", "remove", "blueprint")
-    assert code == 1
-    assert top["error"] == "not_allowed_now"
+    assert "holds other records: design" in holds["message"]
     assert (two_records / "lifecycle" / "design").is_dir()
 
     assert cli("record", "remove", "design")[0] == 0
     assert cli("record", "remove", "lifecycle")[0] == 0
+
+
+def test_remove_refuses_the_top_record_but_not_one_misplaced_beside_it(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    commit_all(repo)
+    code, top = cli("record", "remove", "blueprint")
+    assert code == 1
+    assert top["error"] == "not_allowed_now"
+    assert "top record" in top["message"]
+    assert (repo / "blueprint" / "blueprint").is_dir()
+
+    (repo / "blueprint" / "auth").mkdir()
+    record_file(repo).write_text(json.dumps(AUTH | {"schema_version": 1, "next_number": COUNTERS}))
+    commit_all(repo)
+    code, beside = cli("record", "remove", "auth")
+    assert code == 0, beside
+
+
+@pytest.mark.parametrize("change", ["untracked", "modified"])
+def test_remove_refuses_a_record_with_files_git_does_not_hold(two_records, cli, change):
+    folder = two_records / "auth"
+    if change == "untracked":
+        (folder / "notes.md").write_text("a draft")
+    else:
+        (folder / "D001.json").write_text("{}")
+    code, reply = cli("record", "remove", "auth")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert ("notes.md" if change == "untracked" else "D001.json") in reply["message"]
+    assert (folder / "record.json").is_file()
+
+
+def test_remove_outside_a_working_git_repository_is_refused(repo, cli):
+    cli("tree", "init", stdin=SYSTEM)
+    cli("record", "create", "--under", "blueprint", stdin=AUTH)
+    code, reply = cli("record", "remove", "auth")
+    assert code == 1
+    assert reply["error"] == "environment"
+    assert (repo / "blueprint" / "blueprint" / "auth").is_dir()
+
+
+def test_remove_waits_for_the_records_lock(two_records, cli, monkeypatch):
+    held = []
+    monkeypatch.setattr("blueprint.shared.repo.discard", lambda root, paths: held.append(lock_is_held(paths[0])))
+    assert cli("record", "remove", "auth")[0] == 0
+    assert held == [True]
 
 
 def test_remove_takes_one_record_and_nothing_else(repo, cli):

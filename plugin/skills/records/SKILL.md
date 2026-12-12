@@ -48,7 +48,7 @@ EOF
 - A record's outline, its own sections and its not-applicable marks: `blueprint outline revise <record>`, with the whole outline on standard input (`blueprint outline schema` for its fields).
 - A new record beneath another: `blueprint record create --under <record>`, with the record on standard input (`blueprint record schema` for its fields and types).
 - The first record of a repository: `blueprint tree init`, with the record on standard input, as `record create` takes it.
-- A record no longer wanted: `blueprint record remove <record>` deletes its folder; the reason goes in the commit message. It refuses while another record refers to its units or a record sits inside it. When it was replaced by another record, first write the lesson as a rejected approach in the record that replaces it.
+- A record no longer wanted: `blueprint record remove <record>` deletes its folder; the reason goes in the commit message. It refuses while another record refers to its units, a record sits inside it, or its folder holds files not committed yet: commit them first. When it was replaced by another record, first write the lesson as a rejected approach in the record that replaces it.
 
 ## After a change
 

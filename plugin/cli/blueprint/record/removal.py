@@ -1,9 +1,9 @@
 import re
-import shutil
 from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
 from blueprint.links.model import LINKS_FOLDER
+from blueprint.shared import repo
 from blueprint.tree import store as tree
 from blueprint.tree.store import RECORDS_FOLDER
 from blueprint.unit.model import NUMBER_PATTERN
@@ -15,16 +15,40 @@ def references_to(short_name: str, folders: list[Path]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for folder in folders:
         for path in sorted([*folder.glob("*.json"), *(folder / LINKS_FOLDER).glob("*.json")]):
+            if not path.is_file():
+                continue
             named = sorted(set(pattern.findall(path.read_text(encoding="utf-8", errors="replace"))))
             if named:
                 found[f"{folder.name}/{path.relative_to(folder)}"] = named
     return found
 
 
+def referred_to(short_name: str, referring: dict[str, list[str]]) -> RefusalError:
+    listed = "; ".join(f"{path} names {', '.join(units)}" for path, units in referring.items())
+    hint = (
+        "Revise each of those units so it no longer names them, then remove the record. When a unit of it was "
+        "replaced, the lesson goes in a rejected approach of the record that replaces it."
+    )
+    if any(f"/{LINKS_FOLDER}/" in path for path in referring):
+        hint += (
+            f" A file in {LINKS_FOLDER} is the record of a unit's code, and no command changes it yet: tell the "
+            "user which ones name the record."
+        )
+    return RefusalError(
+        ErrorCode.NOT_ALLOWED_NOW, f"Other records still refer to units of {short_name!r}: {listed}.", hint
+    )
+
+
+def is_top(root: Path, folder: Path) -> bool:
+    # The only record directly in the records folder. A record beside it is misplaced, and may be removed.
+    beside = [found for found in tree.records_under(root / RECORDS_FOLDER) if found.parent == folder.parent]
+    return folder.parent == root / RECORDS_FOLDER and beside == [folder]
+
+
 def remove(root: Path, short_name: str) -> Path:
     # The caller holds the lock of the root, as record create does, so no record is created beneath it meanwhile.
     folder = tree.find(root, short_name)
-    if folder.parent == root / RECORDS_FOLDER:
+    if is_top(root, folder):
         raise RefusalError(
             ErrorCode.NOT_ALLOWED_NOW,
             f"{short_name!r} is the top record of the tree, in {folder}; every other record sits beneath it.",
@@ -41,12 +65,15 @@ def remove(root: Path, short_name: str) -> Path:
     others = [found for named in tree.records(root).values() for found in named if found != folder]
     referring = references_to(short_name, others)
     if referring:
-        listed = "; ".join(f"{path} names {', '.join(units)}" for path, units in referring.items())
-        raise RefusalError(
-            ErrorCode.NOT_ALLOWED_NOW,
-            f"Other records still refer to units of {short_name!r}: {listed}.",
-            "Revise each of those units so it no longer names them, then remove the record. When a unit of it was "
-            "replaced, the lesson goes in a rejected approach of the record that replaces it.",
-        )
-    shutil.rmtree(folder)
+        raise referred_to(short_name, referring)
+    # The record's own lock, which unit create, unit revise and outline revise take, so none writes into it now.
+    with repo.locked(folder):
+        changed = repo.uncommitted(root, folder)
+        if changed:
+            raise RefusalError(
+                ErrorCode.NOT_ALLOWED_NOW,
+                f"The record in {folder} has files git does not hold yet: {', '.join(changed)}.",
+                "Commit them first, so that git keeps what the removal deletes, then remove the record.",
+            )
+        repo.discard(root, [folder])
     return folder

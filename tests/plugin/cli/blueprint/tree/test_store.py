@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.plugin.cli.blueprint.support import AUTH, SYSTEM, UNIT
+from tests.plugin.cli.blueprint.support import AUTH, SYSTEM, UNIT, commit_all
 
 # Each command that takes a record, as it is called on the record named auth.
 COMMANDS = {
@@ -22,6 +22,8 @@ def nested(repo, cli) -> Path:
     cli("tree", "init", stdin=SYSTEM)
     cli("record", "create", "--under", "blueprint", stdin=AUTH)
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    # record remove deletes only what git holds.
+    commit_all(repo)
     return repo / "blueprint" / "blueprint" / "auth"
 
 
