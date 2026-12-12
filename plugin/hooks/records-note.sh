@@ -14,6 +14,6 @@ done
 found=$(find "$root/blueprint" -name record.json -type f 2>/dev/null | head -n 1)
 [ -n "$found" ] || exit 0
 
-context="This repository keeps its design in Blueprint records, in the blueprint/ folder at its root. Records change only through the blueprint command (blueprint unit create, unit revise, outline revise, record create), never by editing their files, and blueprint record validate checks them after a change. The skill blueprint:records says how."
+context="This repository keeps its design in Blueprint records, in the blueprint/ folder at its root. Records change only through the blueprint command (blueprint unit create, unit revise, outline revise, record create, record remove), never by editing their files, and blueprint record validate checks them after a change. The skill blueprint:records says how."
 
 printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "%s"}}\n' "$context"

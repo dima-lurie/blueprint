@@ -228,3 +228,74 @@ def test_with_unit_no_file_but_those_of_the_units_asked_for_is_read(repo, cli, s
     assert (code, reply["status"]) == (0, "ok")
     code, reply = cli("record", "show", "auth", "--format", shape)
     assert (code, reply["error"]) == (1, "environment")
+
+
+@pytest.fixture
+def two_records(repo, cli) -> Path:
+    # A system with two records beneath it: auth, and billing, which refers to nothing yet.
+    cli("tree", "init", stdin=SYSTEM)
+    cli("record", "create", "--under", "blueprint", stdin=AUTH)
+    cli("record", "create", "--under", "blueprint", stdin=AUTH | {"name": "Billing", "short_name": "billing"})
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    cli("unit", "create", "billing", "--kind", "D", stdin=UNIT)
+    return repo / "blueprint" / "blueprint"
+
+
+def test_remove_deletes_the_records_folder_and_a_repeat_finds_nothing(two_records, cli):
+    code, reply = cli("record", "remove", "auth")
+    assert code == 0, reply
+    assert reply["removed"] == "auth"
+    assert reply["folder"] == str(two_records / "auth")
+    assert not (two_records / "auth").exists()
+    assert (two_records / "billing" / "D001.json").is_file()
+
+    code, again = cli("record", "remove", "auth")
+    assert code == 1
+    assert again["error"] == "not_found"
+    _, valid = cli("record", "validate")
+    assert valid["valid"], valid
+
+
+@pytest.mark.parametrize("where", ["D001.json", ".links/D001.links.json"])
+def test_remove_refuses_a_record_another_record_refers_to(two_records, cli, where):
+    path = two_records / "billing" / where
+    data = json.loads(path.read_text())
+    if where.startswith(".links"):
+        data["references"] = {"auth:D001": "D001.01"}
+    else:
+        data["statement"] = "Billing signs in as auth:D001 says; authors:D002 is another record."
+    path.write_text(json.dumps(data))
+
+    code, reply = cli("record", "remove", "auth")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert f"billing/{where} names auth:D001" in reply["message"]
+    assert "authors" not in reply["message"]
+    assert (two_records / "auth").is_dir()
+
+
+def test_remove_refuses_a_record_that_holds_another_and_the_top_record(two_records, repo, cli):
+    cli("record", "create", "--under", "blueprint", stdin=SYSTEM | {"short_name": "lifecycle"})
+    cli("record", "create", "--under", "lifecycle", stdin=AUTH | {"short_name": "design"})
+
+    code, holds = cli("record", "remove", "lifecycle")
+    assert code == 1
+    assert holds["error"] == "not_allowed_now"
+    assert "design" in holds["message"]
+
+    code, top = cli("record", "remove", "blueprint")
+    assert code == 1
+    assert top["error"] == "not_allowed_now"
+    assert (two_records / "lifecycle" / "design").is_dir()
+
+    assert cli("record", "remove", "design")[0] == 0
+    assert cli("record", "remove", "lifecycle")[0] == 0
+
+
+def test_remove_takes_one_record_and_nothing_else(repo, cli):
+    code, missing = cli("record", "remove")
+    assert code == 1
+    assert missing["error"] == "invalid_input"
+    code, extra = cli("record", "remove", "auth", "billing")
+    assert code == 1
+    assert extra["error"] == "invalid_input"
