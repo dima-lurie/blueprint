@@ -35,9 +35,8 @@ None of the four, as their docs describe them, has in its core a sync that start
 
 - **One way to record a decision:** a unit of one of three kinds (decision, constraint, rejected approach), each with a why, within length limits, under a closed list of topics.
 - **Decisions only:** a record never describes how the code works, and holds only the current state; git holds the history.
-- **A fixed workflow:** a set order of steps; in the design so far, design, build, implement and sync, one skill each.
+- **A fixed method for the spec, none for the code:** two skills, design and sync; how the code is written is left to the user's own workflow.
 - **A strict CLI:** it refuses a unit that does not fit, rather than storing it with a warning.
-- **One pull request:** a record change and its code land together, so a large design makes a large pull request.
 - **Claude Code only,** on macOS and Linux.
 
 It is not for you if you want your own spec format or process, another agent or Windows, planning of product, UX and delivery, or quick prototypes. And it is not for anyone who needs it working today.

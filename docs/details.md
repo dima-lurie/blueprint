@@ -5,7 +5,7 @@ The short version is the [README](../README.md). This page holds the rest. It de
 ## What works today
 
 - **Works:** the CLI's record commands. Create a record and place it in the tree, write and revise its units, show it as JSON or as text, and validate it. In a repository with records, the plugin tells Claude to change them only through the CLI, with the skill `/blueprint:records` to say how; the skill `/blueprint:init` sets up a repository's first records with you.
-- **Not yet:** the lifecycle skills, so nothing guides a design session.
+- **Not yet:** the skills design and sync, so nothing guides a design session or keeps the records true.
 - **The plan:** phases, each a GitHub issue, on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0, the first working version, ships when the phases planned before it are done; phases may still be added. There is no date.
 
 ## Install
@@ -20,7 +20,7 @@ Paste these into Claude Code:
 - Runs on macOS and Linux, and needs [uv](https://docs.astral.sh/uv/). Windows is not supported.
 - At the start of each session, the plugin says so when uv or git is missing or the system is not macOS or Linux, and says nothing when all is well.
 - A repository pins the Blueprint release it uses in `.blueprint.toml`, which `blueprint repo setup` (or the skill `/blueprint:init`) writes. The `blueprint` command runs that release there, whatever release of the plugin is installed; the skills and hooks are the installed plugin's ([#387](https://github.com/dima-lurie/blueprint/issues/387)). When a newer release is out, the session start says so, and Claude knows how to move the repository to it in a PR of its own.
-- Installs the latest release, from the `release` branch. Today that is 0.8.0: the CLI, the skills records and init, and session-start notes that steer Claude to it for records and say when a newer release is out; no lifecycle skills yet.
+- Installs the latest release, from the `release` branch. Today that is 0.8.0: the CLI, the skills records and init, and session-start notes that steer Claude to it for records and say when a newer release is out; no design or sync skill yet.
 
 ## With caliper
 
@@ -30,7 +30,7 @@ Paste these into Claude Code:
 
 - **A record is made of units.** Each decision, constraint or rejected approach is one numbered unit with its why. A record holds what was decided, never how the code works today, so it stays true when the code is rewritten.
 - **The model judges; a CLI keeps the books.** Skills and agents will do the judgement with you. A deterministic CLI, which calls no model, checks, stores and places the units, so the format never depends on a model getting it right.
-- **Records are tied to the code that proves them.** A design goes through four steps: design, build, implement and sync. Implement links each unit to its code and tests; a check in the CLI finds the units whose code, tests, wording or cited units changed, and blocks the merge until none of them is stale. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211); implement is still being designed, in [#43](https://github.com/dima-lurie/blueprint/issues/43).)*
+- **Records are tied to the code that proves them.** Blueprint has two skills, design and sync, and leaves writing the code to any workflow, which links each unit it implements to its code and tests; a check in the CLI finds the units whose code, tests, wording or cited units changed, and blocks the merge until none of them is stale. *(Planned: sync is designed, and its build is planned in [#211](https://github.com/dima-lurie/blueprint/issues/211).)*
 
 ## What is in this repo
 
