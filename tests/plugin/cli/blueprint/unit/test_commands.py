@@ -706,3 +706,30 @@ def test_remove_needs_a_record_and_well_formed_units(repo, auth, cli, argv):
     code, reply = cli("unit", "remove", *argv)
     assert code == 1
     assert reply["error"] == "invalid_input"
+
+
+def test_remove_refuses_a_unit_another_record_names(three, repo, cli):
+    edit_record(repo, types=["system", "code"])
+    cli("record", "create", "--under", "auth", stdin=AUTH | {"name": "Billing", "short_name": "billing"})
+    cli("unit", "create", "billing", "--kind", "D", stdin=titled("Bill", statement="Signs in as auth:R001 says."))
+    commit_all(repo)
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert "billing/D001.json names auth:R001" in reply["message"]
+
+
+def test_remove_refuses_a_links_file_git_does_not_hold(three, repo, cli):
+    links_file(repo, "D002").write_text(json.dumps(PLANNED_LINKS | {"revision": None}) + " ")
+    code, reply = cli("unit", "remove", "auth", "--unit", "D002")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert "D002.links.json" in reply["message"]
+
+
+def test_one_missing_unit_removes_none(three, cli):
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001", "--unit", "D009")
+    assert code == 1
+    assert reply["error"] == "not_found"
+    assert "D009" in reply["message"]
+    assert (three / "R001.json").is_file()
