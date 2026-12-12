@@ -9,15 +9,25 @@ from blueprint.tree.store import RECORDS_FOLDER
 from blueprint.unit.model import NUMBER_PATTERN
 
 
-def references_to(short_name: str, folders: list[Path]) -> dict[str, list[str]]:
+def references_to(
+    short_name: str, folders: list[Path], numbers: frozenset[str] | None = None, skipped: frozenset[Path] = frozenset()
+) -> dict[str, list[str]]:
     # Read as text, not as units: a faulty file still holds a reference, and a links file keeps them as keys.
-    pattern = re.compile(rf"(?<![a-z0-9-]){re.escape(short_name)}:{NUMBER_PATTERN}(?![0-9])")
+    # numbers narrows it to some units of the record; skipped files are the ones being removed with them.
+    pattern = re.compile(rf"(?<![a-z0-9-]){re.escape(short_name)}:({NUMBER_PATTERN})(?![0-9])")
     found: dict[str, list[str]] = {}
     for folder in folders:
         for path in sorted([*folder.glob("*.json"), *(folder / LINKS_FOLDER).glob("*.json")]):
-            if not path.is_file():
+            if not path.is_file() or path in skipped:
                 continue
-            named = sorted(set(pattern.findall(path.read_text(encoding="utf-8", errors="replace"))))
+            text = path.read_text(encoding="utf-8", errors="replace")
+            named = sorted(
+                {
+                    f"{short_name}:{match[1]}"
+                    for match in pattern.finditer(text)
+                    if numbers is None or match[1] in numbers
+                }
+            )
             if named:
                 found[f"{folder.name}/{path.relative_to(folder)}"] = named
     return found
@@ -68,7 +78,7 @@ def remove(root: Path, short_name: str) -> Path:
         raise referred_to(short_name, referring)
     # The record's own lock, which unit create, unit revise and outline revise take, so none writes into it now.
     with repo.locked(folder):
-        changed = repo.uncommitted(root, folder)
+        changed = repo.uncommitted(root, [folder])
         if changed:
             raise RefusalError(
                 ErrorCode.NOT_ALLOWED_NOW,

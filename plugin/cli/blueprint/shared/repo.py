@@ -66,11 +66,11 @@ def write_json(path: Path, data: object) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def uncommitted(root: Path, folder: Path) -> list[str]:
-    # What git does not hold in the folder: changed, staged or untracked files, by path from the root. A file
+def uncommitted(root: Path, paths: list[Path]) -> list[str]:
+    # What git does not hold in the files and folders: changed, staged or untracked files, by path from the root. A file
     # only deleted is not one of them, as git holds what it was.
     result = subprocess.run(
-        ["git", "status", "--porcelain", "-z", "--untracked-files=all", "--", str(folder)],
+        ["git", "status", "--porcelain", "-z", "--untracked-files=all", "--", *map(str, paths)],
         cwd=root,
         capture_output=True,
         env=os.environ | {"LC_ALL": "C"},
@@ -79,7 +79,8 @@ def uncommitted(root: Path, folder: Path) -> list[str]:
     if result.returncode != 0:
         raise RefusalError(
             ErrorCode.ENVIRONMENT,
-            f"git could not tell what is committed in {folder}: {result.stderr.decode(errors='replace').strip()}",
+            f"git could not tell what is committed in {', '.join(map(str, paths))}: "
+            f"{result.stderr.decode(errors='replace').strip()}",
             "Run the command in a git repository, where git works.",
         )
     # Each entry is two status letters, a space and the path; a rename carries its old path as the next entry.

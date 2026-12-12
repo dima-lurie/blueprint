@@ -1,0 +1,13 @@
+{
+  "name": "unit remove",
+  "short_name": "unit-remove",
+  "types": [
+    "command"
+  ],
+  "schema_version": 1,
+  "next_number": {
+    "D": 5,
+    "C": 1,
+    "R": 1
+  }
+}

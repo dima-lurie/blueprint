@@ -48,6 +48,7 @@ EOF
 - A record's outline, its own sections and its not-applicable marks: `blueprint outline revise <record>`, with the whole outline on standard input (`blueprint outline schema` for its fields).
 - A new record beneath another: `blueprint record create --under <record>`, with the record on standard input (`blueprint record schema` for its fields and types).
 - The first record of a repository: `blueprint tree init`, with the record on standard input, as `record create` takes it.
+- Units no longer wanted: `blueprint unit remove <record> --unit D002 --unit R001`, all in one call, deletes them with their links files; the reason goes in the commit message. It refuses while a unit left behind belongs to one of them or names it, so remove those together, and while their files are not committed yet. When a unit was replaced, write its lesson as a rejected approach first.
 - A record no longer wanted: `blueprint record remove <record>` deletes its folder; the reason goes in the commit message. It refuses while another record refers to its units, a record sits inside it, or its folder holds files not committed yet: commit them first. When it was replaced by another record, first write the lesson as a rejected approach in the record that replaces it.
 
 ## After a change

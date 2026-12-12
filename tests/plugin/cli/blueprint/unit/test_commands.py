@@ -18,6 +18,7 @@ from tests.plugin.cli.blueprint.support import (
     SYSTEM,
     UNIT,
     add_unit,
+    commit_all,
     edit_record,
     links_file,
     lock_is_held,
@@ -602,3 +603,133 @@ def test_a_links_folder_that_cannot_be_made_fails_the_create_before_anything_is_
     assert {path: path.read_bytes() for path in auth.rglob("*") if path.is_file()} == before
     code, reply = cli("unit", "create", "auth", "--kind", "R", stdin=UNIT)
     assert (code, reply["unit"]["id"]) == (0, "R001.01")
+
+
+@pytest.fixture
+def three(repo, auth, cli) -> Path:
+    # auth (a code record at the top) with D001, D002 belonging to D001, and R001 rejected for D001; committed.
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    cli("unit", "create", "auth", "--kind", "D", stdin=titled("Hash them", of="D001"))
+    cli("unit", "create", "auth", "--kind", "R", stdin=titled("Plain text", of="D001"))
+    commit_all(repo)
+    return repo / "blueprint" / "auth"
+
+
+def test_remove_deletes_several_units_with_their_links_files_and_keeps_the_numbers(three, repo, cli):
+    code, reply = cli("unit", "remove", "auth", "--unit", "D002", "--unit", "R001", "--unit", "D002")
+    assert code == 0, reply
+    assert reply["removed"] == ["D002", "R001"]
+    assert reply["folder"] == str(three)
+    assert sorted(path.name for path in three.glob("*.json")) == ["D001.json", "record.json"]
+    assert not links_file(repo, "D002").exists()
+    assert links_file(repo, "D001").is_file()
+    assert [path.name for path in (repo / "blueprint").iterdir()] == ["auth"]
+    assert counters(repo) == {"D": 3, "C": 1, "R": 2}
+
+    code, again = cli("unit", "remove", "auth", "--unit", "D002")
+    assert code == 1
+    assert again["error"] == "not_found"
+    _, valid = cli("record", "validate", "auth")
+    assert valid["valid"], valid
+
+
+def test_remove_refuses_a_unit_another_belongs_to_unless_both_go(three, cli):
+    code, reply = cli("unit", "remove", "auth", "--unit", "D001", "--unit", "D002")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert "R001 belongs to D001" in reply["message"]
+    assert "D002 belongs" not in reply["message"]
+    assert (three / "D001.json").is_file()
+    assert (three / "D002.json").is_file()
+
+    code, reply = cli("unit", "remove", "auth", "--unit", "D001", "--unit", "D002", "--unit", "R001")
+    assert code == 0, reply
+
+
+def test_remove_refuses_a_unit_a_faulty_file_belongs_to(three, cli):
+    (three / "C001.json").write_text(json.dumps({"id": "C001.01", "of": "D002"}))
+    code, reply = cli("unit", "remove", "auth", "--unit", "D002")
+    assert code == 1
+    assert "C001 belongs to D002" in reply["message"]
+
+
+@pytest.mark.parametrize("where", ["D001.json", ".links/D001.links.json"])
+def test_remove_refuses_a_unit_named_elsewhere(three, repo, cli, where):
+    path = three / where
+    data = json.loads(path.read_text())
+    if where.startswith(".links"):
+        data |= {"state": "implemented", "revision": 1, "references": {"auth:R001": "R001.01"}}
+    else:
+        data["statement"] = "As auth:R001 says, and auth:D002 is gone with it."
+    path.write_text(json.dumps(data))
+    commit_all(repo)
+
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert f"auth/{where} names auth:R001" in reply["message"]
+    assert ("no command changes it" in reply["hint"]) == where.startswith(".links")
+
+
+def test_a_reference_from_a_unit_removed_with_it_does_not_count(three, repo, cli):
+    path = three / "D002.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"statement": "Unlike auth:R001."}))
+    commit_all(repo)
+    code, reply = cli("unit", "remove", "auth", "--unit", "D002", "--unit", "R001")
+    assert code == 0, reply
+
+
+@pytest.mark.parametrize("change", ["untracked", "modified"])
+def test_remove_refuses_units_git_does_not_hold(three, repo, cli, change):
+    if change == "untracked":
+        cli("unit", "create", "auth", "--kind", "C", stdin=titled("New"))
+        number = "C001"
+    else:
+        (three / "R001.json").write_text(json.dumps({"id": "R001.01"}))
+        number = "R001"
+    code, reply = cli("unit", "remove", "auth", "--unit", number)
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert f"{number}.json" in reply["message"]
+    assert (three / f"{number}.json").is_file()
+
+
+def test_remove_holds_the_records_lock(three, cli, monkeypatch):
+    held = []
+    monkeypatch.setattr("blueprint.shared.repo.discard", lambda root, paths: held.append(lock_is_held(three)))
+    assert cli("unit", "remove", "auth", "--unit", "R001")[0] == 0
+    assert held == [True]
+
+
+@pytest.mark.parametrize("argv", [[], ["auth"], ["auth", "--unit", "D1"], ["auth", "D001"]])
+def test_remove_needs_a_record_and_well_formed_units(repo, auth, cli, argv):
+    code, reply = cli("unit", "remove", *argv)
+    assert code == 1
+    assert reply["error"] == "invalid_input"
+
+
+def test_remove_refuses_a_unit_another_record_names(three, repo, cli):
+    edit_record(repo, types=["system", "code"])
+    cli("record", "create", "--under", "auth", stdin=AUTH | {"name": "Billing", "short_name": "billing"})
+    cli("unit", "create", "billing", "--kind", "D", stdin=titled("Bill", statement="Signs in as auth:R001 says."))
+    commit_all(repo)
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert "billing/D001.json names auth:R001" in reply["message"]
+
+
+def test_remove_refuses_a_links_file_git_does_not_hold(three, repo, cli):
+    links_file(repo, "D002").write_text(json.dumps(PLANNED_LINKS | {"revision": None}) + " ")
+    code, reply = cli("unit", "remove", "auth", "--unit", "D002")
+    assert code == 1
+    assert reply["error"] == "not_allowed_now"
+    assert "D002.links.json" in reply["message"]
+
+
+def test_one_missing_unit_removes_none(three, cli):
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001", "--unit", "D009")
+    assert code == 1
+    assert reply["error"] == "not_found"
+    assert "D009" in reply["message"]
+    assert (three / "R001.json").is_file()
