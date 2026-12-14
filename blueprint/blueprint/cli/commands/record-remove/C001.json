@@ -2,7 +2,7 @@
   "id": "C001.01",
   "title": "No record is removed while another record refers to it",
   "statement": "`record remove` refuses, as `not_allowed_now`, while a unit or a links file of another record names one of its units, as in `auth:D003`, and names each file. No command changes a links file yet, so its hint says to tell the user.",
-  "why": "A reference would otherwise point at a record that is gone, as for a unit (unit:C003).",
+  "why": "A reference would otherwise point at a record that is gone, as for a unit ([[unit:C003]]).",
   "topic": "interface",
   "section": "failure"
 }
