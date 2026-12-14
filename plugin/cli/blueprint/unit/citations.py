@@ -12,13 +12,15 @@ LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
 TARGET = re.compile(rf"(?:({SHORT_NAME_PATTERN.strip('^$')}):)?({NUMBER_PATTERN})")
 # The fields that may hold one; a title is said in lists, where a link would only be noise.
 LINKED_FIELDS = ("statement", "why")
+# Text in backticks is code, as in Markdown, where a link is shown and not followed: `[[auth:D003]]` is an example.
+CODE = re.compile(r"`[^`]*`")
 SHAPE = "[[D003]] for a unit of this record, [[auth:D003]] for a unit of another"
 
 
 def cited(text: str, short_name: str) -> set[str]:
     # Every unit a text links to, as short:number, whether or not it exists; malformed links are left out.
     found = set()
-    for inner in LINK.findall(text):
+    for inner in LINK.findall(CODE.sub("", text)):
         target = TARGET.fullmatch(inner)
         if target is not None:
             found.add(f"{target[1] or short_name}:{target[2]}")
@@ -49,10 +51,11 @@ class Lookup:
 def problems(fields: dict[str, str], number: str | None, lookup: Lookup) -> list[str]:
     # What is wrong with the links of a unit's fields; number is None for a unit not created yet.
     found = []
-    if "[[" in fields["title"] or "]]" in fields["title"]:
+    title = CODE.sub("", fields["title"])
+    if "[[" in title or "]]" in title:
         found.append("title: a title holds no link")
     for name in LINKED_FIELDS:
-        text = fields[name]
+        text = CODE.sub("", fields[name])
         if "[[" in LINK.sub("", text) or "]]" in LINK.sub("", text):
             found.append(f"{name}: a [[ or ]] opens or closes no link")
         for inner in LINK.findall(text):

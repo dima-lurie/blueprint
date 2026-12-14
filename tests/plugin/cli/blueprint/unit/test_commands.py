@@ -791,3 +791,12 @@ def test_a_unit_named_in_free_text_and_not_in_a_link_is_removed(three, repo, cli
     commit_all(repo)
     code, reply = cli("unit", "remove", "auth", "--unit", "R001")
     assert code == 0, reply
+
+
+def test_a_link_in_backticks_is_an_example_that_is_not_checked_and_cites_nothing(three, repo, cli):
+    example = titled("Example", statement="A link reads `[[auth:D009]]` or `[[R001]]`.", why="As in `[[x]]`.")
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=example | {"title": "As `[[D001]]` shows"})
+    assert code == 0, reply
+    commit_all(repo)
+    assert cli("record", "show", "auth", "--unit", "C001", "--citations")[1]["citations"]["C001"]["cites"] == []
+    assert cli("unit", "remove", "auth", "--unit", "R001")[0] == 0
