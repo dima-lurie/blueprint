@@ -30,7 +30,7 @@ It writes `.blueprint.toml` at the repository's root, pinning the repository to 
 The tree of records has one top record: a `system` record for the whole of what the repository builds. Ask the user for:
 
 - its name, as a person would say it, such as "Acme billing";
-- its short name, at most 40 lowercase letters, digits and hyphens, starting with a letter, which names its folder and prefixes references to its units (`billing:D003`).
+- its short name, at most 40 lowercase letters, digits and hyphens, starting with a letter, which names its folder and prefixes links to its units from other records (`[[billing:D003]]`).
 
 ```bash
 blueprint tree init <<'EOF'
