@@ -257,10 +257,13 @@ def test_show_with_citations_returns_what_each_unit_cites_and_what_cites_it(two_
     assert "citations" not in cli("record", "show", "billing")[1]
 
 
-def test_citations_is_a_switch_given_once(two_records, cli):
-    for argv in (["--citations", "--citations"], ["--citations=yes"]):
-        code, reply = cli("record", "show", "auth", *argv)
-        assert (code, reply["error"]) == (1, "invalid_input"), argv
+def test_citations_of_a_faulty_unit_are_read_from_its_file_and_the_reply_is_partial(two_records, repo, cli):
+    path = repo / "blueprint" / "blueprint" / "billing" / "D001.json"
+    path.write_text(json.dumps({"id": "D001.01", "statement": "As [[auth:D001]] says."}))
+    code, reply = cli("record", "show", "billing", "--unit", "D001", "--citations")
+    assert (code, reply["status"]) == (0, "partial"), reply
+    assert reply["citations"]["D001"]["cites"] == ["auth:D001"]
+    assert cli("record", "show", "auth", "--citations")[1]["citations"]["D001"]["cited_by"] == ["billing:D001"]
 
 
 def test_remove_deletes_the_records_folder_and_a_repeat_finds_nothing(two_records, repo, cli):
