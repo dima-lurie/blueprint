@@ -12,6 +12,7 @@ from blueprint.record.coverage import Coverage, cover, misplaced_fix
 from blueprint.record.model import SHORT_NAME, SHORT_NAME_SHAPE, SYSTEM, RecordFile
 from blueprint.record.state import RecordState, state_of
 from blueprint.record.tree import in_loop
+from blueprint.unit import citations
 from blueprint.unit.model import NUMBER_PATTERN
 from blueprint.unit.store import Units, read_units, unit_numbers
 
@@ -115,6 +116,25 @@ def of_issues(units: Units, short_name: str) -> list[Issue]:
                 f"to `blueprint unit revise {short_name} --unit {number}`.",
             )
         )
+    return found
+
+
+def citation_issues(root: Path, units: Units, short_name: str) -> list[Issue]:
+    lookup = citations.Lookup(root, short_name, units.numbers)
+    found = []
+    for number, unit in units.sound.items():
+        problems = citations.problems(unit.model_dump(include={"title", "statement", "why"}), number, lookup)
+        if problems:
+            found.append(
+                Issue(
+                    file=f"{number}.json",
+                    unit=number,
+                    kind=IssueKind.REFERENCE,
+                    problem=f"Its links: {'; '.join(problems)}.",
+                    fix=f"Send all its fields, with each link named corrected or removed, to "
+                    f"`blueprint unit revise {short_name} --unit {number}`. A link is {citations.SHAPE}.",
+                )
+            )
     return found
 
 
@@ -256,7 +276,7 @@ def record_issues(folder: Path, record: RecordFile | store.Fault, present: list[
     return counters + outline_issues(record, units, folder)
 
 
-def issues_of(folder: Path) -> list[Issue]:
+def issues_of(root: Path, folder: Path) -> list[Issue]:
     # Every fault of the record as it stands on disk; the tree found the folder, so its record.json is a file.
     short_name = folder.name
     if not SHORT_NAME.fullmatch(short_name):
@@ -277,5 +297,6 @@ def issues_of(folder: Path) -> list[Issue]:
         *unit_file_issues(units, short_name),
         *file_name_issues(folder),
         *of_issues(units, short_name),
+        *citation_issues(root, units, short_name),
         *(links_issues(folder, record, units) if isinstance(record, RecordFile) else []),
     ]

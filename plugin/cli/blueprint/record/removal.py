@@ -6,28 +6,30 @@ from blueprint.links.model import LINKS_FOLDER
 from blueprint.shared import repo
 from blueprint.tree import store as tree
 from blueprint.tree.store import RECORDS_FOLDER
+from blueprint.unit.citations import cited
 from blueprint.unit.model import NUMBER_PATTERN
+from blueprint.unit.store import unit_file, unit_numbers
 
 
 def references_to(
     short_name: str, folders: list[Path], numbers: frozenset[str] | None = None, skipped: frozenset[Path] = frozenset()
 ) -> dict[str, list[str]]:
-    # Read as text, not as units: a faulty file still holds a reference, and a links file keeps them as keys.
+    # A unit file refers by its wikilinks, a links file by the keys of its references, always as auth:D003.
+    # Both are read as text, not as units: a faulty file still holds a reference.
     # numbers narrows it to some units of the record; skipped files are the ones being removed with them.
-    pattern = re.compile(rf"(?<![a-z0-9-]){re.escape(short_name)}:({NUMBER_PATTERN})(?![0-9])")
+    key = re.compile(rf"(?<![a-z0-9-]){re.escape(short_name)}:({NUMBER_PATTERN})(?![0-9])")
     found: dict[str, list[str]] = {}
     for folder in folders:
-        for path in sorted([*folder.glob("*.json"), *(folder / LINKS_FOLDER).glob("*.json")]):
+        units = [unit_file(folder, number) for number in unit_numbers(folder)]
+        for path in sorted([*units, *(folder / LINKS_FOLDER).glob("*.json")]):
             if not path.is_file() or path in skipped:
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
-            named = sorted(
-                {
-                    f"{short_name}:{match[1]}"
-                    for match in pattern.finditer(text)
-                    if numbers is None or match[1] in numbers
-                }
-            )
+            if path.parent == folder:
+                targets = {target for target in cited(text, folder.name) if target.startswith(f"{short_name}:")}
+            else:
+                targets = {f"{short_name}:{match[1]}" for match in key.finditer(text)}
+            named = sorted(target for target in targets if numbers is None or target.partition(":")[2] in numbers)
             if named:
                 found[f"{folder.name}/{path.relative_to(folder)}"] = named
     return found

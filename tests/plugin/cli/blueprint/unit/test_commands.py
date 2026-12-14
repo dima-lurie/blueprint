@@ -660,7 +660,7 @@ def test_remove_refuses_a_unit_named_elsewhere(three, repo, cli, where):
     if where.startswith(".links"):
         data |= {"state": "implemented", "revision": 1, "references": {"auth:R001": "R001.01"}}
     else:
-        data["statement"] = "As auth:R001 says, and auth:D002 is gone with it."
+        data["statement"] = "As [[R001]] says, and [[D002]] is gone with it."
     path.write_text(json.dumps(data))
     commit_all(repo)
 
@@ -673,7 +673,7 @@ def test_remove_refuses_a_unit_named_elsewhere(three, repo, cli, where):
 
 def test_a_reference_from_a_unit_removed_with_it_does_not_count(three, repo, cli):
     path = three / "D002.json"
-    path.write_text(json.dumps(json.loads(path.read_text()) | {"statement": "Unlike auth:R001."}))
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"statement": "Unlike [[R001]]."}))
     commit_all(repo)
     code, reply = cli("unit", "remove", "auth", "--unit", "D002", "--unit", "R001")
     assert code == 0, reply
@@ -711,7 +711,7 @@ def test_remove_needs_a_record_and_well_formed_units(repo, auth, cli, argv):
 def test_remove_refuses_a_unit_another_record_names(three, repo, cli):
     edit_record(repo, types=["system", "code"])
     cli("record", "create", "--under", "auth", stdin=AUTH | {"name": "Billing", "short_name": "billing"})
-    cli("unit", "create", "billing", "--kind", "D", stdin=titled("Bill", statement="Signs in as auth:R001 says."))
+    cli("unit", "create", "billing", "--kind", "D", stdin=titled("Bill", statement="Signs in as [[auth:R001]] says."))
     commit_all(repo)
     code, reply = cli("unit", "remove", "auth", "--unit", "R001")
     assert code == 1
@@ -733,3 +733,61 @@ def test_one_missing_unit_removes_none(three, cli):
     assert reply["error"] == "not_found"
     assert "D009" in reply["message"]
     assert (three / "R001.json").is_file()
+
+
+@pytest.fixture
+def billing(three, repo, cli) -> Path:
+    # billing, a component beneath auth, whose D001 is one a link may name.
+    edit_record(repo, types=["system", "code"])
+    cli("record", "create", "--under", "auth", stdin=AUTH | {"name": "Billing", "short_name": "billing"})
+    cli("unit", "create", "billing", "--kind", "D", stdin=titled("Bill"))
+    return repo / "blueprint" / "auth" / "billing"
+
+
+def test_a_link_to_a_unit_of_the_record_or_of_another_is_written_as_it_is(billing, cli):
+    statement = "As [[D001]] and [[billing:D001]] say, unlike [[R001]]."
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("Linked", statement=statement))
+    assert code == 0, reply
+    assert reply["unit"]["statement"] == statement
+
+
+@pytest.mark.parametrize(
+    ("fields", "problem"),
+    [
+        ({"statement": "See [[D009]]."}, "statement: [[D009]] names no unit: the record has no unit D009"),
+        (
+            {"why": "See [[billing:D002]]."},
+            "why: [[billing:D002]] names no unit: the record 'billing' has no unit D002",
+        ),
+        ({"why": "See [[nobody:D001]]."}, "there is no record named 'nobody'"),
+        ({"statement": "See [[auth:D001]]."}, "statement: [[auth:D001]] names this record; write [[D001]]"),
+        ({"statement": "See [[D001.01]]."}, "statement: [[D001.01]] names no unit; a link is [[D003]]"),
+        ({"statement": "See [[the record]]."}, "[[the record]] names no unit"),
+        ({"statement": "See [[D001."}, "statement: a [[ or ]] opens or closes no link"),
+        ({"why": "See D001]]."}, "why: a [[ or ]] opens or closes no link"),
+        ({"title": "As [[D001]]"}, "title: a title holds no link"),
+    ],
+)
+@pytest.mark.parametrize("verb", ["create", "revise"])
+def test_a_link_that_names_no_unit_is_refused_and_nothing_is_written(billing, repo, cli, fields, problem, verb):
+    before = {path: path.read_bytes() for path in billing.parent.rglob("*") if path.is_file()}
+    flags = ["--kind", "C"] if verb == "create" else ["--unit", "D002"]
+    code, reply = cli("unit", verb, "auth", *flags, stdin=titled("Linked") | fields)
+    assert (code, reply["error"]) == (1, "invalid_input"), reply
+    assert problem in reply["message"]
+    assert "[[auth:D003]]" in reply["hint"]
+    assert {path: path.read_bytes() for path in billing.parent.rglob("*") if path.is_file()} == before
+
+
+def test_a_unit_cannot_cite_itself(three, cli):
+    code, reply = cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("Hash them", why="As [[D002]] says."))
+    assert code == 1
+    assert "[[D002]] is the unit itself" in reply["message"]
+
+
+def test_a_unit_named_in_free_text_and_not_in_a_link_is_removed(three, repo, cli):
+    path = three / "D001.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"statement": "Unlike auth:R001 and R001."}))
+    commit_all(repo)
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001")
+    assert code == 0, reply

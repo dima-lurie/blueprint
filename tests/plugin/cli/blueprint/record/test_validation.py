@@ -412,3 +412,22 @@ def test_a_faulty_record_file_leaves_the_links_files_unchecked(repo, cli):
     found = validated(cli, "blueprint")["issues"]
     assert [issue["kind"] for issue in found] == ["record_file"]
     assert "the links files" in found[0]["fix"]
+
+
+def test_a_link_that_names_no_unit_is_a_reference_issue(repo, auth, cli):
+    add_unit(repo, "D001")
+    add_unit(repo, "D002", why="As [[D001]] and [[D009]] say; see [[nobody:D001]].")
+    issues = validated(cli, "auth")["issues"]
+    linked = [issue for issue in issues if issue["kind"] == "reference"]
+    assert linked == [
+        {
+            "file": "D002.json",
+            "unit": "D002",
+            "kind": "reference",
+            "problem": "Its links: why: [[D009]] names no unit: the record has no unit D009; why: [[nobody:D001]] "
+            "names no unit: there is no record named 'nobody'.",
+            "fix": "Send all its fields, with each link named corrected or removed, to "
+            f"`blueprint {REVISE.replace('D001', 'D002')}`. A link is [[D003]] for a unit of this record, "
+            "[[auth:D003]] for a unit of another.",
+        }
+    ]

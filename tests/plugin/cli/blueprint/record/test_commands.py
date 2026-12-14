@@ -244,6 +244,25 @@ def two_records(repo, cli) -> Path:
     return repo / "blueprint" / "blueprint"
 
 
+def test_show_with_citations_returns_what_each_unit_cites_and_what_cites_it(two_records, repo, cli):
+    edit = {"title": "Bill", "statement": "Signs in as [[auth:D001]] says.", "why": "Unlike [[D001]]."}
+    cli("unit", "create", "billing", "--kind", "C", stdin=UNIT | edit)
+    code, reply = cli("record", "show", "auth", "--citations")
+    assert code == 0, reply
+    assert reply["citations"] == {"D001": {"cites": [], "cited_by": ["billing:C001"]}}
+
+    code, reply = cli("record", "show", "billing", "--unit", "C001", "--citations", "--format", "text")
+    assert code == 0, reply
+    assert reply["citations"] == {"C001": {"cites": ["auth:D001", "billing:D001"], "cited_by": []}}
+    assert "citations" not in cli("record", "show", "billing")[1]
+
+
+def test_citations_is_a_switch_given_once(two_records, cli):
+    for argv in (["--citations", "--citations"], ["--citations=yes"]):
+        code, reply = cli("record", "show", "auth", *argv)
+        assert (code, reply["error"]) == (1, "invalid_input"), argv
+
+
 def test_remove_deletes_the_records_folder_and_a_repeat_finds_nothing(two_records, repo, cli):
     code, reply = cli("record", "remove", "auth")
     assert code == 0, reply
@@ -267,7 +286,7 @@ def test_remove_refuses_a_record_another_record_refers_to(two_records, cli, wher
     if where.startswith(".links"):
         data["references"] = {"auth:D001": "D001.01"}
     else:
-        data["statement"] = "Billing signs in as auth:D001 says; authors:D002 is another record."
+        data["statement"] = "Billing signs in as [[auth:D001]] says; [[authors:D002]] is another record."
     path.write_text(json.dumps(data))
 
     code, reply = cli("record", "remove", "auth")
