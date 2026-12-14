@@ -1,3 +1,4 @@
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,6 +26,19 @@ def cited(text: str, short_name: str) -> set[str]:
         if target is not None:
             found.add(f"{target[1] or short_name}:{target[2]}")
     return found
+
+
+def in_file(path: Path, short_name: str) -> set[str]:
+    # A unit file is read field by field, as the write check reads it, so a backtick in one field never pairs with
+    # one in another. A file that is not a JSON object is read as text, so a broken file still holds its links.
+    text = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        content = json.loads(text)
+    except (ValueError, RecursionError):
+        return cited(text, short_name)
+    if not isinstance(content, dict):
+        return cited(text, short_name)
+    return {target for value in content.values() if isinstance(value, str) for target in cited(value, short_name)}
 
 
 @dataclass
@@ -75,13 +89,12 @@ def problems(fields: dict[str, str], number: str | None, lookup: Lookup) -> list
 
 
 def citing(root: Path) -> dict[str, set[str]]:
-    # For each unit cited anywhere in the tree, the units that cite it. Read as text, so a faulty file counts too.
+    # For each unit cited anywhere in the tree, the units that cite it; a faulty file counts too.
     found: dict[str, set[str]] = {}
     for named in tree.records(root).values():
         for folder in named:
             for number in unit_numbers(folder):
-                text = unit_file(folder, number).read_text(encoding="utf-8", errors="replace")
-                for target in cited(text, folder.name):
+                for target in in_file(unit_file(folder, number), folder.name):
                     found.setdefault(target, set()).add(f"{folder.name}:{number}")
     return found
 
@@ -91,9 +104,8 @@ def of_units(root: Path, folder: Path, numbers: list[str]) -> dict[str, dict[str
     citers = citing(root)
     shown = {}
     for number in numbers:
-        text = unit_file(folder, number).read_text(encoding="utf-8", errors="replace")
         shown[number] = {
-            "cites": sorted(cited(text, folder.name)),
+            "cites": sorted(in_file(unit_file(folder, number), folder.name)),
             "cited_by": sorted(citers.get(f"{folder.name}:{number}", set())),
         }
     return shown

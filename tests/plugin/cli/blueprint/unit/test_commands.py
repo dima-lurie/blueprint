@@ -800,3 +800,24 @@ def test_a_link_in_backticks_is_an_example_that_is_not_checked_and_cites_nothing
     commit_all(repo)
     assert cli("record", "show", "auth", "--unit", "C001", "--citations")[1]["citations"]["C001"]["cites"] == []
     assert cli("unit", "remove", "auth", "--unit", "R001")[0] == 0
+
+
+def test_a_backtick_in_one_field_never_pairs_with_one_in_another(three, repo, cli):
+    split = titled("Split", statement="The ` key opens code. As [[R001]] says.", why="A ` closes it.")
+    assert cli("unit", "create", "auth", "--kind", "C", stdin=split)[0] == 0
+    commit_all(repo)
+    assert cli("record", "show", "auth", "--unit", "C001", "--citations")[1]["citations"]["C001"]["cites"] == [
+        "auth:R001"
+    ]
+    code, reply = cli("unit", "remove", "auth", "--unit", "R001")
+    assert (code, reply["error"]) == (1, "not_allowed_now")
+    assert "auth/C001.json names auth:R001" in reply["message"]
+
+
+def test_a_link_to_a_short_name_two_records_share_is_refused(billing, repo, cli):
+    twin = repo / "blueprint" / "auth" / "elsewhere" / "billing"
+    twin.mkdir(parents=True)
+    (twin / "record.json").write_text("{}")
+    code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("Twin", statement="As [[billing:D001]]."))
+    assert code == 1
+    assert "2 records are named 'billing'" in reply["message"]
