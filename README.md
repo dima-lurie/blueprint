@@ -9,9 +9,9 @@
 
 <div align="center">
 
-[![Tests](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Fbadges%2Fcoverage.json)](https://github.com/dima-lurie/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Units implemented](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Fbadges%2Funits.json)](blueprint) [![Release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdima-lurie%2Fblueprint%2Frelease%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=release&color=blue)](https://github.com/dima-lurie/blueprint/releases) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/dima-lurie/blueprint/badge)](https://scorecard.dev/viewer/?uri=github.com/dima-lurie/blueprint) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17510/badge)](https://www.bestpractices.dev/projects/17510)<br>
+[![Tests](https://github.com/workbench-agents/blueprint/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/workbench-agents/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fworkbench-agents%2Fblueprint%2Fbadges%2Fcoverage.json)](https://github.com/workbench-agents/blueprint/actions/workflows/tests.yml?query=branch%3Amain) [![Units implemented](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fworkbench-agents%2Fblueprint%2Fbadges%2Funits.json)](blueprint) [![Release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fworkbench-agents%2Fblueprint%2Frelease%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=release&color=blue)](https://github.com/workbench-agents/blueprint/releases) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/workbench-agents/blueprint/badge)](https://scorecard.dev/viewer/?uri=github.com/workbench-agents/blueprint) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17510/badge)](https://www.bestpractices.dev/projects/17510)<br>
 ![macOS](https://img.shields.io/badge/macOS-supported-success?logo=apple) ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux)<br>
-[![License](https://img.shields.io/github/license/dima-lurie/blueprint)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dimalurie)
+[![License](https://img.shields.io/github/license/workbench-agents/blueprint)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dimalurie)
 
 </div>
 
@@ -20,7 +20,7 @@
 1. **Install the plugin.** Paste into Claude Code:
 
    ```
-   /plugin marketplace add dima-lurie/workbench
+   /plugin marketplace add workbench-agents/workbench
    /plugin install blueprint@workbench
    ```
 
@@ -70,14 +70,14 @@ Input is JSON on standard input, and every reply is JSON. `blueprint status show
 ## Not yet
 
 - The skills design and sync, so nothing guides a design session or keeps the records in step with the code.
-- The plan is phases on the [project board](https://github.com/users/dima-lurie/projects/3). 1.0.0 ships when the phases planned before it are done. There is no date.
+- The plan is phases on the [project board](https://github.com/orgs/workbench-agents/projects/1). 1.0.0 ships when the phases planned before it are done. There is no date.
 
 ## More
 
 - [How Blueprint compares](docs/comparison.md) with Spec Kit, OpenSpec, BMAD-METHOD and Kiro, and who it is not for
 - [Install notes, and what is in this repo](docs/details.md)
 - [`AGENTS.md`](AGENTS.md), a briefing for an AI agent that looks at this repo for its user
-- [caliper](https://github.com/dima-lurie/caliper), the tooling this repo runs on, is in the same marketplace, [workbench](https://github.com/dima-lurie/workbench).
+- [caliper](https://github.com/workbench-agents/caliper), the tooling this repo runs on, is in the same marketplace, [workbench](https://github.com/workbench-agents/workbench).
 - Proposals and bug reports are welcome as issues, pull requests are not: [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
 ## Get in touch

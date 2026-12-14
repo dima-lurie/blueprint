@@ -1,6 +1,6 @@
 # Blueprint
 
-A unified design-record system, shipped as a Claude Code plugin. Repo: https://github.com/dima-lurie/blueprint
+A unified design-record system, shipped as a Claude Code plugin. Repo: https://github.com/workbench-agents/blueprint
 
 **No backward compatibility while Blueprint is being built.** It has one user, its author. A change may break the records, files and replies an earlier version made: it needs no migration or compatibility path, and such a break is not a breaking change in E7's sense, so its title takes no `!`. Until the user says otherwise.
 
@@ -8,6 +8,6 @@ Agent contracts are numbered rules with a why, each binding the agent in one are
 
 Blueprint's own rules (the plugin and its records) are in `.claude/rules/code.md`, which Claude Code loads by itself.
 
-The repo's tooling is [caliper](https://github.com/dima-lurie/caliper), at the version `.caliper.toml` pins, run by the caliper plugin (installed from the workbench marketplace) or with `uvx`; `caliper repo setup` writes them into `.caliper/contracts/`, loaded through their index below, and most of `.githooks/` and `.github/`. The rules of the repo's tooling, a file for each piece that has rules of its own (the hygiene piece has none yet), and the agreements between agent and user:
+The repo's tooling is [caliper](https://github.com/workbench-agents/caliper), at the version `.caliper.toml` pins, run by the caliper plugin (installed from the workbench marketplace) or with `uvx`; `caliper repo setup` writes them into `.caliper/contracts/`, loaded through their index below, and most of `.githooks/` and `.github/`. The rules of the repo's tooling, a file for each piece that has rules of its own (the hygiene piece has none yet), and the agreements between agent and user:
 
 @.caliper/CONTRACTS.md
