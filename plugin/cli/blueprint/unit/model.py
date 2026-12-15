@@ -35,6 +35,10 @@ def unit_id(number: str, revision: int) -> str:
     return f"{number}.{revision:02}"
 
 
+def unit_revision(id_: str) -> int:
+    return int(id_.partition(".")[2])
+
+
 def kind_order(number: str) -> tuple[int, int]:
     return list(Kind).index(Kind(number[0])), int(number[1:])
 

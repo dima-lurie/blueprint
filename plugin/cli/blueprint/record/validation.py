@@ -205,13 +205,14 @@ def unwanted_links(number: str, why: str) -> Issue:
     )
 
 
-def faulty_links(number: str, problems: str) -> Issue:
+def faulty_links(number: str, short_name: str, problems: str) -> Issue:
     return Issue(
         file=links.relative(number),
         unit=number,
         kind=IssueKind.LINKS,
         problem=problems,
-        fix=f"Tell the user that {links.relative(number)} has to be repaired by hand: only the CLI writes it.",
+        fix=f"`blueprint unit link {short_name} --unit {number}` writes it anew: send the unit's anchors and proofs, "
+        f"as far as {links.relative(number)} still shows them, or as the code and its tests are now.",
     )
 
 
@@ -246,7 +247,7 @@ def links_issues(folder: Path, record: RecordFile, units: Units) -> list[Issue]:
         else:
             read = links.read_links(links.links_file(folder, number))
             if not isinstance(read, LinksFile):
-                found.append(faulty_links(number, read.problems))
+                found.append(faulty_links(number, folder.name, read.problems))
     hidden = folder / LINKS_FOLDER
     if hidden.is_dir():
         found += [

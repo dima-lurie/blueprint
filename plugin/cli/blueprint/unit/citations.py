@@ -6,7 +6,7 @@ from pathlib import Path
 from blueprint.record.model import SHORT_NAME_PATTERN
 from blueprint.tree import store as tree
 from blueprint.unit.model import NUMBER_PATTERN
-from blueprint.unit.store import unit_file, unit_numbers
+from blueprint.unit.store import read_units, unit_file, unit_numbers
 
 # A unit cites another with a wikilink in its prose: [[D003]] in its own record, [[auth:D003]] from another.
 LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
@@ -109,3 +109,22 @@ def of_units(root: Path, folder: Path, numbers: list[str]) -> dict[str, dict[str
             "cited_by": sorted(citers.get(f"{folder.name}:{number}", set())),
         }
     return shown
+
+
+def revisions(root: Path, folder: Path, number: str) -> tuple[dict[str, str], list[str]]:
+    # The id each unit the unit cites has now, as auth:D003 to D003.02 (links:D023), and what keeps any from being read.
+    found: dict[str, str] = {}
+    wrong: list[str] = []
+    records = tree.records(root)
+    for target in sorted(in_file(unit_file(folder, number), folder.name)):
+        short_name, _, cited_number = target.partition(":")
+        folders = [folder] if short_name == folder.name else records.get(short_name, [])
+        if len(folders) != 1 or not unit_file(folders[0], cited_number).is_file():
+            wrong.append(f"{target} is not a unit")
+            continue
+        kept = read_units(folders[0], [cited_number]).id_of(cited_number)
+        if kept is None:
+            wrong.append(f"the id of {target} cannot be read from its file")
+        else:
+            found[target] = kept
+    return found, wrong

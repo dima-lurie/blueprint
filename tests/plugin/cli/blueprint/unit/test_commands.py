@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -6,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from blueprint.links import code as code_module
 from blueprint.shared import repo as repo_module
 from blueprint.unit import store as unit_store
 from blueprint.unit.model import UNIT_NUMBER_SHAPE, Kind, UnitFile
@@ -235,16 +237,17 @@ def test_revising_a_unit_that_is_not_there_names_the_ones_that_are(auth, cli):
     assert "C001" in reply["hint"]
 
 
+@pytest.mark.parametrize("verb", ["revise", "link"])
 @pytest.mark.parametrize("flags", [[], ["--unit", "D1"], ["--unit", "D001.01"], ["--unit", "../record"]])
-def test_a_missing_or_malformed_unit_number_is_refused(auth, cli, flags):
-    code, reply = cli("unit", "revise", "auth", *flags, stdin=UNIT)
+def test_a_missing_or_malformed_unit_number_is_refused(auth, cli, flags, verb):
+    code, reply = cli("unit", verb, "auth", *flags, stdin=UNIT)
     assert code == 1
     assert reply["error"] == "invalid_input"
     if flags:
         assert reply["hint"] == f"A unit number is {UNIT_NUMBER_SHAPE}."
 
 
-@pytest.mark.parametrize("verb", ["create", "revise"])
+@pytest.mark.parametrize("verb", ["create", "revise", "link"])
 @pytest.mark.parametrize("name", ["../auth", "Auth", "a/b", ".git", "a" * 41])
 def test_a_malformed_record_name_is_refused(repo, cli, verb, name):
     flag = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
@@ -254,10 +257,10 @@ def test_a_malformed_record_name_is_refused(repo, cli, verb, name):
     assert "short name" in reply["hint"]
 
 
-@pytest.mark.parametrize("verb", ["create", "revise"])
+@pytest.mark.parametrize("verb", ["create", "revise", "link"])
 def test_a_unit_of_a_record_that_does_not_exist_is_not_found(repo, cli, verb):
     flag = ["--kind", "D"] if verb == "create" else ["--unit", "D001"]
-    code, reply = cli("unit", verb, "billing", *flag, stdin=UNIT)
+    code, reply = cli("unit", verb, "billing", *flag, stdin=ANCHORED if verb == "link" else UNIT)
     assert (code, reply["error"]) == (1, "not_found")
     assert not (repo / "blueprint" / "billing").exists()
 
@@ -268,6 +271,7 @@ def test_a_unit_of_a_record_that_does_not_exist_is_not_found(repo, cli, verb):
         ["unit", "schema", "auth"],
         ["unit", "create", "auth", "--kind", "D", "extra"],
         ["unit", "revise", "auth", "--unit", "D001", "extra"],
+        ["unit", "link", "auth", "--unit", "D001", "extra"],
     ],
 )
 def test_an_extra_argument_is_refused(auth, cli, argv):
@@ -821,3 +825,248 @@ def test_a_link_to_a_short_name_two_records_share_is_refused(billing, repo, cli)
     code, reply = cli("unit", "create", "auth", "--kind", "C", stdin=titled("Twin", statement="As [[billing:D001]]."))
     assert code == 1
     assert "2 records are named 'billing'" in reply["message"]
+
+
+LOGIN = "def login(user):\n    return check(user)\n\n\n\ndef check(user):\n    return True\n"
+TEST = "def test_login():\n    assert login('ann')\n"
+ANCHORED = {"anchors": [{"file": "src/login.py", "start": 1, "end": 2, "name": "login"}]}
+
+
+def fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+@pytest.fixture
+def code(three, repo) -> Path:
+    # The code and the test three's units are linked to, committed with them.
+    (repo / "src").mkdir()
+    (repo / "src" / "login.py").write_text(LOGIN)
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_login.py").write_text(TEST)
+    commit_all(repo)
+    return repo
+
+
+def linked(repo: Path, unit: str, short_name: str = "auth") -> dict:
+    return json.loads(links_file(repo, unit, short_name).read_text())
+
+
+def test_link_marks_the_unit_implemented_with_its_revision_fingerprints_and_cited_revisions(billing, code, cli):
+    cited = titled("Cites", statement="As [[D001]] and [[auth:D001]] say.")
+    assert cli("unit", "create", "billing", "--kind", "C", stdin=cited)[0] == 0
+    add_unit(code, "D001", id="D001.03", title=UNIT["title"], statement=UNIT["statement"], why=UNIT["why"])
+    commit_all(code)
+    sent = {
+        "anchors": [{"file": "src/login.py", "start": 6, "end": 7}, {"file": "src/login.py", "start": 1, "end": 2}],
+        "proofs": [{"file": "tests/test_login.py", "start": 1, "end": 2, "name": "test_login"}],
+    }
+    code_, reply = cli("unit", "link", "billing", "--unit", "C001", stdin=sent)
+    assert code_ == 0, reply
+    links = {
+        "state": "implemented",
+        "revision": 1,
+        "anchors": [
+            {
+                "file": "src/login.py",
+                "start": 1,
+                "end": 2,
+                "fingerprint": fingerprint("def login(user):\n    return check(user)\n"),
+            },
+            {
+                "file": "src/login.py",
+                "start": 6,
+                "end": 7,
+                "fingerprint": fingerprint("def check(user):\n    return True\n"),
+            },
+        ],
+        "proofs": [
+            {
+                "file": "tests/test_login.py",
+                "start": 1,
+                "end": 2,
+                "name": "test_login",
+                "fingerprint": fingerprint(TEST),
+            }
+        ],
+        "references": {"auth:D001": "D001.03", "billing:D001": "D001.01"},
+    }
+    assert reply["unit"] == "C001"
+    assert reply["links"] == links
+    assert (reply["written"], reply["gaps"]) == (True, [])
+    assert reply["folder"] == str(billing)
+    assert linked(code, "C001", "auth/billing") == links
+    _, validated = cli("record", "validate", "billing")
+    assert [issue for issue in validated["issues"] if issue["kind"] == "links"] == []
+
+
+def three_folder(repo: Path) -> Path:
+    return repo / "blueprint" / "auth"
+
+
+def test_the_revision_kept_is_the_units_own(code, cli):
+    add_unit(code, "D002", id="D002.04", title="Hash them", of="D001")
+    commit_all(code)
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)[1]["links"]["revision"] == 4
+
+
+def test_a_repeated_link_writes_nothing(code, cli):
+    cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    path = links_file(code, "D001")
+    before = (path.read_bytes(), path.stat().st_mtime_ns)
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert (code_, reply["written"]) == (0, False), reply
+    assert (path.read_bytes(), path.stat().st_mtime_ns) == before
+
+
+def test_linking_again_replaces_the_anchors_and_proofs_the_unit_had(code, cli):
+    with_proof = ANCHORED | {"proofs": [{"file": "tests/test_login.py", "start": 1, "end": 2}]}
+    cli("unit", "link", "auth", "--unit", "D001", stdin=with_proof)
+    moved = {"anchors": [{"file": "src/login.py", "start": 6, "end": 7}]}
+    _, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=moved)
+    assert [place["start"] for place in linked(code, "D001")["anchors"]] == [6]
+    assert linked(code, "D001")["proofs"] == []
+    assert reply["written"] is True
+
+
+def test_a_unit_linked_with_no_proof_is_implemented_and_reported_as_a_gap(code, cli):
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert code_ == 0, reply
+    assert (reply["links"]["state"], reply["gaps"]) == ("implemented", ["no_proof"])
+
+
+def test_a_changed_line_gives_another_fingerprint(code, cli):
+    first = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)[1]["links"]["anchors"][0]["fingerprint"]
+    (code / "src" / "login.py").write_text(LOGIN.replace("check(user)", "check(user) "))
+    _, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert reply["links"]["anchors"][0]["fingerprint"] != first
+    assert reply["written"] is True
+
+
+def test_a_fingerprint_reads_crlf_line_endings_as_lf(code, cli):
+    first = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)[1]["links"]["anchors"][0]["fingerprint"]
+    (code / "src" / "login.py").write_bytes(LOGIN.replace("\n", "\r\n").encode())
+    _, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert reply["links"]["anchors"][0]["fingerprint"] == first
+
+
+@pytest.mark.parametrize(
+    ("place", "problem"),
+    [
+        ({"file": "src/new.py", "start": 1, "end": 1}, "anchors.0: src/new.py is not a file git holds"),
+        ({"file": "src", "start": 1, "end": 1}, "anchors.0: src is not a file git holds"),
+        ({"file": "src/*.py", "start": 1, "end": 1}, "anchors.0: src/*.py is not a file git holds"),
+        ({"file": "src/login.py", "start": 7, "end": 8}, "src/login.py has 7 lines, so lines 7 to 8"),
+        ({"file": "src/login.py", "start": 3, "end": 5}, "src/login.py lines 3 to 5 are empty"),
+    ],
+)
+def test_an_anchor_that_is_no_real_code_is_refused_with_a_hint_and_nothing_is_written(code, cli, place, problem):
+    (code / "src" / "new.py").write_text("x = 1\n")
+    before = linked(code, "D001")
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin={"anchors": [place]})
+    assert (code_, reply["error"]) == (1, "invalid_input"), reply
+    assert problem in reply["message"]
+    assert "a file git holds" in reply["hint"]
+    assert linked(code, "D001") == before
+
+
+def test_a_proof_is_checked_like_an_anchor(code, cli):
+    sent = ANCHORED | {"proofs": [{"file": "tests/test_login.py", "start": 2, "end": 9}]}
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=sent)
+    assert code_ == 1
+    assert "proofs.0: tests/test_login.py has 2 lines" in reply["message"]
+
+
+def test_a_tracked_file_deleted_from_the_working_tree_is_refused(code, cli):
+    (code / "src" / "login.py").unlink()
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert code_ == 1
+    assert "src/login.py is not a file in the working tree" in reply["message"]
+
+
+@pytest.mark.parametrize(
+    ("sent", "problem"),
+    [
+        ({"anchors": []}, "anchors: List should have at least 1 item"),
+        ({"proofs": []}, "anchors: Field required"),
+        ({"anchors": [{"file": "/etc/passwd", "start": 1, "end": 1}]}, "anchors.0.file"),
+        ({"anchors": [{"file": "../x.py", "start": 1, "end": 1}]}, "anchors.0.file"),
+        ({"anchors": [{"file": "src/login.py", "start": 0, "end": 1}]}, "anchors.0.start"),
+        ({"anchors": [{"file": "src/login.py", "start": 2, "end": 1}]}, "end comes before start"),
+        ({"anchors": [{"file": "a.py", "start": 1, "end": 1, "fingerprint": "0123456789abcdef"}]}, "fingerprint"),
+        ({"anchors": [{"file": "a.py", "start": 1, "end": 1}] * 2}, "a.py lines 1 to 1 are given twice"),
+    ],
+)
+def test_links_that_do_not_fit_the_schema_are_refused(code, cli, sent, problem):
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=sent)
+    assert (code_, reply["error"]) == (1, "invalid_input"), reply
+    assert problem in reply["message"]
+    assert "link_schema" in reply["hint"]
+
+
+def test_the_schema_of_a_link_is_published(cli):
+    _, reply = cli("unit", "schema")
+    assert set(reply["link_schema"]["properties"]) == {"anchors", "proofs"}
+
+
+def test_a_rejected_approach_is_not_linked(code, cli):
+    code_, reply = cli("unit", "link", "auth", "--unit", "R001", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "invalid_input")
+    assert "a rejected approach is carried out by no code" in reply["message"]
+
+
+def test_a_unit_of_a_system_is_not_linked(code, repo, cli):
+    edit_record(repo, types=["system"])
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "invalid_input")
+    assert "only through its components" in reply["message"]
+
+
+def test_a_missing_unit_is_not_found(code, cli):
+    code_, reply = cli("unit", "link", "auth", "--unit", "D009", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "not_found")
+    assert "D001, D002, R001" in reply["hint"]
+
+
+def test_a_faulty_unit_is_repaired_before_it_is_linked(code, cli):
+    unit_file(code, "D001").write_text(json.dumps({"id": "D001.01"} | UNIT | {"why": ""}))
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "not_allowed_now")
+    assert "blueprint unit revise auth --unit D001" in reply["hint"]
+
+
+def test_a_unit_whose_cited_unit_cannot_be_read_is_not_linked(code, cli):
+    cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("Hash them", of="D001", why="As [[D001]] says."))
+    unit_file(code, "D001").write_text("{")
+    code_, reply = cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "not_allowed_now")
+    assert "the id of auth:D001 cannot be read from its file" in reply["message"]
+
+
+def test_link_writes_a_links_file_that_is_missing_or_faulty(code, cli):
+    links_file(code, "D001").unlink()
+    links_file(code, "D002").write_text('{"state": "verified"}')
+    for unit in ("D001", "D002"):
+        code_, reply = cli("unit", "link", "auth", "--unit", unit, stdin=ANCHORED)
+        assert (code_, reply["written"]) == (0, True), reply
+    _, validated = cli("record", "validate", "auth")
+    assert [issue for issue in validated["issues"] if issue["kind"] == "links"] == []
+
+
+def test_a_faulty_links_file_is_reported_with_unit_link_as_its_fix(code, cli):
+    links_file(code, "D001").write_text("{")
+    _, validated = cli("record", "validate", "auth")
+    [issue] = [issue for issue in validated["issues"] if issue["kind"] == "links"]
+    assert issue["fix"].startswith("`blueprint unit link auth --unit D001` writes it anew")
+
+
+def test_link_holds_the_records_lock(code, cli, monkeypatch):
+    held = []
+    real = code_module.problems
+
+    def checking(*args):
+        held.append(lock_is_held(three_folder(code)))
+        return real(*args)
+
+    monkeypatch.setattr(code_module, "problems", checking)
+    cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert held == [True]
