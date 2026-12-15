@@ -35,6 +35,6 @@ Blueprint's own architecture, conventions and how its plugin is tested. The tool
 ## C6. A change to the plugin updates Blueprint's records in the same PR
 
 - A PR that changes what the plugin does adds or revises the units of the records that describe it, anywhere in Blueprint's tree of records in `blueprint/`, in the same PR. A change no unit describes gets one; a unit the change makes untrue is revised.
-- A decision about the plugin is written to a record. A decision about the repo's tooling or the agent's way of working is a contract rule (U2), and the smaller choices of that work are kept in its issue (U4).
+- A decision about the plugin is written to a record. A decision about the repo's tooling or the agent's way of working is a contract rule (level's U2), and the smaller choices of that work are kept in its issue (level's U4).
 - **Why:** Blueprint's records describe Blueprint, and are what it will be built from. The CLI's record was written after its code (#182, #184–#186), so its design was reviewed after it was built; a PR that skips the record widens that gap again. Until #166 a design log held the decisions the records could not hold yet; it is retired, so a record is the only home of a decision about the plugin.
 - **Enforced by:** nothing (judgement); the PR's review is where a missing unit is caught.
