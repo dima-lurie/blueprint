@@ -1,7 +1,23 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/shared/faults.py",
+      "start": 17,
+      "end": 45,
+      "name": "answered",
+      "fingerprint": "747aa1fbf32388dd"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
+      "start": 560,
+      "end": 570,
+      "name": "test_the_hint_of_a_partial_reply_is_in_the_order_of_repair",
+      "fingerprint": "4addea6df2521b2f"
+    }
+  ],
   "references": {}
 }

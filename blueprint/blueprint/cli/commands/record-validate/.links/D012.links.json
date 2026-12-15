@@ -1,7 +1,23 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/record/validation.py",
+      "start": 96,
+      "end": 99,
+      "name": "of_issues: sound units only",
+      "fingerprint": "7e9781612b32bc5a"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_validation.py",
+      "start": 126,
+      "end": 143,
+      "name": "test_a_unit_file_that_does_not_fit_the_model_is_an_issue_with_its_repair",
+      "fingerprint": "d529163f4fa5f516"
+    }
+  ],
   "references": {}
 }

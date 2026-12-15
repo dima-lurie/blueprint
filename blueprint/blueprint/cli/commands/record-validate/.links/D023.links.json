@@ -1,7 +1,25 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
-  "references": {}
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/record/structure.py",
+      "start": 145,
+      "end": 146,
+      "name": "structure_issues: no record",
+      "fingerprint": "a3133cb8680ebfc8"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_validation.py",
+      "start": 278,
+      "end": 280,
+      "name": "test_a_repository_with_no_records_is_valid",
+      "fingerprint": "c43943f73c576376"
+    }
+  ],
+  "references": {
+    "record-validate:D010": "D010.01"
+  }
 }

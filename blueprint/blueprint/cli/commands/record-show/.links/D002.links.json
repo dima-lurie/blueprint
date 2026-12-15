@@ -1,7 +1,32 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
-  "references": {}
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/record/commands.py",
+      "start": 150,
+      "end": 160,
+      "name": "show: --unit",
+      "fingerprint": "31dc909457a41b43"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_commands.py",
+      "start": 130,
+      "end": 153,
+      "name": "test_only_the_files_of_the_units_asked_for_make_the_reply_partial",
+      "fingerprint": "9e7a7ecf90ca1789"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_commands.py",
+      "start": 220,
+      "end": 232,
+      "name": "test_with_unit_no_file_but_those_of_the_units_asked_for_is_read",
+      "fingerprint": "b59ad47d29cc18e4"
+    }
+  ],
+  "references": {
+    "record-show:D013": "D013.01"
+  }
 }
