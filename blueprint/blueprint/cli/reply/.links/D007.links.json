@@ -18,10 +18,24 @@
     },
     {
       "file": "plugin/bin/blueprint",
+      "start": 98,
+      "end": 99,
+      "name": "the pinned exit status",
+      "fingerprint": "1624955fad3562a2"
+    },
+    {
+      "file": "plugin/bin/blueprint",
       "start": 116,
       "end": 118,
       "name": "no reply from the bundled CLI",
       "fingerprint": "1d1da9fb4621d1e7"
+    },
+    {
+      "file": "plugin/bin/blueprint",
+      "start": 119,
+      "end": 120,
+      "name": "the bundled exit status",
+      "fingerprint": "6cbf9952372729b8"
     }
   ],
   "proofs": [

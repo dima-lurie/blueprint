@@ -12,18 +12,18 @@
   ],
   "proofs": [
     {
-      "file": "tests/plugin/bin/test_blueprint.py",
-      "start": 387,
-      "end": 412,
-      "name": "test_claude_code_puts_the_plugin_bin_folder_on_the_path",
-      "fingerprint": "4a4c940adde5b5fd"
+      "file": "tests/plugin/cli/blueprint/status/test_commands.py",
+      "start": 9,
+      "end": 12,
+      "name": "test_status_show_returns_the_plugin_version",
+      "fingerprint": "fecb6f58d716059d"
     },
     {
-      "file": "tests/plugin/claude_plugin/test_plugin.py",
-      "start": 7,
-      "end": 9,
-      "name": "test_the_manifest_names_the_license",
-      "fingerprint": "270ff128d7dde981"
+      "file": "tests/plugin/cli/blueprint/status/test_commands.py",
+      "start": 22,
+      "end": 23,
+      "name": "test_the_plugin_manifest_names_the_plugin",
+      "fingerprint": "90a8c3986197e24c"
     }
   ],
   "references": {

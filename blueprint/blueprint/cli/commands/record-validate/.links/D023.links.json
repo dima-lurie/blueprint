@@ -4,21 +4,20 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/record/structure.py",
+      "start": 90,
+      "end": 94,
+      "name": "folder_issues: a folder with no record file",
+      "fingerprint": "4f0ed7e128a4c032"
+    },
+    {
+      "file": "plugin/cli/blueprint/record/structure.py",
       "start": 145,
       "end": 146,
       "name": "structure_issues: no record",
       "fingerprint": "a3133cb8680ebfc8"
     }
   ],
-  "proofs": [
-    {
-      "file": "tests/plugin/cli/blueprint/record/test_validation.py",
-      "start": 278,
-      "end": 280,
-      "name": "test_a_repository_with_no_records_is_valid",
-      "fingerprint": "c43943f73c576376"
-    }
-  ],
+  "proofs": [],
   "references": {
     "record-validate:D010": "D010.01"
   }

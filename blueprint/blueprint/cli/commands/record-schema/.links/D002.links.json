@@ -5,9 +5,9 @@
     {
       "file": "plugin/cli/blueprint/record/commands.py",
       "start": 68,
-      "end": 78,
+      "end": 77,
       "name": "schema",
-      "fingerprint": "0fc5a0e3b6f23e6e"
+      "fingerprint": "a314c7ba80d5caf9"
     },
     {
       "file": "plugin/cli/blueprint/topics/model.py",

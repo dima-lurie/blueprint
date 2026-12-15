@@ -15,6 +15,13 @@
       "end": 22,
       "name": "dispatch",
       "fingerprint": "f6b66e339a6d66cc"
+    },
+    {
+      "file": "plugin/cli/blueprint/status/commands.py",
+      "start": 31,
+      "end": 33,
+      "name": "status show",
+      "fingerprint": "abc43823fc66fbfe"
     }
   ],
   "proofs": [

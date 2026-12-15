@@ -19,9 +19,9 @@
     {
       "file": "plugin/cli/blueprint/unit/commands.py",
       "start": 166,
-      "end": 169,
+      "end": 168,
       "name": "has_links",
-      "fingerprint": "dd8b9aa017dbe700"
+      "fingerprint": "a93eaa10e47a0580"
     }
   ],
   "proofs": [

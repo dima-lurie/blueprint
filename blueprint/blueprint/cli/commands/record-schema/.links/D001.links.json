@@ -5,9 +5,9 @@
     {
       "file": "plugin/cli/blueprint/record/commands.py",
       "start": 57,
-      "end": 78,
+      "end": 77,
       "name": "chosen_types, schema",
-      "fingerprint": "25f429a2b83d3283"
+      "fingerprint": "725dea625a28ad8a"
     }
   ],
   "proofs": [

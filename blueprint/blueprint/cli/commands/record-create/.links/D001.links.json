@@ -5,9 +5,9 @@
     {
       "file": "plugin/cli/blueprint/record/commands.py",
       "start": 95,
-      "end": 115,
+      "end": 114,
       "name": "missing_under, create",
-      "fingerprint": "f366be8d8dd4332e"
+      "fingerprint": "1507a6856aab5b6d"
     },
     {
       "file": "plugin/cli/blueprint/tree/store.py",

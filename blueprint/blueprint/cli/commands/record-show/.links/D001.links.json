@@ -12,9 +12,9 @@
     {
       "file": "plugin/cli/blueprint/record/commands.py",
       "start": 129,
-      "end": 137,
+      "end": 136,
       "name": "chosen_format",
-      "fingerprint": "73a37d7664c78cba"
+      "fingerprint": "ddac9933f6e70187"
     },
     {
       "file": "plugin/cli/blueprint/record/commands.py",
