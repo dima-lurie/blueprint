@@ -672,7 +672,7 @@ def test_remove_refuses_a_unit_named_elsewhere(three, repo, cli, where):
     assert code == 1
     assert reply["error"] == "not_allowed_now"
     assert f"auth/{where} names auth:R001" in reply["message"]
-    assert ("no command changes it" in reply["hint"]) == where.startswith(".links")
+    assert ("blueprint unit link" in reply["hint"]) == where.startswith(".links")
 
 
 def test_a_reference_from_a_unit_removed_with_it_does_not_count(three, repo, cli):
@@ -1034,12 +1034,90 @@ def test_a_faulty_unit_is_repaired_before_it_is_linked(code, cli):
     assert "blueprint unit revise auth --unit D001" in reply["hint"]
 
 
-def test_a_unit_whose_cited_unit_cannot_be_read_is_not_linked(code, cli):
-    cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("Hash them", of="D001", why="As [[D001]] says."))
+def cites(repo: Path, unit: str, *targets: str) -> None:
+    # Written by hand, as a file changed outside the CLI may be: the CLI would refuse a link that names no unit.
+    path = unit_file(repo, unit)
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"why": f"As {' and '.join(targets)} say."}))
+
+
+def test_a_cited_unit_whose_id_cannot_be_read_is_repaired_by_hand_first(code, cli):
+    cites(code, "D002", "[[D001]]")
     unit_file(code, "D001").write_text("{")
     code_, reply = cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)
     assert (code_, reply["error"]) == (1, "not_allowed_now")
-    assert "the id of auth:D001 cannot be read from its file" in reply["message"]
+    assert "auth:D001: its id cannot be read from its file" in reply["message"]
+    assert "D001.json has to be repaired by hand" in reply["hint"]
+    assert "unit link" not in reply["hint"].removesuffix(" Then link it again.")
+
+
+def test_a_faulty_cited_unit_whose_id_is_read_is_kept_at_that_revision(code, cli):
+    cites(code, "D002", "[[D001]]")
+    add_unit(code, "D001", id="D001.07", why="")
+    code_, reply = cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)
+    assert code_ == 0, reply
+    assert reply["links"]["references"] == {"auth:D001": "D001.07"}
+
+
+@pytest.mark.parametrize(
+    ("target", "problem"),
+    [
+        ("[[D009]]", "auth:D009: the record 'auth' has no unit D009"),
+        ("[[nobody:D001]]", "nobody:D001: there is no record named 'nobody'"),
+    ],
+)
+def test_a_citation_of_no_unit_is_fixed_by_revising_the_unit_and_then_it_links(code, cli, target, problem):
+    cites(code, "D002", "[[D001]]", target)
+    code_, reply = cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "not_allowed_now")
+    assert problem in reply["message"]
+    assert "`blueprint unit revise auth --unit D002`" in reply["hint"]
+    # The fix the hint names leads out of the refusal, not back to it.
+    assert cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("Hash them", of="D001"))[0] == 0
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)[0] == 0
+
+
+def test_a_citation_of_a_short_name_two_records_share_is_left_to_the_user(billing, code, cli):
+    edit_record(code, types=["code"])
+    assert cli("unit", "create", "auth", "--kind", "C", stdin=titled("Cites", why="As [[billing:D001]] says."))[0] == 0
+    twin = code / "blueprint" / "auth" / "elsewhere" / "billing"
+    twin.mkdir(parents=True)
+    (twin / "record.json").write_text("{}")
+    code_, reply = cli("unit", "link", "auth", "--unit", "C001", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "not_allowed_now"), reply
+    assert "billing:D001: 2 records are named 'billing'" in reply["message"]
+    assert reply["hint"].startswith("Tell the user that a short name is unique")
+
+
+def test_a_failing_git_is_refused_as_the_environment(auth, cli):
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)
+    assert (code_, reply["error"]) == (1, "environment")
+    assert "git could not tell which files it holds" in reply["message"]
+
+
+def test_a_symlink_git_holds_is_no_file_to_anchor(code, cli):
+    (code / "src" / "alias.py").symlink_to("login.py")
+    commit_all(code)
+    code_, reply = cli(
+        "unit", "link", "auth", "--unit", "D001", stdin={"anchors": [{"file": "src/alias.py", "start": 1, "end": 1}]}
+    )
+    assert (code_, reply["error"]) == (1, "invalid_input")
+    assert "src/alias.py is not a file in the working tree" in reply["message"]
+
+
+def test_a_unit_removed_from_a_links_file_by_linking_again_after_its_citation_is_revised(code, cli):
+    # The way out the remove refusal names, followed to the end: revise the citation away, link again, remove.
+    cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("Hash them", of="D001", why="As [[R001]] says."))
+    cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)
+    cli("unit", "revise", "auth", "--unit", "D002", stdin=titled("Hash them", of="D001"))
+    commit_all(code)
+    code_, reply = cli("unit", "remove", "auth", "--unit", "R001")
+    assert (code_, reply["error"]) == (1, "not_allowed_now")
+    assert "auth/.links/D002.links.json names auth:R001" in reply["message"]
+    assert "`blueprint unit link <short_name> --unit <number>`" in reply["hint"]
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=ANCHORED)[1]["links"]["references"] == {}
+    commit_all(code)
+    assert cli("unit", "remove", "auth", "--unit", "R001")[0] == 0
 
 
 def test_link_writes_a_links_file_that_is_missing_or_faulty(code, cli):

@@ -297,7 +297,7 @@ def test_remove_refuses_a_record_another_record_refers_to(two_records, cli, wher
     assert reply["error"] == "not_allowed_now"
     assert f"billing/{where} names auth:D001" in reply["message"]
     assert "authors" not in reply["message"]
-    assert ("no command changes it" in reply["hint"]) == where.startswith(".links")
+    assert ("blueprint unit link" in reply["hint"]) == where.startswith(".links")
     assert (two_records / "auth").is_dir()
 
 

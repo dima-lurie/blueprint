@@ -111,20 +111,36 @@ def of_units(root: Path, folder: Path, numbers: list[str]) -> dict[str, dict[str
     return shown
 
 
-def revisions(root: Path, folder: Path, number: str) -> tuple[dict[str, str], list[str]]:
-    # The id each unit the unit cites has now, as auth:D003 to D003.02 (links:D023), and what keeps any from being read.
+RENAME = (
+    "Tell the user that a short name is unique in the repository: all but one of those records have to be renamed "
+    "by hand."
+)
+
+
+def revisions(root: Path, folder: Path, number: str) -> tuple[dict[str, str], list[tuple[str, str]]]:
+    # The id each unit the unit cites has now, as auth:D003 to D003.02 (links:D023), and for each one that cannot be
+    # read, what is wrong and the fix that repairs it. Each fix is a command that does not lead back to `unit link`.
     found: dict[str, str] = {}
-    wrong: list[str] = []
+    wrong: list[tuple[str, str]] = []
     records = tree.records(root)
+    revise_own = (
+        f"Send all the fields of {number}, with the link corrected or removed, to "
+        f"`blueprint unit revise {folder.name} --unit {number}`."
+    )
     for target in sorted(in_file(unit_file(folder, number), folder.name)):
         short_name, _, cited_number = target.partition(":")
         folders = [folder] if short_name == folder.name else records.get(short_name, [])
-        if len(folders) != 1 or not unit_file(folders[0], cited_number).is_file():
-            wrong.append(f"{target} is not a unit")
-            continue
-        kept = read_units(folders[0], [cited_number]).id_of(cited_number)
-        if kept is None:
-            wrong.append(f"the id of {target} cannot be read from its file")
+        if not folders:
+            wrong.append((f"{target}: there is no record named {short_name!r}", revise_own))
+        elif len(folders) > 1:
+            wrong.append((f"{target}: {len(folders)} records are named {short_name!r}", RENAME))
+        elif not unit_file(folders[0], cited_number).is_file():
+            wrong.append((f"{target}: the record {short_name!r} has no unit {cited_number}", revise_own))
         else:
-            found[target] = kept
+            units = read_units(folders[0], [cited_number])
+            kept = units.id_of(cited_number)
+            if kept is None:
+                wrong.append((f"{target}: its id cannot be read from its file", units.fix(short_name, cited_number)))
+            else:
+                found[target] = kept
     return found, wrong

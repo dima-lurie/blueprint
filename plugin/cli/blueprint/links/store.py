@@ -9,6 +9,15 @@ from blueprint.unit.model import Kind
 from blueprint.unit.store import Faulty, as_far_as_read
 
 
+# Told when a links file still names a unit about to go: the unit's citation is revised away first, then the unit
+# is linked again, which takes its references from what it cites now (links:D012).
+RELINK = (
+    f" A file in {LINKS_FOLDER} keeps the units its unit cited when it was linked: once that unit no longer cites "
+    "them, `blueprint unit link <short_name> --unit <number>`, sent the anchors and proofs its links file holds, "
+    "writes its references anew."
+)
+
+
 def links_file(folder: Path, number: str) -> Path:
     return folder / LINKS_FOLDER / f"{number}{LINKS_SUFFIX}"
 

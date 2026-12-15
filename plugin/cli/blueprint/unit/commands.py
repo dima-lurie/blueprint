@@ -315,8 +315,8 @@ def link(args: list[str]) -> dict[str, object]:
             if unread:
                 raise RefusalError(
                     ErrorCode.NOT_ALLOWED_NOW,
-                    f"The unit was not linked. Of the units it cites, {'; '.join(unread)}.",
-                    f"`blueprint record validate {short_name}` says how to repair its links; then link it again.",
+                    f"The unit was not linked. Of the units it cites: {'; '.join(problem for problem, _ in unread)}.",
+                    f"{' '.join(dict.fromkeys(fix for _, fix in unread))} Then link it again.",
                 )
             links_now = LinksFile(
                 state=UnitState.IMPLEMENTED,
