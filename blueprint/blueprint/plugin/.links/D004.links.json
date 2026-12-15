@@ -1,7 +1,44 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/hooks/hooks.json",
+      "start": 16,
+      "end": 26,
+      "name": "the records note's hook",
+      "fingerprint": "54bb08f8fe50a39a"
+    },
+    {
+      "file": "plugin/hooks/records-note.sh",
+      "start": 1,
+      "end": 19,
+      "name": "records-note.sh",
+      "fingerprint": "4a9c956abac932ea"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/hooks/test_hooks.py",
+      "start": 65,
+      "end": 67,
+      "name": "test_the_records_note_runs_when_a_session_starts_and_after_a_compaction",
+      "fingerprint": "bbb33fe3af963e37"
+    },
+    {
+      "file": "tests/plugin/hooks/test_records_note.py",
+      "start": 37,
+      "end": 41,
+      "name": "test_claude_is_told_that_records_change_only_through_the_cli",
+      "fingerprint": "e2d1073a6369acde"
+    },
+    {
+      "file": "tests/plugin/hooks/test_records_note.py",
+      "start": 57,
+      "end": 61,
+      "name": "test_a_repository_without_records_gets_no_note",
+      "fingerprint": "26667d069d060e09"
+    }
+  ],
   "references": {}
 }

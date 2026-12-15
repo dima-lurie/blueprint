@@ -1,7 +1,37 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/record/validation.py",
+      "start": 208,
+      "end": 216,
+      "name": "faulty_links",
+      "fingerprint": "d7773e9a24d04a26"
+    },
+    {
+      "file": "plugin/cli/blueprint/unit/commands.py",
+      "start": 328,
+      "end": 332,
+      "name": "link: the file written",
+      "fingerprint": "dc7204fef25e3307"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
+      "start": 1123,
+      "end": 1130,
+      "name": "test_link_writes_a_links_file_that_is_missing_or_faulty",
+      "fingerprint": "2e04f18c90339ec0"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
+      "start": 1133,
+      "end": 1137,
+      "name": "test_a_faulty_links_file_is_reported_with_unit_link_as_its_fix",
+      "fingerprint": "f509a4e53a032e69"
+    }
+  ],
   "references": {}
 }
