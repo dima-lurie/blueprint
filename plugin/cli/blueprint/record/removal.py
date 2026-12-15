@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
+from blueprint.links import store as links
 from blueprint.links.model import LINKS_FOLDER
 from blueprint.shared import repo
 from blueprint.tree import store as tree
@@ -42,10 +43,7 @@ def referred_to(short_name: str, referring: dict[str, list[str]]) -> RefusalErro
         "replaced, the lesson goes in a rejected approach of the record that replaces it."
     )
     if any(f"/{LINKS_FOLDER}/" in path for path in referring):
-        hint += (
-            f" A file in {LINKS_FOLDER} is the record of a unit's code, and no command changes it yet: tell the "
-            "user which ones name the record."
-        )
+        hint += links.RELINK
     return RefusalError(
         ErrorCode.NOT_ALLOWED_NOW, f"Other records still refer to units of {short_name!r}: {listed}.", hint
     )
