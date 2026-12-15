@@ -15,7 +15,7 @@ from blueprint.tree import store as tree
 from blueprint.record.model import SYSTEM, RecordFile
 from blueprint.shared import repo
 from blueprint.shared.faults import answered
-from blueprint.unit import removal, store
+from blueprint.unit import citations, removal, store
 from blueprint.unit.model import FIRST_REVISION, Kind, NewUnit, UnitFile, unit_id
 from blueprint.unit.store import Faulty, Units
 
@@ -81,6 +81,19 @@ def check_of(folder: Path, present: list[str], new: NewUnit, number: str | None)
         ErrorCode.INVALID_INPUT,
         f"The unit was not {done(number)}. of: {problem}.",
         f"Its units: {', '.join(present) or 'none yet'}. Name another one in of, or leave of out.",
+    )
+
+
+def check_links(root: Path, folder: Path, present: list[str], new: NewUnit, number: str | None) -> None:
+    lookup = citations.Lookup(root, folder.name, present)
+    found = citations.problems(new.model_dump(include={"title", "statement", "why"}), number, lookup)
+    if not found:
+        return
+    raise RefusalError(
+        ErrorCode.INVALID_INPUT,
+        f"The unit was not {done(number)}. Its links: {'; '.join(found)}.",
+        f"A link is {citations.SHAPE}, in the statement or the why. Correct or remove each link named, then send "
+        "it again; `blueprint record show <short_name>` lists a record's units.",
     )
 
 
@@ -176,6 +189,7 @@ def create(args: list[str]) -> dict[str, object] | Partial:
                 )
                 return reply(folder, same, units, outline, f"{same.number} was there already, and {wrote}.")
             check_of(folder, units.numbers, new, None)
+            check_links(root, folder, units.numbers, new, None)
             check_place(folder, record, outline, new, None)
             check_title(folder, units.titles(), new, kind, None)
             if has_links(record, kind):
@@ -219,6 +233,7 @@ def revise(args: list[str]) -> dict[str, object] | Partial:
                     f"its id is {number}, a dot and its revision, such as {number}.01.",
                 )
             check_of(folder, units.numbers, new, number)
+            check_links(root, folder, units.numbers, new, number)
             check_place(folder, record, outline, new, number)
             check_title(folder, units.titles(), new, Kind(number[0]), number)
             # The id stays as it is, revision included, until the revision rule of unit-id:D004 is built.

@@ -412,3 +412,39 @@ def test_a_faulty_record_file_leaves_the_links_files_unchecked(repo, cli):
     found = validated(cli, "blueprint")["issues"]
     assert [issue["kind"] for issue in found] == ["record_file"]
     assert "the links files" in found[0]["fix"]
+
+
+def test_a_link_that_names_no_unit_is_a_reference_issue(repo, auth, cli):
+    add_unit(repo, "D001")
+    add_unit(repo, "D002", why="As [[D001]] and [[D009]] say; see [[nobody:D001]].")
+    issues = validated(cli, "auth")["issues"]
+    linked = [issue for issue in issues if issue["kind"] == "reference"]
+    assert linked == [
+        {
+            "file": "D002.json",
+            "unit": "D002",
+            "kind": "reference",
+            "problem": "Its links: why: [[D009]] names no unit: the record has no unit D009; why: [[nobody:D001]] "
+            "names no unit: there is no record named 'nobody'.",
+            "fix": "Send all its fields, with each link named corrected or removed, to "
+            f"`blueprint {REVISE.replace('D001', 'D002')}`. A link is [[D003]] for a unit of this record, "
+            "[[auth:D003]] for a unit of another.",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("fields", "problem"),
+    [
+        ({"why": "As [[D002]] says."}, "why: [[D002]] is the unit itself, which cannot cite itself"),
+        ({"title": "As [[D001]]"}, "title: a title holds no link"),
+        ({"statement": "See [[D001.01]]."}, "statement: [[D001.01]] names no unit; a link is"),
+        ({"statement": "See [[auth:D001]]."}, "statement: [[auth:D001]] names this record; write [[D001]]"),
+    ],
+)
+def test_every_fault_the_write_refuses_is_a_reference_issue(repo, auth, cli, fields, problem):
+    add_unit(repo, "D001")
+    add_unit(repo, "D002", **fields)
+    issues = [issue for issue in validated(cli, "auth")["issues"] if issue["kind"] == "reference"]
+    assert len(issues) == 1
+    assert problem in issues[0]["problem"]
