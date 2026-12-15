@@ -1,15 +1,7 @@
 {
-  "state": "implemented",
-  "revision": 1,
-  "anchors": [
-    {
-      "file": ".github/workflows/records.yml",
-      "start": 8,
-      "end": 45,
-      "name": "the Records workflow",
-      "fingerprint": "c8573323488c6063"
-    }
-  ],
+  "state": "planned",
+  "revision": null,
+  "anchors": [],
   "proofs": [],
   "references": {}
 }
