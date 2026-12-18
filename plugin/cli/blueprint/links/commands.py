@@ -1,8 +1,11 @@
+from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 
 from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import Partial
+from blueprint.links import history
 from blueprint.links import store as links
 from blueprint.links.model import LinksFile, UnitState
 from blueprint.links.stale import stale_unit
@@ -29,7 +32,7 @@ def check(args: list[str]) -> dict[str, object] | Partial:
     parse(args, CHECK)
     root = repo.repo_root()
     ids: dict[str, str] = {}
-    linked: dict[str, LinksFile] = {}
+    linked: dict[str, tuple[LinksFile, str]] = {}
     planned: list[str] = []
     faulty: dict[str, dict[str, object]] = {}
     faulty_links: dict[str, object] = {}
@@ -60,8 +63,14 @@ def check(args: list[str]) -> dict[str, object] | Partial:
                 if unit_links.state is UnitState.PLANNED:
                     planned.append(f"{short_name}:{number}")
                 else:
-                    linked[f"{short_name}:{number}"] = unit_links
-        stale = [shown for name, kept in linked.items() if (shown := stale_unit(root, name, kept, ids, set(faulty)))]
+                    path = links.links_file(folder, number).relative_to(root).as_posix()
+                    linked[f"{short_name}:{number}"] = (unit_links, path)
+        changes = cache(lambda base: history.changes(root, base))
+        stale = []
+        for name, (kept, path) in linked.items():
+            shown = stale_unit(root, renamer(root, path, changes), name, kept, ids, set(faulty))
+            if shown is not None:
+                stale.append(shown)
         stale_count = dict.fromkeys(found, 0)
         for shown in stale:
             stale_count[str(shown["unit"]).partition(":")[0]] += 1
@@ -69,6 +78,19 @@ def check(args: list[str]) -> dict[str, object] | Partial:
     fields: dict[str, object] = {"stale": stale, "planned": sorted(planned), "records": spread}
     cause = {key: value for key, value in (("faulty", faulty), ("faulty_links", faulty_links)) if value}
     return Partial(fields | cause, hint(faulty, bool(faulty_links))) if cause else fields
+
+
+def renamer(
+    root: Path, links_path: str, changes: Callable[[str], dict[str, str | None]]
+) -> Callable[[str], str | None]:
+    # The name git gives a file of the unit's now, from the commit that last wrote its links file (links:D008); None
+    # when it was deleted, or there is no such commit to tell from.
+    def renamed(file: str) -> str | None:
+        history.check_full_history(root)
+        base = history.last_written(root, links_path)
+        return None if base is None else changes(base).get(file)
+
+    return renamed
 
 
 def hint(faulty: dict[str, dict[str, object]], links_faulty: bool) -> str:

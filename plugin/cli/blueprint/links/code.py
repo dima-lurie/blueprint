@@ -56,6 +56,15 @@ def problem(root: Path, place: NewPlace, held: set[str]) -> str | None:
         return f"{place.file} has {len(lines)} lines, so lines {place.start} to {place.end} are not all in it"
     if not any(line.strip() for line in lines[place.start - 1 : place.end]):
         return f"{place.file} lines {place.start} to {place.end} are empty"
+    # Lines found more than once could not be told apart from their copy once they move (links:D006).
+    size = place.end - place.start + 1
+    wanted = lines[place.start - 1 : place.end]
+    for first in range(1, len(lines) - size + 2):
+        if first != place.start and lines[first - 1 : first - 1 + size] == wanted:
+            return (
+                f"{place.file} lines {place.start} to {place.end} also stand at lines {first} to {first + size - 1}: "
+                "widen the range until it is found once"
+            )
     return None
 
 
