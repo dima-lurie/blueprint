@@ -967,11 +967,13 @@ def test_lines_are_counted_as_git_counts_them_so_a_lone_cr_ends_no_line(code, cl
     assert "src/login.py has 1 lines" in reply["message"]
 
 
-def test_a_place_in_a_links_folder_is_refused(code, cli):
+@pytest.mark.parametrize("kind", ["anchors", "proofs"])
+def test_a_place_in_a_links_folder_is_refused(code, cli, kind):
     place = {"file": "blueprint/auth/.links/D002.links.json", "start": 1, "end": 2}
-    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin={"anchors": [place]})
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED | {kind: [place]})
     assert code_ == 1
-    assert "is in a .links folder, whose files `unit link` writes" in reply["message"]
+    assert f"{kind}.0: blueprint/auth/.links/D002.links.json is in a .links folder" in reply["message"]
+    assert "outside a .links folder" in reply["hint"]
 
 
 @pytest.mark.parametrize(

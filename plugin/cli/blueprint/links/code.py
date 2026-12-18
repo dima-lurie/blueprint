@@ -1,4 +1,5 @@
 import hashlib
+import io
 import os
 import subprocess
 from pathlib import Path
@@ -29,13 +30,9 @@ def tracked(root: Path, files: list[str]) -> set[str]:
 
 
 def lines_of(data: bytes) -> list[bytes]:
-    # The lines as git counts them, each ending in LF, or in nothing for a last line that has none: a line ends only
-    # at LF, so the line numbers match those of a diff (links:D006). A CR before the LF is dropped (links:D017).
-    found = [line + b"\n" for line in data.split(b"\n")]
-    found[-1] = found[-1][:-1]
-    if not found[-1]:
-        found.pop()
-    return [line[:-2] + b"\n" if line.endswith(b"\r\n") else line for line in found]
+    # The lines as git counts them: a line ends only at LF and keeps it, so the line numbers match those of a diff
+    # (links:D015). A CR before the LF is dropped (links:D017).
+    return io.BytesIO(data.replace(b"\r\n", b"\n")).readlines()
 
 
 def fingerprint(lines: list[bytes]) -> str:
@@ -44,14 +41,10 @@ def fingerprint(lines: list[bytes]) -> str:
     return hashlib.sha256(b"".join(lines)).hexdigest()[:FINGERPRINT_LENGTH]
 
 
-def in_links_folder(file: str) -> bool:
-    # A links file changes whenever its unit is linked, so code anchored in one would never match its fingerprint.
-    return LINKS_FOLDER in file.split("/")[:-1]
-
-
 def problem(root: Path, place: NewPlace, held: set[str]) -> str | None:
     # What makes the place no real code (links:D011), or None when it is.
-    if in_links_folder(place.file):
+    # A links file changes whenever its unit is linked, so code anchored in one would never match its fingerprint.
+    if LINKS_FOLDER in place.file.split("/")[:-1]:
         return f"{place.file} is in a {LINKS_FOLDER} folder, whose files `unit link` writes"
     if place.file not in held:
         return f"{place.file} is not a file git holds"

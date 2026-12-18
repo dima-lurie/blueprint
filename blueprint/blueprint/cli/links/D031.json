@@ -1,8 +1,8 @@
 {
   "id": "D031.01",
   "title": "A place is a file git holds and the working tree has, given once",
-  "statement": "`unit link` refuses a place whose file is not in the working tree as a file, a symbolic link included, and a place given twice among the anchors or among the proofs.",
-  "why": "A fingerprint is taken from the file as it is now, and a place given twice would count one piece of code as two. This was delegated (U4).",
+  "statement": "`unit link` refuses a place whose file is not in the working tree as a file, a symbolic link included, a place in a file of a .links folder, and a place given twice among the anchors or among the proofs.",
+  "why": "A fingerprint is taken from the file as it is now, a place given twice would count one piece of code as two, and a unit anchored to a links file, which linking rewrites, would never match its fingerprint. This was delegated (U4).",
   "topic": "interface",
   "section": "failure"
 }

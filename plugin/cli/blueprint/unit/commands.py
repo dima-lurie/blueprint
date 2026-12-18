@@ -308,8 +308,9 @@ def link(args: list[str]) -> dict[str, object]:
                 raise RefusalError(
                     ErrorCode.INVALID_INPUT,
                     f"The unit was not linked. {'; '.join(wrong)}.",
-                    "An anchor or a proof is lines of a file git holds, counted from 1, and not all empty. Name the "
-                    "lines the code or the test is on, with its path from the repository root, then send it again.",
+                    "An anchor or a proof is lines of a file git holds, outside a .links folder, counted from 1, and "
+                    "not all empty. Name the lines the code or the test is on, with its path from the repository root, "
+                    "then send it again.",
                 )
             references, unread = citations.revisions(root, folder, number)
             if unread:
