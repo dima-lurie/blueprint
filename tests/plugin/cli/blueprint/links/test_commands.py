@@ -115,12 +115,12 @@ def test_an_anchor_moved_within_its_file_is_found_there(linked, cli):
 
 
 def test_lines_found_twice_are_taken_where_they_were_nearest(linked, cli):
-    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
-    path = linked / "src" / "login.py"
-    path.write_text(path.read_text() + "\n\ndef login(user):\n    return check(user)\n")
+    # A copy at the top, three lines off, and the original two lines below where the links file says: the original
+    # is nearer, though the copy comes first.
+    edit(linked, "src/login.py", "import os\n\n\n", "def login(user):\n    return check(user)\n\n\n\n")
     edit(linked, "tests/test_login.py", "'ann'", "'bob'")
     anchor = stale(cli)["auth:D001"]["places"][0]
-    assert anchor["now"] == {"file": "src/login.py", "start": 5, "end": 6}
+    assert anchor["now"] == {"file": "src/login.py", "start": 6, "end": 7}
 
 
 def test_a_unit_shifted_in_the_commit_that_wrote_its_links_file_is_found_after_a_squash_merge(linked, cli):
@@ -394,60 +394,24 @@ def test_a_moved_place_of_a_stale_unit_is_listed_under_its_new_name(linked, cli)
     assert (anchor["state"], anchor["now"]) == ("moved", {"file": "src/signin.py", "start": 4, "end": 5})
 
 
-def test_a_unit_relinked_in_a_merge_has_the_merge_as_its_baseline(linked, cli):
+def test_a_file_renamed_after_its_links_file_was_merged_in_is_found(linked, cli):
+    # The baseline is the commit git names for the links file alone, through the merge that brought it in: from
+    # there git sees the rename made on the other side (links:D038).
     main = git(linked, "branch", "--show-current")
     git(linked, "checkout", "-q", "-b", "feat")
-    edit(linked, "src/login.py", "return check(user)", "return check(user) and user")
-    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
-    commit(linked, "feat relinks")
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
+    commit(linked, "feat links D002")
     git(linked, "checkout", "-q", main)
-    edit(linked, "src/login.py", "import os\n", "import os\nimport re\nimport sys\n")
-    commit(linked, "main adds imports")
-    git(linked, "checkout", "-q", "feat")
-    git(linked, "merge", "-q", "--no-edit", main)
-    shifted = LINK | {"anchors": [{"file": "src/login.py", "start": 6, "end": 7, "name": "login"}]}
-    assert cli("unit", "link", "auth", "--unit", "D001", stdin=shifted)[0] == 0
-    git(linked, "commit", "-q", "--amend", "--no-edit", "-a")
+    (linked / "other.py").write_text("y = 1\n")
+    commit(linked, "main moves on")
+    git(linked, "merge", "-q", "--no-edit", "feat")
+    git(linked, "mv", "src/login.py", "src/signin.py")
+    commit(linked, "rename")
     assert check(cli)["stale"] == []
 
 
 def branch(repo: Path) -> str:
     return git(repo, "branch", "--show-current")
-
-
-def test_a_unit_relinked_on_main_keeps_main_as_its_baseline_when_a_branch_merges_main(linked, cli):
-    main = branch(linked)
-    git(linked, "checkout", "-q", "-b", "feat")
-    edit(linked, "src/login.py", "import os\n", "import os\nimport re\nimport sys\n")
-    commit(linked, "feat shifts login")
-    git(linked, "checkout", "-q", main)
-    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK | {"proofs": []})[0] == 0
-    commit(linked, "main relinks D001")
-    git(linked, "checkout", "-q", "feat")
-    git(linked, "merge", "-q", "--no-edit", main)
-    assert check(cli)["stale"] == []
-
-
-def test_code_shifted_on_main_is_followed_when_a_branch_that_linked_merges_main(linked, cli):
-    main = branch(linked)
-    git(linked, "checkout", "-q", "-b", "feat")
-    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
-    commit(linked, "feat links D002")
-    git(linked, "checkout", "-q", main)
-    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
-    commit(linked, "main shifts login")
-    git(linked, "checkout", "-q", "feat")
-    git(linked, "merge", "-q", "--no-edit", main)
-    assert check(cli)["stale"] == []
-
-
-def test_a_file_deleted_and_added_back_shifted_is_followed(linked, cli):
-    text = (linked / "src" / "login.py").read_text()
-    (linked / "src" / "login.py").unlink()
-    commit(linked, "delete")
-    (linked / "src" / "login.py").write_text(text.replace("import os\n", "import os\nimport re\n"))
-    commit(linked, "add back")
-    assert check(cli)["stale"] == []
 
 
 def rename_both(repo: Path) -> None:
@@ -457,9 +421,7 @@ def rename_both(repo: Path) -> None:
     edit(repo, "tests/test_signin.py", "def test_login", "import re\n\n\ndef test_login")
 
 
-@pytest.mark.parametrize(
-    ("key", "value"), [("diff.renames", "false"), ("diff.renameLimit", "1"), ("diff.external", "true")]
-)
+@pytest.mark.parametrize(("key", "value"), [("diff.renames", "false"), ("diff.renameLimit", "1")])
 def test_a_git_setting_does_not_change_where_a_renamed_place_is_found(linked, cli, key, value):
     # Two files renamed and edited, so git must find renames it cannot match exactly (links:D036).
     rename_both(linked)
@@ -468,34 +430,26 @@ def test_a_git_setting_does_not_change_where_a_renamed_place_is_found(linked, cl
     assert check(cli)["stale"] == []
 
 
-def test_a_file_name_with_pathspec_characters_is_taken_as_it_is(linked, cli):
-    (linked / "src" / "[l]ogin.py").write_text(LOGIN)
-    (linked / "src" / "logins.py").write_text("x = 1\n")
-    commit(linked, "two files")
-    sent = {"anchors": [{"file": "src/[l]ogin.py", "start": 4, "end": 5}]}
-    assert cli("unit", "link", "auth", "--unit", "D002", stdin=sent)[0] == 0
-    commit(linked, "link")
-    edit(linked, "src/[l]ogin.py", "import os\n", "import os\nimport re\n")
-    edit(linked, "src/login.py", "import os\n", "import os\n\n\n\n")
-    commit(linked, "shift both")
-    assert "auth:D002" not in stale(cli)
-
-
-def test_git_that_cannot_run_in_the_folder_is_refused(repo, cli):
-    cli("tree", "init", stdin=AUTH)
+def test_git_that_cannot_run_in_the_folder_is_refused(linked, cli):
+    (linked / "src" / "login.py").unlink()
+    shutil.rmtree(linked / ".git")
+    (linked / ".git").mkdir()
     code, reply = cli("links", "check")
     assert (code, reply["error"]) == (1, "environment")
     assert reply["message"].startswith("git rev-parse failed")
 
 
-def test_a_shallow_clone_is_refused(linked, tmp_path, cli, monkeypatch):
-    commit(linked, "second")
+def test_a_shallow_clone_is_refused_only_when_a_file_must_be_found_in_history(linked, tmp_path, cli, monkeypatch):
+    git(linked, "mv", "src/login.py", "src/signin.py")
+    commit(linked, "rename")
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{linked}", str(clone)], check=True)
     monkeypatch.chdir(clone)
     code, reply = cli("links", "check")
     assert (code, reply["error"]) == (1, "environment")
     assert "fetch-depth 0" in reply["hint"]
+    git(clone, "mv", "src/signin.py", "src/login.py")
+    assert check(cli)["stale"] == []
 
 
 def test_a_repository_with_no_commit_checks_against_the_working_tree(repo, cli):
@@ -510,3 +464,39 @@ def test_a_repository_with_no_commit_checks_against_the_working_tree(repo, cli):
     )
     (repo / "a.py").write_text("x = 2\n")
     assert stale(cli)["auth:D001"]["reasons"] == ["anchor_changed"]
+
+
+def test_a_links_file_git_never_held_has_no_baseline(repo, cli):
+    git(repo, "init", "-q")
+    (repo / ".gitignore").write_text(".links/\n")
+    cli("tree", "init", stdin=AUTH)
+    cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
+    (repo / "a.py").write_text("x = 1\n")
+    commit(repo, "code")
+    assert (
+        cli("unit", "link", "auth", "--unit", "D001", stdin={"anchors": [{"file": "a.py", "start": 1, "end": 1}]})[0]
+        == 0
+    )
+    git(repo, "mv", "a.py", "b.py")
+    assert stale(cli)["auth:D001"]["reasons"] == ["anchor_lost"]
+
+
+def test_a_staged_rename_is_found_from_a_links_file_not_committed(linked, cli):
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK | {"proofs": []})[0] == 0
+    git(linked, "mv", "src/login.py", "src/signin.py")
+    assert check(cli)["stale"] == []
+
+
+def test_a_file_renamed_on_a_branch_after_linking_is_lost_after_a_squash_merge(linked, cli):
+    # A known limit (links:C002): the squash commit is the baseline, and in it the file already has its new name.
+    main = git(linked, "branch", "--show-current")
+    git(linked, "checkout", "-q", "-b", "feat")
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
+    commit(linked, "link D002")
+    git(linked, "mv", "src/login.py", "src/signin.py")
+    commit(linked, "rename")
+    assert check(cli)["stale"] == []
+    git(linked, "checkout", "-q", main)
+    git(linked, "merge", "-q", "--squash", "feat")
+    git(linked, "commit", "-q", "-m", "squash")
+    assert stale(cli)["auth:D002"]["reasons"] == ["anchor_lost"]

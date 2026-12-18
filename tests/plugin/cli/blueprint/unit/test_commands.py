@@ -967,6 +967,16 @@ def test_lines_are_counted_as_git_counts_them_so_a_lone_cr_ends_no_line(code, cl
     assert "src/login.py has 1 lines" in reply["message"]
 
 
+def test_lines_that_stand_twice_in_their_file_are_refused_until_widened(code, cli):
+    (code / "src" / "login.py").write_text(LOGIN + "\n\ndef logout(user):\n    return check(user)\n")
+    commit_all(code)
+    once = {"anchors": [{"file": "src/login.py", "start": 2, "end": 2}]}
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=once)
+    assert code_ == 1
+    assert "src/login.py lines 2 to 2 also stand at lines 11 to 11" in reply["message"]
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED)[0] == 0
+
+
 @pytest.mark.parametrize("kind", ["anchors", "proofs"])
 def test_a_place_in_a_links_folder_is_refused(code, cli, kind):
     place = {"file": "blueprint/auth/.links/D002.links.json", "start": 1, "end": 2}

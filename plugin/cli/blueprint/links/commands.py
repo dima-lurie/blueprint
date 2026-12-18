@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
@@ -6,7 +7,6 @@ from blueprint.cli.command import Command
 from blueprint.cli.reply import Partial
 from blueprint.links import history
 from blueprint.links import store as links
-from blueprint.links.history import Cache
 from blueprint.links.model import LinksFile, UnitState
 from blueprint.links.stale import stale_unit
 from blueprint.record import state as states
@@ -14,7 +14,6 @@ from blueprint.record import store as records
 from blueprint.record.model import RecordFile
 from blueprint.shared import repo
 from blueprint.tree import store as tree
-from blueprint.tree.store import RECORDS_FOLDER
 from blueprint.unit.store import Repair, by_hand_fix, read_units, revise_fix, unit_file, unit_numbers
 
 CHECK = Usage("blueprint links check")
@@ -39,7 +38,6 @@ def check(args: list[str]) -> dict[str, object] | Partial:
     faulty_links: dict[str, object] = {}
     with repo.file_errors_refused():
         found = the_records(root)
-        history.check_full_history(root)
         for short_name, folder in found.items():
             numbers = unit_numbers(folder)
             units = read_units(folder, numbers)
@@ -67,14 +65,10 @@ def check(args: list[str]) -> dict[str, object] | Partial:
                 else:
                     path = links.links_file(folder, number).relative_to(root).as_posix()
                     linked[f"{short_name}:{number}"] = (unit_links, path)
-        # A links file git does not hold as it is was written from the working tree, which is then its baseline
-        # (links:D035); a committed one's is the commit that last wrote it, asked for only when a place moved.
-        uncommitted = set(repo.uncommitted(root, [root / RECORDS_FOLDER]))
-        git_cache = Cache(root)
+        changes = cache(lambda base: history.changes(root, base))
         stale = []
         for name, (kept, path) in linked.items():
-            baseline = cache(lambda path=path: None if path in uncommitted else history.last_written(root, path))
-            shown = stale_unit(root, git_cache, baseline, name, kept, ids, set(faulty))
+            shown = stale_unit(root, renamer(root, path, changes), name, kept, ids, set(faulty))
             if shown is not None:
                 stale.append(shown)
         stale_count = dict.fromkeys(found, 0)
@@ -84,6 +78,19 @@ def check(args: list[str]) -> dict[str, object] | Partial:
     fields: dict[str, object] = {"stale": stale, "planned": sorted(planned), "records": spread}
     cause = {key: value for key, value in (("faulty", faulty), ("faulty_links", faulty_links)) if value}
     return Partial(fields | cause, hint(faulty, bool(faulty_links))) if cause else fields
+
+
+def renamer(
+    root: Path, links_path: str, changes: Callable[[str], dict[str, str | None]]
+) -> Callable[[str], str | None]:
+    # The name git gives a file of the unit's now, from the commit that last wrote its links file (links:D008); None
+    # when it was deleted, or there is no such commit to tell from.
+    def renamed(file: str) -> str | None:
+        history.check_full_history(root)
+        base = history.last_written(root, links_path)
+        return None if base is None else changes(base).get(file)
+
+    return renamed
 
 
 def hint(faulty: dict[str, dict[str, object]], links_faulty: bool) -> str:
