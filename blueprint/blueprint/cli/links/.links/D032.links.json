@@ -4,14 +4,14 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 76,
-      "end": 76,
-      "fingerprint": "dbcd6602f488d214"
+      "start": 107,
+      "end": 107,
+      "fingerprint": "98bc4a51da02aaa8"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 150,
-      "end": 156,
+      "start": 120,
+      "end": 126,
       "name": "read",
       "fingerprint": "656ceacc338e8129"
     }
@@ -33,10 +33,10 @@
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 249,
-      "end": 257,
+      "start": 376,
+      "end": 387,
       "name": "test_a_repository_with_no_commit_checks_against_the_working_tree",
-      "fingerprint": "34cc1a1efb060087"
+      "fingerprint": "4cac742c0b8c40f3"
     }
   ],
   "references": {

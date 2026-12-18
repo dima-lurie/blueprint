@@ -1,0 +1,23 @@
+{
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/links/history.py",
+      "start": 67,
+      "end": 84,
+      "name": "last_written",
+      "fingerprint": "b4763dc9cdd80ab5"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 295,
+      "end": 309,
+      "name": "test_a_unit_relinked_in_a_merge_has_the_merge_as_its_baseline",
+      "fingerprint": "101f471304140164"
+    }
+  ],
+  "references": {}
+}

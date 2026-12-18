@@ -4,16 +4,16 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 87,
-      "end": 88,
-      "fingerprint": "16a5488bfe87a0e9"
+      "start": 93,
+      "end": 94,
+      "fingerprint": "13abb6aa3d4c7693"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 92,
-      "end": 102,
+      "start": 102,
+      "end": 112,
       "name": "unit_id",
-      "fingerprint": "24e89cfd74799034"
+      "fingerprint": "e93ec2cc782eb4fb"
     }
   ],
   "proofs": [
@@ -23,6 +23,13 @@
       "end": 184,
       "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
       "fingerprint": "bebf535145f897c5"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 258,
+      "end": 263,
+      "name": "test_a_cited_unit_that_is_gone_counts_as_revised",
+      "fingerprint": "e381a6ca131ac6de"
     }
   ],
   "references": {}

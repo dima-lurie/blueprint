@@ -4,8 +4,8 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 49,
-      "end": 57,
+      "start": 52,
+      "end": 60,
       "name": "check_full_history",
       "fingerprint": "2e109c4d9acb2798"
     }
@@ -13,8 +13,8 @@
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 239,
-      "end": 246,
+      "start": 366,
+      "end": 373,
       "name": "test_a_shallow_clone_is_refused",
       "fingerprint": "17c95c4ab351efd6"
     }

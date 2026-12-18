@@ -1,0 +1,7 @@
+{
+  "id": "D038.01",
+  "title": "A merge that changes a links file is its baseline",
+  "statement": "The commit that last wrote a links file counts a merge that leaves the file unlike its first parent's, as when a unit is linked again while main is merged into a branch.",
+  "why": "git lists no files for a merge unless asked, so a unit relinked in a merge would be measured from an older commit and read as stale. This was delegated (U4).",
+  "of": "D008"
+}

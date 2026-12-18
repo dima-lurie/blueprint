@@ -4,17 +4,16 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 21,
-      "end": 21,
-      "name": "LINKS_FILES",
-      "fingerprint": "68101098e39d7351"
+      "start": 107,
+      "end": 107,
+      "fingerprint": "98bc4a51da02aaa8"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 64,
-      "end": 80,
+      "start": 67,
+      "end": 84,
       "name": "last_written",
-      "fingerprint": "1027561472a87e32"
+      "fingerprint": "b4763dc9cdd80ab5"
     }
   ],
   "proofs": [

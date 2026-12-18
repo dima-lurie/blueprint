@@ -1,7 +1,7 @@
 {
   "id": "D033.01",
-  "title": "The stale check runs git with settings of its own",
-  "statement": "The stale check reads hunks with the Myers diff and no context, finds renames with no practical limit on how many, and turns off external diffs, text conversion, relative paths and quoted names, whatever the git configuration says.",
-  "why": "It answers the same on any machine for the same commit only when no user setting changes the diff it reads. This was delegated (U4).",
+  "title": "The stale check follows lines with git blame, under settings of its own",
+  "statement": "The stale check asks git blame where each line of the baseline is now, and git diff which files were renamed or deleted. It fixes the settings that would change their answer: the Myers diff, the indent heuristic, no ignored revisions, renames found with no practical limit, and paths taken literally.",
+  "why": "git already follows lines through edits, renames and merges, so the check uses it rather than a diff of its own, and it answers the same on any machine for the same commit only when no user setting changes what git says. The user's decision to align on git, #440.",
   "of": "D006"
 }

@@ -1,7 +1,7 @@
 {
   "id": "D037.01",
   "title": "links check also returns the planned units and each record's spread",
-  "statement": "Beside stale, `links check` returns planned, every planned unit, and records, each record's state, its units' states and how many are stale. A stale unit is its answer, in an ok reply; a links file it cannot read makes the reply partial and the unit unchecked.",
-  "why": "The merge gate counts stale units from the reply and lets the planned ones through ([[lifecycle:D009]]), so a stale unit is no failure of the command itself. This was delegated (U4).",
+  "statement": "Beside stale, `links check` returns planned, every planned unit, and records, each record's state, its units' states and how many are stale. A stale unit is its answer, in an ok reply; a links or unit file it cannot read makes the reply partial, named in faulty_links or faulty.",
+  "why": "The merge gate counts stale units from the reply and lets the planned ones through ([[lifecycle:D009]]), so a stale unit is no failure of the command itself. A cited unit that cannot be read is faulty, not revised. This was delegated (U4).",
   "topic": "interface"
 }

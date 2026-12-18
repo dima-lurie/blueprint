@@ -4,17 +4,17 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 98,
-      "end": 120,
+      "start": 128,
+      "end": 150,
       "name": "stale_unit",
       "fingerprint": "cda03e2a55a77b2f"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 73,
-      "end": 89,
+      "start": 77,
+      "end": 99,
       "name": "Verdict",
-      "fingerprint": "13b6ca617800975a"
+      "fingerprint": "7a800841bb0c70f5"
     }
   ],
   "proofs": [

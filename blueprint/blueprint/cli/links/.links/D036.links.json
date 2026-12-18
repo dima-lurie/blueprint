@@ -4,8 +4,8 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 98,
-      "end": 120,
+      "start": 128,
+      "end": 150,
       "name": "stale_unit",
       "fingerprint": "cda03e2a55a77b2f"
     },
