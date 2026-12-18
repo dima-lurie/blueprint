@@ -1,7 +1,6 @@
 import json
 import shutil
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -96,7 +95,7 @@ def test_an_edited_anchor_makes_its_unit_stale(linked, cli):
             "end": 5,
             "name": "login",
             "state": "changed",
-            "now": {"file": "src/login.py", "start": 4, "end": 5},
+            "now": None,
         }
     ]
     assert check(cli)["records"]["auth"]["stale"] == 1
@@ -107,15 +106,35 @@ def test_whitespace_and_a_final_newline_count_as_a_change(linked, cli):
     assert stale(cli)["auth:D001"]["reasons"] == ["proof_changed"]
 
 
-@pytest.mark.parametrize("text", [None, "import os\n"])
-def test_a_deleted_file_or_one_cut_short_loses_the_anchor(linked, cli, text):
-    if text is None:
-        (linked / "src" / "login.py").unlink()
-    else:
-        (linked / "src" / "login.py").write_text(text)
-    unit = stale(cli)["auth:D001"]
-    assert unit["reasons"] == ["anchor_lost"]
-    assert unit["places"][0]["state"] == "lost"
+def test_an_anchor_moved_within_its_file_is_found_there(linked, cli):
+    edit(linked, "src/login.py", "def login(user):\n    return check(user)\n\n\n", "")
+    (linked / "src" / "login.py").write_text(
+        (linked / "src" / "login.py").read_text() + "\n\ndef login(user):\n    return check(user)\n"
+    )
+    assert check(cli)["stale"] == []
+
+
+def test_lines_found_twice_are_taken_where_they_were_nearest(linked, cli):
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
+    path = linked / "src" / "login.py"
+    path.write_text(path.read_text() + "\n\ndef login(user):\n    return check(user)\n")
+    edit(linked, "tests/test_login.py", "'ann'", "'bob'")
+    anchor = stale(cli)["auth:D001"]["places"][0]
+    assert anchor["now"] == {"file": "src/login.py", "start": 5, "end": 6}
+
+
+def test_a_unit_shifted_in_the_commit_that_wrote_its_links_file_is_found_after_a_squash_merge(linked, cli):
+    # A squash merge lands the links file with code a later commit of its branch moved (links:D006).
+    main = branch(linked)
+    git(linked, "checkout", "-q", "-b", "feat")
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
+    commit(linked, "link D002")
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
+    commit(linked, "shift login")
+    git(linked, "checkout", "-q", main)
+    git(linked, "merge", "-q", "--squash", "feat")
+    git(linked, "commit", "-q", "-m", "squash")
+    assert check(cli)["stale"] == []
 
 
 def test_a_deleted_test_loses_the_proof(linked, cli):
@@ -291,7 +310,7 @@ def test_code_edited_only_above_or_below_an_anchor_leaves_its_unit_intact(linked
     assert check(cli)["stale"] == []
 
 
-def test_an_edited_anchor_is_followed_and_makes_its_unit_stale(linked, cli):
+def test_an_anchor_edited_after_it_moved_makes_its_unit_stale(linked, cli):
     edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
     commit(linked, "shift")
     edit(linked, "src/login.py", "return check(user)", "return check(user) and user")
@@ -308,7 +327,7 @@ def test_an_edited_anchor_is_followed_and_makes_its_unit_stale(linked, cli):
             "end": 5,
             "name": "login",
             "state": "changed",
-            "now": {"file": "src/login.py", "start": 5, "end": 6},
+            "now": None,
         }
     ]
     assert check(cli)["records"]["auth"]["stale"] == 1
@@ -328,22 +347,16 @@ def test_a_renamed_and_shifted_anchor_is_followed(linked, cli):
     edit(linked, "src/signin.py", "return check(user)", "return None")
     unit = stale(cli)["auth:D001"]
     assert unit["reasons"] == ["anchor_changed"]
-    assert unit["places"][0]["now"] == {"file": "src/signin.py", "start": 5, "end": 6}
+    assert (unit["places"][0]["state"], unit["places"][0]["now"]) == ("changed", None)
 
 
-@pytest.mark.parametrize(
-    "remove",
-    [
-        lambda repo: (repo / "src" / "login.py").unlink(),
-        lambda repo: edit(repo, "src/login.py", "def login(user):\n    return check(user)\n", ""),
-    ],
-)
-def test_a_deleted_file_or_removed_lines_lose_the_anchor(linked, cli, remove):
-    remove(linked)
+def test_a_deleted_file_loses_the_anchor_and_removed_lines_change_it(linked, cli):
+    edit(linked, "src/login.py", "def login(user):\n    return check(user)\n", "")
+    assert stale(cli)["auth:D001"]["reasons"] == ["anchor_changed"]
+    (linked / "src" / "login.py").unlink()
     unit = stale(cli)["auth:D001"]
     assert unit["reasons"] == ["anchor_lost"]
-    assert unit["places"][0]["state"] == "lost"
-    assert unit["places"][0]["now"] is None
+    assert (unit["places"][0]["state"], unit["places"][0]["now"]) == ("lost", None)
 
 
 def test_a_links_file_not_committed_is_checked_against_the_working_tree(linked, cli):
@@ -368,9 +381,9 @@ def test_a_shifted_place_of_a_stale_unit_is_listed_with_its_new_lines(linked, cl
     edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
     edit(linked, "tests/test_login.py", "'ann'", "'bob'")
     places = stale(cli)["auth:D001"]["places"]
-    assert [(place["kind"], place["state"], place["now"]["start"]) for place in places] == [
-        ("anchor", "shifted", 5),
-        ("proof", "changed", 1),
+    assert [(place["kind"], place["state"], place["now"]) for place in places] == [
+        ("anchor", "shifted", {"file": "src/login.py", "start": 5, "end": 6}),
+        ("proof", "changed", None),
     ]
 
 
@@ -437,99 +450,21 @@ def test_a_file_deleted_and_added_back_shifted_is_followed(linked, cli):
     assert check(cli)["stale"] == []
 
 
-def shift(repo: Path, cli) -> None:
-    edit(repo, "src/login.py", "import os\n", "import os\nimport re\n")
-
-
-def edit_around(repo: Path, cli) -> None:
-    # Edits close above and below the anchor, which one hunk would join if git kept the lines between.
-    edit(repo, "src/login.py", "import os\n", "import sys\nimport re\n")
-    edit(repo, "src/login.py", "return True", "return False")
-
-
-def rename_both(repo: Path, cli) -> None:
+def rename_both(repo: Path) -> None:
     git(repo, "mv", "src/login.py", "src/signin.py")
     git(repo, "mv", "tests/test_login.py", "tests/test_signin.py")
     edit(repo, "src/signin.py", "import os\n", "import os\nimport re\n")
     edit(repo, "tests/test_signin.py", "def test_login", "import re\n\n\ndef test_login")
 
 
-def crlf(repo: Path, cli) -> None:
-    path = repo / "src" / "login.py"
-    path.write_bytes(path.read_bytes().replace(b"import os\n", b"import os\nimport re\n").replace(b"\n", b"\r\n"))
-
-
-def comments(repo: Path, cli) -> None:
-    (repo / ".gitattributes").write_text("*.py diff=strip\n")
-    edit(repo, "src/login.py", "import os\n", "import os\n# a\n# b\n")
-
-
-def binary(repo: Path, cli) -> None:
-    (repo / ".gitattributes").write_text("*.py binary\n")
-    shift(repo, cli)
-
-
-def equal_lines(before: str, after: str) -> Callable[[Path, Callable], None]:
-    # An insertion among equal lines that git can place in more than one way, so the anchor on lines 6 to 7 reads
-    # as changed or not by where it is put: the fixed settings make it always the same place.
-    def change(repo: Path, cli) -> None:
-        (repo / "src" / "x.py").write_text(before)
-        commit(repo, "x")
-        sent = {"anchors": [{"file": "src/x.py", "start": 6, "end": 7}]}
-        assert cli("unit", "link", "auth", "--unit", "D002", stdin=sent)[0] == 0
-        commit(repo, "link x")
-        (repo / "src" / "x.py").write_text(after)
-
-    return change
-
-
-# Where the indent heuristic, and where the algorithm, decides where git puts the inserted line.
-BY_INDENT = equal_lines("def f():\n}\n\ndef f():\n\n}\n\n    pass\n", "def f():\n}\n\ndef f():\n\n}\n}\n\n    pass\n")
-BY_ALGORITHM = equal_lines(
-    "def f():\n    pass\ndef f():\nx = 1\nx = 1\nx = 1\n\n    pass\n",
-    "def f():\n    pass\ndef f():\nx = 1\nx = 1\nx = 1\nx = 1\n\n\n    pass\n",
-)
-
-
 @pytest.mark.parametrize(
-    ("change", "key", "value", "expected"),
-    [
-        (edit_around, "diff.interHunkContext", "10", []),
-        (rename_both, "diff.renames", "false", []),
-        (rename_both, "diff.renameLimit", "1", []),
-        (shift, "diff.external", "true", []),
-        (shift, "color.ui", "always", []),
-        (shift, "diff.noprefix", "true", []),
-        (crlf, "core.autocrlf", "false", []),
-        (crlf, "core.autocrlf", "input", []),
-        (comments, "diff.strip.textconv", "grep -v '^#'", []),
-        (binary, "core.autocrlf", "false", []),
-        (BY_INDENT, "diff.indentHeuristic", "false", []),
-        (BY_ALGORITHM, "diff.algorithm", "histogram", ["auth:D002"]),
-    ],
+    ("key", "value"), [("diff.renames", "false"), ("diff.renameLimit", "1"), ("diff.external", "true")]
 )
-def test_a_git_setting_does_not_change_the_answer(linked, cli, change, key, value, expected):
-    commit(linked, "base")
-    change(linked, cli)
-    commit(linked, "change")
-    assert sorted(stale(cli)) == expected
+def test_a_git_setting_does_not_change_where_a_renamed_place_is_found(linked, cli, key, value):
+    # Two files renamed and edited, so git must find renames it cannot match exactly (links:D036).
+    rename_both(linked)
+    commit(linked, "rename both")
     git(linked, "config", key, value)
-    assert sorted(stale(cli)) == expected
-
-
-@pytest.mark.parametrize(
-    ("variable", "value"),
-    [
-        ("GIT_GLOB_PATHSPECS", "1"),
-        ("GIT_ICASE_PATHSPECS", "1"),
-        ("GIT_NOGLOB_PATHSPECS", "1"),
-        ("GIT_DIFF_OPTS", "--unified=5"),
-    ],
-)
-def test_a_git_variable_does_not_change_the_answer(linked, cli, monkeypatch, variable, value):
-    shift(linked, cli)
-    commit(linked, "shift")
-    monkeypatch.setenv(variable, value)
     assert check(cli)["stale"] == []
 
 

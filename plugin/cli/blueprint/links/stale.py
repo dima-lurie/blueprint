@@ -2,7 +2,6 @@ from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 
-from blueprint.links import history
 from blueprint.links.code import fingerprint, lines_of
 from blueprint.links.history import Cache
 from blueprint.links.model import LinksFile, Place
@@ -40,27 +39,37 @@ def content_of(root: Path, file: str) -> list[bytes] | None:
 def place_state(
     root: Path, cache: Cache, baseline: Callable[[], str | None], place: Place
 ) -> tuple[PlaceState, tuple[str, int, int] | None] | None:
-    # What became of a place, and where it is now; None when its lines are where they were, as they were. Only a
-    # place that is not is followed from its baseline (links:D006), so a unit whose code did not move asks git
-    # nothing.
+    # What became of a place, and where it is now; None when its lines are where they were, as they were. A place
+    # that is not is looked for by its fingerprint in its file, under the name git gives it since the baseline
+    # (links:D006), so lines that only moved are found whichever commit moved them.
     file, start, end = place.key
     content = content_of(root, file)
     if content is not None and end <= len(content) and fingerprint(content[start - 1 : end]) == place.fingerprint:
         return None
     base = baseline()
-    now_file, lines = file, (start, end)
-    if base is not None and file in (changed := cache.changes(base)):
-        now = changed[file]
-        if now is None:
-            return PlaceState.LOST, None
-        now_file = now
-        lines = history.follow(start, end, cache.hunks(base, file, now_file))
-        content = content_of(root, now_file)
-    if lines is None or content is None or lines[1] > len(content):
+    now_file = cache.changes(base).get(file, file) if base is not None else file
+    content = content_of(root, now_file) if now_file is not None else None
+    if now_file is None or content is None:
         return PlaceState.LOST, None
-    if fingerprint(content[lines[0] - 1 : lines[1]]) != place.fingerprint:
-        return PlaceState.CHANGED, (now_file, *lines)
-    return (PlaceState.MOVED if now_file != file else PlaceState.SHIFTED), (now_file, *lines)
+    found = found_in(content, place)
+    if found is None:
+        return PlaceState.CHANGED, None
+    return (PlaceState.MOVED if now_file != file else PlaceState.SHIFTED), (now_file, *found)
+
+
+def found_in(content: list[bytes], place: Place) -> tuple[int, int] | None:
+    # The range of the place's length whose lines have its fingerprint; the nearest to where it was when there are
+    # several.
+    size = place.end - place.start + 1
+    starts = [
+        first
+        for first in range(1, len(content) - size + 2)
+        if fingerprint(content[first - 1 : first - 1 + size]) == place.fingerprint
+    ]
+    if not starts:
+        return None
+    first = min(starts, key=lambda candidate: (abs(candidate - place.start), candidate))
+    return first, first + size - 1
 
 
 def stale_unit(
