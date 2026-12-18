@@ -5,14 +5,14 @@
     {
       "file": "plugin/cli/blueprint/links/commands.py",
       "start": 31,
-      "end": 80,
+      "end": 81,
       "name": "check",
-      "fingerprint": "ec6ed764fb27748e"
+      "fingerprint": "2ea090ac6909258e"
     },
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 124,
-      "end": 132,
+      "start": 146,
+      "end": 154,
       "name": "COMMANDS",
       "fingerprint": "4f959cff2e75f8ad"
     }
