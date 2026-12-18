@@ -488,7 +488,7 @@ def test_a_staged_rename_is_found_from_a_links_file_not_committed(linked, cli):
 
 
 def test_a_file_renamed_on_a_branch_after_linking_is_lost_after_a_squash_merge(linked, cli):
-    # A known limit (links:C002): the squash commit is the baseline, and in it the file already has its new name.
+    # A known limit (links:C003): the squash commit is the baseline, and in it the file already has its new name.
     main = git(linked, "branch", "--show-current")
     git(linked, "checkout", "-q", "-b", "feat")
     assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0

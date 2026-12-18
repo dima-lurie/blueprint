@@ -4,10 +4,10 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 75,
-      "end": 116,
+      "start": 73,
+      "end": 113,
       "name": "stale_unit",
-      "fingerprint": "fc66a55172dbac5c"
+      "fingerprint": "c232dd3db346fea4"
     }
   ],
   "proofs": [

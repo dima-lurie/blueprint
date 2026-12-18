@@ -4,17 +4,17 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 16,
-      "end": 21,
+      "start": 15,
+      "end": 20,
       "name": "PlaceState",
       "fingerprint": "5d90f5a73cb9c24f"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 39,
-      "end": 57,
+      "start": 38,
+      "end": 55,
       "name": "place_state",
-      "fingerprint": "7b909eedb67e039f"
+      "fingerprint": "45fefa03f543f953"
     }
   ],
   "proofs": [
