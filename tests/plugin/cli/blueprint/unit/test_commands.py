@@ -949,6 +949,33 @@ def test_a_fingerprint_reads_crlf_line_endings_as_lf(code, cli):
     assert reply["links"]["anchors"][0]["fingerprint"] == first
 
 
+def test_a_final_newline_added_or_dropped_gives_another_fingerprint(code, cli):
+    last = {"anchors": [{"file": "src/login.py", "start": 6, "end": 7}]}
+    first = cli("unit", "link", "auth", "--unit", "D001", stdin=last)[1]["links"]["anchors"][0]["fingerprint"]
+    (code / "src" / "login.py").write_text(LOGIN.removesuffix("\n"))
+    _, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=last)
+    assert reply["links"]["anchors"][0]["fingerprint"] != first
+
+
+def test_lines_are_counted_as_git_counts_them_so_a_lone_cr_ends_no_line(code, cli):
+    (code / "src" / "login.py").write_bytes(b"a = 1\rb = 2\r")
+    commit_all(code)
+    code_, reply = cli(
+        "unit", "link", "auth", "--unit", "D001", stdin={"anchors": [{"file": "src/login.py", "start": 2, "end": 2}]}
+    )
+    assert code_ == 1
+    assert "src/login.py has 1 lines" in reply["message"]
+
+
+@pytest.mark.parametrize("kind", ["anchors", "proofs"])
+def test_a_place_in_a_links_folder_is_refused(code, cli, kind):
+    place = {"file": "blueprint/auth/.links/D002.links.json", "start": 1, "end": 2}
+    code_, reply = cli("unit", "link", "auth", "--unit", "D001", stdin=ANCHORED | {kind: [place]})
+    assert code_ == 1
+    assert f"{kind}.0: blueprint/auth/.links/D002.links.json is in a .links folder" in reply["message"]
+    assert "outside a .links folder" in reply["hint"]
+
+
 @pytest.mark.parametrize(
     ("place", "problem"),
     [

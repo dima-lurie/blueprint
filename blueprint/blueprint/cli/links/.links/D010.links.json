@@ -4,10 +4,10 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 62,
-      "end": 68,
+      "start": 73,
+      "end": 79,
       "name": "taken",
-      "fingerprint": "4a5908908a0c5ff3"
+      "fingerprint": "c14c89cf10ca8234"
     },
     {
       "file": "plugin/cli/blueprint/links/model.py",
