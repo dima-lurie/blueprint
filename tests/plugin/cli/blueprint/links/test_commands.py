@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -94,7 +95,6 @@ def test_an_edited_anchor_makes_its_unit_stale(linked, cli):
             "end": 5,
             "name": "login",
             "state": "changed",
-            "now": {"file": "src/login.py", "start": 4, "end": 5},
         }
     ]
     assert check(cli)["records"]["auth"]["stale"] == 1
@@ -105,7 +105,7 @@ def test_whitespace_and_a_final_newline_count_as_a_change(linked, cli):
     assert stale(cli)["auth:D001"]["reasons"] == ["proof_changed"]
 
 
-@pytest.mark.parametrize("text", [None, "import os\n"])
+@pytest.mark.parametrize("text", [None, "import os\n", "import os\n\n\ndef login(user):\n"])
 def test_a_deleted_file_or_one_cut_short_loses_the_anchor(linked, cli, text):
     if text is None:
         (linked / "src" / "login.py").unlink()
@@ -114,7 +114,6 @@ def test_a_deleted_file_or_one_cut_short_loses_the_anchor(linked, cli, text):
     unit = stale(cli)["auth:D001"]
     assert unit["reasons"] == ["anchor_lost"]
     assert unit["places"][0]["state"] == "lost"
-    assert unit["places"][0]["now"] is None
 
 
 def test_a_deleted_test_loses_the_proof(linked, cli):
@@ -148,8 +147,10 @@ def test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair(linked
     assert reply["status"] == "partial"
     assert set(reply["faulty_links"]) == {"auth:D002"}
     assert reply["faulty_links"]["auth:D002"]["file"] == "blueprint/auth/.links/D002.links.json"
-    assert "`blueprint unit link auth --unit D002` writes it anew" in reply["hint"]
-    assert reply["planned"] == []
+    assert "`blueprint unit link <short_name> --unit <number>` writes it anew" in reply["hint"]
+    # Counted as planned, as the record's state counts it.
+    assert reply["planned"] == ["auth:D002"]
+    assert reply["records"]["auth"]["unit_states"]["planned"] == 1
 
 
 def test_a_systems_spread_comes_from_its_components(linked, cli):
@@ -172,7 +173,7 @@ def test_a_unit_file_that_cannot_be_read_makes_the_reply_partial_and_is_still_ch
     assert reply["status"] == "partial"
     assert reply["faulty"]["auth:D001"]["file"] == "blueprint/auth/D001.json"
     assert reply["faulty"]["auth:D001"]["repair"] == "by_hand"
-    assert "auth:D001" in reply["hint"]
+    assert "A unit in `faulty` with repair `by_hand`" in reply["hint"]
     assert [unit["reasons"] for unit in reply["stale"]] == [["anchor_changed"]]
 
 
@@ -209,6 +210,64 @@ def test_two_records_with_one_short_name_are_refused(linked, cli):
     (copy / "record.json").write_text((linked / "blueprint" / "auth" / "record.json").read_text())
     code, reply = cli("links", "check")
     assert (code, reply["error"]) == (1, "conflict")
+
+
+def test_an_older_revision_of_the_unit_also_makes_it_stale(linked, cli):
+    path = links_file(linked, "D001")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"revision": 3}))
+    assert stale(cli)["auth:D001"]["revision"] == {"kept": 3, "now": 1}
+
+
+def test_a_stale_verified_unit_keeps_its_state(linked, cli):
+    path = links_file(linked, "D001")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"state": "verified"}))
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    assert stale(cli)["auth:D001"]["state"] == "verified"
+
+
+def test_a_unit_cited_in_another_record_is_found_there_and_one_whose_record_is_gone_counts_as_revised(linked, cli):
+    record = linked / "blueprint" / "auth" / "record.json"
+    record.write_text(json.dumps(json.loads(record.read_text()) | {"types": ["system", "code"]}))
+    for short_name in ("billing", "pay"):
+        cli("record", "create", "--under", "auth", stdin=AUTH | {"name": short_name, "short_name": short_name})
+    cli("unit", "create", "pay", "--kind", "D", stdin=UNIT)
+    cli("unit", "create", "billing", "--kind", "D", stdin=UNIT | {"statement": "As [[pay:D001]] says."})
+    assert cli("unit", "link", "billing", "--unit", "D001", stdin=LINK)[0] == 0
+    assert check(cli)["stale"] == []
+    shutil.rmtree(linked / "blueprint" / "auth" / "pay")
+    assert stale(cli)["billing:D001"]["cited"] == [{"unit": "pay:D001", "kept": "D001.01", "now": None}]
+
+
+@pytest.mark.parametrize(
+    ("text", "repair"),
+    [("[" * 200000, "by_hand"), (json.dumps({"id": "D009.05", "title": "x", "statement": "x", "why": "x"}), "by_hand")],
+)
+def test_a_unit_file_that_holds_no_id_of_its_own_is_faulty_and_never_revised(linked, cli, text, repair):
+    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"statement": "As [[D002]] says."})[0] == 0
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
+    unit_file(linked, "D002").write_text(text)
+    unit_file(linked, "D001").write_text(text.replace("D009", "D007"))
+    code, reply = cli("links", "check")
+    assert (code, reply["status"], reply["stale"]) == (0, "partial", [])
+    assert {name: found["repair"] for name, found in reply["faulty"].items()} == {
+        "auth:D001": repair,
+        "auth:D002": repair,
+    }
+
+
+def test_a_unit_whose_fields_are_wrong_is_faulty_with_revise_as_its_repair(linked, cli):
+    path = unit_file(linked, "D002")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"title": ""}))
+    reply = check(cli)
+    assert reply["faulty"]["auth:D002"]["repair"] == "revise"
+    assert "A unit in `faulty` with repair `revise`" in reply["hint"]
+
+
+def test_a_symlink_in_place_of_an_anchored_file_loses_the_anchor(linked, cli):
+    (linked / "src" / "copy.py").write_text(LOGIN)
+    (linked / "src" / "login.py").unlink()
+    (linked / "src" / "login.py").symlink_to("copy.py")
+    assert stale(cli)["auth:D001"]["reasons"] == ["anchor_lost"]
 
 
 def test_an_extra_argument_is_refused(linked, cli):
