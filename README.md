@@ -53,7 +53,7 @@ Needs macOS or Linux, [uv](https://docs.astral.sh/uv/) and git. Built for [Claud
 | `blueprint unit create` | A new unit in a record, its number filled in. |
 | `blueprint unit revise` | A unit overwritten, its id kept. |
 | `blueprint unit link` | A unit tied to the lines of code and tests that carry it out, checked and fingerprinted. |
-| `blueprint links check` | Every unit whose code, tests or cited units changed since it was linked, and why. |
+| `blueprint links check` | Every unit whose code, tests or cited units changed since it was linked, why, and the commit that did it. |
 | `blueprint unit remove` | Units no longer wanted, deleted in one call. |
 | `blueprint record show` | A record, as JSON or as text. |
 | `blueprint record validate` | What is wrong, in one record or in all of them. |

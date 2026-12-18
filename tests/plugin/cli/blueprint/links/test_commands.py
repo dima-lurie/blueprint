@@ -500,3 +500,36 @@ def test_a_file_renamed_on_a_branch_after_linking_is_lost_after_a_squash_merge(l
     git(linked, "merge", "-q", "--squash", "feat")
     git(linked, "commit", "-q", "-m", "squash")
     assert stale(cli)["auth:D002"]["reasons"] == ["anchor_lost"]
+
+
+def test_a_stale_unit_names_its_baseline_and_none_of_its_files_when_the_change_is_committed(linked, cli):
+    link = git(linked, "rev-parse", "HEAD")
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    commit(linked, "change login")
+    unit = stale(cli)["auth:D001"]
+    assert (unit["baseline"], unit["uncommitted"]) == (link, [])
+    log = git(linked, "log", "--format=%s", f"{unit['baseline']}..HEAD", "--", "src/login.py")
+    assert log == "change login"
+
+
+def test_a_stale_unit_names_its_files_with_a_change_not_committed_yet(linked, cli):
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    (linked / "tests" / "test_login.py").unlink()
+    assert stale(cli)["auth:D001"]["uncommitted"] == ["src/login.py", "tests/test_login.py"]
+
+
+def test_a_unit_whose_links_file_is_not_committed_names_the_commit_that_last_wrote_it(linked, cli):
+    planned = git(linked, "rev-list", "-1", "HEAD", "--", "blueprint/auth/.links/D002.links.json")
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    unit = stale(cli)["auth:D002"]
+    assert unit["baseline"] == planned
+    assert "blueprint/auth/.links/D002.links.json" not in unit["uncommitted"]
+
+
+def test_a_cited_unit_revised_but_not_committed_is_named_by_its_file(linked, cli):
+    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"statement": "As [[D002]] says."})[0] == 0
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
+    commit(linked, "cite D002")
+    revised(linked, "D002")
+    assert stale(cli)["auth:D001"]["uncommitted"] == ["blueprint/auth/D002.json"]

@@ -67,10 +67,11 @@ def check(args: list[str]) -> dict[str, object] | Partial:
                     linked[f"{short_name}:{number}"] = (unit_links, path)
         changes = cache(lambda base: history.changes(root, base))
         stale = []
+        dirty = cache(lambda: history.dirty(root))
         for name, (kept, path) in linked.items():
             shown = stale_unit(root, renamer(root, path, changes), name, kept, ids, set(faulty))
             if shown is not None:
-                stale.append(shown)
+                stale.append(shown | since(root, found, shown, kept, history.last_written(root, path), dirty()))
         stale_count = dict.fromkeys(found, 0)
         for shown in stale:
             stale_count[str(shown["unit"]).partition(":")[0]] += 1
@@ -78,6 +79,27 @@ def check(args: list[str]) -> dict[str, object] | Partial:
     fields: dict[str, object] = {"stale": stale, "planned": sorted(planned), "records": spread}
     cause = {key: value for key, value in (("faulty", faulty), ("faulty_links", faulty_links)) if value}
     return Partial(fields | cause, hint(faulty, bool(faulty_links))) if cause else fields
+
+
+def since(
+    root: Path,
+    found: dict[str, Path],
+    shown: dict[str, object],
+    kept: LinksFile,
+    baseline: str | None,
+    dirty: set[str],
+) -> dict[str, object]:
+    # Where to look for what made the unit stale (links:D021): its baseline, from which `git log` names the commits,
+    # and those of its files the working tree or the index has otherwise than HEAD, for a change not committed yet.
+    files = {place.file for place in [*kept.anchors, *kept.proofs]}
+    places = shown["places"]
+    if isinstance(places, list):
+        files |= {now["file"] for place in places if isinstance(now := place["now"], dict)}
+    for name in [str(shown["unit"]), *kept.references]:
+        short_name, _, number = name.partition(":")
+        if short_name in found:
+            files.add(unit_file(found[short_name], number).relative_to(root).as_posix())
+    return {"baseline": baseline, "uncommitted": sorted(files & dirty)}
 
 
 def renamer(

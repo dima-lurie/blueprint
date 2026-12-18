@@ -60,3 +60,19 @@ def changes(root: Path, base: str) -> dict[str, str | None]:
             found[fields[index + 1]] = None if status[0] == "D" else fields[index + 1]
             index += 2
     return found
+
+
+def dirty(root: Path) -> set[str]:
+    # Every file the working tree or the index has otherwise than HEAD: changed, staged, deleted or untracked, a
+    # renamed one under both its names.
+    found: set[str] = set()
+    entries = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").decode(errors="surrogateescape")
+    fields = entries.split("\0")
+    index = 0
+    while index < len(fields) and fields[index]:
+        found.add(fields[index][3:])
+        if fields[index][0] in "RC":
+            index += 1
+            found.add(fields[index])
+        index += 1
+    return found
