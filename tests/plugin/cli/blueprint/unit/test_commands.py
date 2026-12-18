@@ -1134,7 +1134,8 @@ def test_a_faulty_links_file_is_reported_with_unit_link_as_its_fix(code, cli):
     links_file(code, "D001").write_text("{")
     _, validated = cli("record", "validate", "auth")
     [issue] = [issue for issue in validated["issues"] if issue["kind"] == "links"]
-    assert issue["fix"].startswith("`blueprint unit link auth --unit D001` writes it anew")
+    assert issue["fix"].startswith("`blueprint unit link auth --unit D001` writes it anew when the unit has code")
+    assert "tell the user that .links/D001.links.json needs a repair by hand" in issue["fix"]
 
 
 def test_link_holds_the_records_lock(code, cli, monkeypatch):

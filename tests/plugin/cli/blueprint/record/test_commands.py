@@ -349,7 +349,8 @@ def test_a_faulty_links_file_makes_show_with_links_partial_and_names_how_it_is_r
     assert set(reply["faulty_links"]) == {"D002"}
     assert reply["faulty_links"]["D002"]["file"] == ".links/D002.links.json"
     assert "a planned unit has no revision" in reply["faulty_links"]["D002"]["problems"]
-    assert "blueprint unit link auth --unit <number>" in reply["hint"]
+    assert "`blueprint unit link auth --unit <number>` writes it anew when the unit has code" in reply["hint"]
+    assert "tell the user that .links/<number>.links.json needs a repair by hand" in reply["hint"]
 
     # Only --links reads the links files, and only those of the units asked for.
     assert cli("record", "show", "auth")[1]["status"] == "ok"

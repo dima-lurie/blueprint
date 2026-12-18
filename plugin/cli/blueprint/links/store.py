@@ -65,9 +65,13 @@ def of_units(folder: Path, numbers: list[str]) -> tuple[dict[str, LinksFile], di
 
 
 def link_fix(short_name: str, number: str) -> str:
+    # A unit with no code yet has no anchor to send, and no command writes its file: that repair is the user's
+    # (links:C001).
     return (
-        f"`blueprint unit link {short_name} --unit {number}` writes it anew: send the unit's anchors and proofs, "
-        f"as far as {relative(number)} still shows them, or as the code and its tests are now."
+        f"`blueprint unit link {short_name} --unit {number}` writes it anew when the unit has code: send the "
+        f"unit's anchors and proofs, as far as {relative(number)} still shows them, or as the code and its tests "
+        f"are now. With no code yet, no command writes it: tell the user that {relative(number)} needs a repair by "
+        "hand, such as restoring it from git."
     )
 
 
