@@ -4,68 +4,82 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 54,
-      "end": 83,
-      "name": "walked",
-      "fingerprint": "a779d561f479b1b0"
-    },
-    {
-      "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 86,
-      "end": 112,
+      "start": 28,
+      "end": 71,
       "name": "check",
-      "fingerprint": "5adff7a5c93b75cc"
+      "fingerprint": "e3a968d277a33835"
     },
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 141,
-      "end": 155,
+      "start": 74,
+      "end": 84,
+      "name": "hint",
+      "fingerprint": "c7c29d90f76a0fd1"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 87,
+      "end": 99,
       "name": "spread_of",
-      "fingerprint": "d9f73cc9a4b88e9f"
+      "fingerprint": "814e238456bab453"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 68,
-      "end": 75,
+      "start": 69,
+      "end": 76,
       "name": "test_nothing_changed_reports_no_stale_unit_and_lists_the_planned_ones_and_the_spread",
       "fingerprint": "e0262c4ea327a40a"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 145,
-      "end": 152,
+      "start": 144,
+      "end": 153,
       "name": "test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair",
-      "fingerprint": "5e45c47ceb8624ae"
+      "fingerprint": "aad60a402c2ecaf6"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 155,
-      "end": 165,
+      "start": 156,
+      "end": 166,
       "name": "test_a_systems_spread_comes_from_its_components",
       "fingerprint": "642a9178948783d8"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 168,
-      "end": 176,
+      "start": 169,
+      "end": 177,
       "name": "test_a_unit_file_that_cannot_be_read_makes_the_reply_partial_and_is_still_checked",
-      "fingerprint": "a512b1f179945a39"
+      "fingerprint": "86efb921687c2bda"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 179,
-      "end": 190,
+      "start": 180,
+      "end": 191,
       "name": "test_a_cited_unit_that_cannot_be_read_is_reported_as_faulty_and_not_as_revised",
       "fingerprint": "e950885880983160"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 201,
-      "end": 203,
+      "start": 202,
+      "end": 204,
       "name": "test_a_record_whose_file_cannot_be_read_still_has_its_spread",
       "fingerprint": "0f5f3ac1c3c8605c"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 241,
+      "end": 255,
+      "name": "test_a_unit_file_that_holds_no_id_of_its_own_is_faulty_and_never_revised",
+      "fingerprint": "d2a226a30a6036b3"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 258,
+      "end": 263,
+      "name": "test_a_unit_whose_fields_are_wrong_is_faulty_with_revise_as_its_repair",
+      "fingerprint": "f3fac31ceddb1f12"
     }
   ],
   "references": {
