@@ -4,17 +4,16 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 62,
-      "end": 68,
+      "start": 80,
+      "end": 86,
       "name": "taken",
-      "fingerprint": "4a5908908a0c5ff3"
+      "fingerprint": "c14c89cf10ca8234"
     },
     {
       "file": "plugin/cli/blueprint/links/model.py",
-      "start": 59,
+      "start": 61,
       "end": 61,
-      "name": "Place",
-      "fingerprint": "7caeee4e592f8f86"
+      "fingerprint": "75a779fef03037cd"
     }
   ],
   "proofs": [

@@ -1,0 +1,8 @@
+{
+  "id": "D032.01",
+  "title": "unit link refuses a place in a .links folder",
+  "statement": "`unit link` refuses an anchor or a proof in a file of a .links folder.",
+  "why": "Linking a unit rewrites its links file, so a unit anchored to one would never match its fingerprint and would always read as stale. This was delegated (U4).",
+  "topic": "interface",
+  "section": "failure"
+}

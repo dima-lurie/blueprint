@@ -4,31 +4,30 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 36,
-      "end": 59,
-      "name": "problem, problems",
-      "fingerprint": "0007273d0ec8f86d"
+      "start": 52,
+      "end": 66,
+      "name": "problem",
+      "fingerprint": "8bda91f88b38fc5f"
     },
     {
       "file": "plugin/cli/blueprint/unit/commands.py",
       "start": 306,
       "end": 313,
-      "name": "link: the places checked",
       "fingerprint": "72e6bb95823cd894"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
-      "start": 952,
-      "end": 969,
+      "start": 977,
+      "end": 994,
       "name": "test_an_anchor_that_is_no_real_code_is_refused_with_a_hint_and_nothing_is_written",
       "fingerprint": "43304c0a9ff6fc7f"
     },
     {
       "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
-      "start": 972,
-      "end": 976,
+      "start": 997,
+      "end": 1001,
       "name": "test_a_proof_is_checked_like_an_anchor",
       "fingerprint": "65dcad686921ff62"
     }

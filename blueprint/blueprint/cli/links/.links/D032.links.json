@@ -1,0 +1,29 @@
+{
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/links/code.py",
+      "start": 47,
+      "end": 49,
+      "name": "in_links_folder",
+      "fingerprint": "06a0119ce61d2db1"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/code.py",
+      "start": 54,
+      "end": 55,
+      "fingerprint": "d1374cc38ece6370"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
+      "start": 970,
+      "end": 974,
+      "name": "test_a_place_in_a_links_folder_is_refused",
+      "fingerprint": "19ad64f38758bb3e"
+    }
+  ],
+  "references": {}
+}
