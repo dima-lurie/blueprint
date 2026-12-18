@@ -6,8 +6,8 @@ from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
 
-# git's own settings fixed, so that no setting of the user's changes what it answers (links:D033): which lines blame
-# pairs up, how renames are found, whether a log shows signatures, and how a path is written or matched.
+# git's own settings fixed, so that no setting of the user's changes what it answers (links:D033): how renames are
+# found, which lines a hunk holds, whether a log shows signatures, and how a path is written or matched.
 GIT = [
     "git",
     "--literal-pathspecs",
@@ -16,14 +16,31 @@ GIT = [
     "-c",
     "diff.renames=true",
     "-c",
-    "diff.indentHeuristic=true",
-    "-c",
     "log.showSignature=false",
 ]
+# The variables that would turn the literal paths into patterns, or refuse --literal-pathspecs.
+PATTERN_VARIABLES = ("GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS")
 RENAMES = ["--no-ext-diff", "--no-textconv", "--no-relative", "-M", "-l32767"]
-BLAME = ["blame", "--porcelain", "--diff-algorithm=myers", "--no-ignore-revs-file"]
-# A line of blame's porcelain output that starts a line of the file: the commit, its line there, and its line now.
-BLAMED = re.compile(rb"^([0-9a-f]{40,64}) (\d+) (\d+)(?: \d+)?$")
+HUNKS = [
+    *RENAMES,
+    "--no-color",
+    "--text",
+    "--diff-algorithm=myers",
+    "--indent-heuristic",
+    "--inter-hunk-context=0",
+    "-U0",
+]
+HUNK = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+@dataclass(frozen=True)
+class Hunk:
+    # Lines old_start to old_start + old_count - 1 of the old file became those of the new; a count of 0 is a block
+    # added or removed after the line it starts at.
+    old_start: int
+    old_count: int
+    new_start: int
+    new_count: int
 
 
 @dataclass(frozen=True)
@@ -37,7 +54,8 @@ def git(root: Path, *args: str, allowed: frozenset[int] = frozenset({0})) -> sub
         [*GIT, *args],
         cwd=root,
         capture_output=True,
-        env=os.environ | {"LC_ALL": "C", "TZ": "UTC"},
+        env={key: value for key, value in os.environ.items() if key not in PATTERN_VARIABLES}
+        | {"LC_ALL": "C", "TZ": "UTC"},
         check=False,
     )
     if result.returncode not in allowed:
@@ -65,11 +83,13 @@ def has_commits(root: Path) -> bool:
 
 
 def last_written(root: Path, paths: list[str]) -> dict[str, str]:
-    # For each file, the commit that last wrote it as HEAD has it (links:D008). A rename counts as a write, as the
-    # file at its new path was written then, and so does a merge that leaves it unlike its first parent's.
+    # For each file, the commit that last wrote it as HEAD has it, as git log finds it (links:D008, D038): a merge
+    # that took the file from one parent leads to the commit that wrote it there, and a merge counts itself only
+    # when it leaves the file unlike every parent's. A rename counts as a write, as the file at its new path was
+    # written then.
     if not paths or not has_commits(root):
         return {}
-    args = ["log", "--topo-order", "--no-renames", "--diff-merges=first-parent", "--format=commit:%H"]
+    args = ["log", "--topo-order", "--no-renames", "--diff-merges=dense-combined", "--format=commit:%H"]
     out = git(root, *args, "--name-only", "-z", "HEAD", "--", *paths).stdout
     found: dict[str, str] = {}
     commit = ""
@@ -103,18 +123,52 @@ def changes(root: Path, base: str, target: str | None) -> dict[str, Change]:
     return found
 
 
-def from_base(root: Path, base: str, target: str | None, path: str, contents: str | None) -> dict[int, int]:
-    # git blame, from base to the commit target or, for None, to the working tree, as path has it there: for each
-    # line base had, where it is now; a line edited or removed since is not among them (links:D006). Only the lines
-    # blame gives to base itself count: a line it gives another commit was written after base.
-    tip = "HEAD" if target is None else target
-    args = [*BLAME, *(["--contents", contents] if contents is not None else []), f"{base}..{tip}", "--", path]
-    found: dict[int, int] = {}
-    for line in git(root, *args).stdout.split(b"\n"):
-        match = BLAMED.match(line)
-        if match and match[1].decode() == base:
-            found[int(match[2])] = int(match[3])
+def hunks(root: Path, base: str, target: str | None, old: str, new: str) -> list[Hunk]:
+    # The hunks of the diff of one file, from base to the commit target or, for None, to the working tree.
+    args = ["diff", *HUNKS, base, *([target] if target else []), "--", old, *([new] if new != old else [])]
+    found = []
+    for line in git(root, *args).stdout.splitlines():
+        match = HUNK.match(line)
+        if match:
+            old_start, old_count, new_start, new_count = match.groups()
+            found.append(
+                Hunk(
+                    int(old_start),
+                    1 if old_count is None else int(old_count),
+                    int(new_start),
+                    1 if new_count is None else int(new_count),
+                )
+            )
     return found
+
+
+def moved_line(line: int, found: list[Hunk], *, last: bool) -> int:
+    # Where a line of the old file is in the new one. A line inside a replaced block goes to the block's first new
+    # line, or for the last line of a range to its last, so the range takes in all of the block.
+    offset = 0
+    for hunk in found:
+        if hunk.old_count == 0:
+            # A block added after line old_start: it is above the first line of a range when it comes before it,
+            # and inside the range when it comes before its last line.
+            if hunk.old_start < line:
+                offset += hunk.new_count
+            continue
+        end = hunk.old_start + hunk.old_count - 1
+        if end < line:
+            offset += hunk.new_count - hunk.old_count
+        elif hunk.old_start <= line:
+            first = hunk.old_start + offset
+            return first + hunk.new_count - 1 if last else first
+        else:
+            break
+    return line + offset
+
+
+def follow(start: int, end: int, found: list[Hunk]) -> tuple[int, int] | None:
+    # Moves lines start to end through git's hunks (links:D006): a hunk above shifts them, one below is ignored, and
+    # one inside changes them. None when none of them is left, as when the code was moved elsewhere.
+    new_start, new_end = moved_line(start, found, last=False), moved_line(end, found, last=True)
+    return (new_start, new_end) if new_end >= new_start else None
 
 
 def read(root: Path, target: str | None, path: str) -> bytes | None:
@@ -139,7 +193,11 @@ class Commit:
 
 
 def described(root: Path, commit: str) -> Commit:
-    out = git(root, "show", "-s", "--format=%H%x00%s", commit).stdout.decode(errors="replace").rstrip("\n")
+    out = (
+        git(root, "show", "-s", "--encoding=UTF-8", "--format=%H%x00%s", commit)
+        .stdout.decode(errors="replace")
+        .rstrip("\n")
+    )
     id_, _, subject = out.partition("\0")
     return Commit(id_, subject)
 
@@ -149,7 +207,7 @@ class Cache:
     # What git has answered, kept for the rest of a check: many units share a baseline and a file.
     root: Path
     changed: dict[tuple[str, str | None], dict[str, Change]] = field(default_factory=dict)
-    blamed: dict[tuple[str, str | None, str, str | None], dict[int, int]] = field(default_factory=dict)
+    diffs: dict[tuple[str, str | None, str, str], list[Hunk]] = field(default_factory=dict)
     files: dict[tuple[str | None, str], bytes | None] = field(default_factory=dict)
 
     def changes(self, base: str, target: str | None) -> dict[str, Change]:
@@ -158,11 +216,11 @@ class Cache:
             self.changed[key] = changes(self.root, base, target)
         return self.changed[key]
 
-    def from_base(self, base: str, target: str | None, path: str, contents: str | None) -> dict[int, int]:
-        key = (base, target, path, contents)
-        if key not in self.blamed:
-            self.blamed[key] = from_base(self.root, base, target, path, contents)
-        return self.blamed[key]
+    def hunks(self, base: str, target: str | None, old: str, new: str) -> list[Hunk]:
+        key = (base, target, old, new)
+        if key not in self.diffs:
+            self.diffs[key] = hunks(self.root, base, target, old, new)
+        return self.diffs[key]
 
     def read(self, target: str | None, path: str) -> bytes | None:
         key = (target, path)

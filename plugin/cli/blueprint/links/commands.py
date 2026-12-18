@@ -8,7 +8,7 @@ from blueprint.links import history
 from blueprint.links import store as links
 from blueprint.links.history import Cache
 from blueprint.links.model import LinksFile, UnitState
-from blueprint.links.stale import PlaceState, Reason, Unit, made_stale_by, verdict
+from blueprint.links.stale import UNREADABLE, PlaceState, Reason, Unit, made_stale_by, verdict
 from blueprint.record import state as states
 from blueprint.record import store as records
 from blueprint.record.model import SYSTEM, RecordFile
@@ -143,7 +143,7 @@ def stale_unit(cache: Cache, unit: Unit) -> dict[str, object] | None:
         shown["cited"] = [
             {"unit": name, "kept": kept, "now": now.cited_now[name]}
             for name, kept in sorted(unit.links.references.items())
-            if now.cited_now[name] != kept
+            if now.cited_now[name] not in {kept, UNREADABLE}
         ]
     # The commit that made it stale, or none when a change not committed yet did (links:D021).
     shown["since"] = None if commit is None else {"commit": commit.id, "subject": commit.subject}

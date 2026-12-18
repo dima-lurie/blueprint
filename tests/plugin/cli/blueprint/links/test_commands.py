@@ -246,13 +246,17 @@ def test_a_unit_file_that_cannot_be_read_makes_the_reply_partial_and_is_still_ch
 
 
 def test_a_cited_unit_that_cannot_be_read_is_reported_as_faulty_and_not_as_revised(linked, cli):
-    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"statement": "As [[D002]] says."})[0] == 0
+    cites = UNIT | {"statement": "As [[D002]] and [[D003]] say."}
+    assert cli("unit", "create", "auth", "--kind", "D", stdin=UNIT | {"title": "Salt them"})[0] == 0
+    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=cites)[0] == 0
     assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
-    commit(linked, "cite D002")
+    commit(linked, "cite D002 and D003")
     unit_file(linked, "D002").write_text("not json")
     reply = check(cli)
     assert (reply["status"], reply["stale"]) == ("partial", [])
     assert set(reply["faulty"]) == {"auth:D002"}
+    revised(linked, "D003")
+    assert stale(cli)["auth:D001"]["cited"] == [{"unit": "auth:D003", "kept": "D003.01", "now": "D003.02"}]
 
 
 def test_a_cited_unit_that_is_gone_counts_as_revised(linked, cli):
@@ -309,6 +313,51 @@ def test_a_unit_relinked_in_a_merge_has_the_merge_as_its_baseline(linked, cli):
     assert check(cli)["stale"] == []
 
 
+def branch(repo: Path) -> str:
+    return git(repo, "branch", "--show-current")
+
+
+def test_a_unit_relinked_on_main_keeps_main_as_its_baseline_when_a_branch_merges_main(linked, cli):
+    main = branch(linked)
+    git(linked, "checkout", "-q", "-b", "feat")
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\nimport sys\n")
+    commit(linked, "feat shifts login")
+    git(linked, "checkout", "-q", main)
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK | {"proofs": []})[0] == 0
+    commit(linked, "main relinks D001")
+    git(linked, "checkout", "-q", "feat")
+    git(linked, "merge", "-q", "--no-edit", main)
+    assert check(cli)["stale"] == []
+
+
+def test_code_shifted_on_main_is_followed_when_a_branch_that_linked_merges_main(linked, cli):
+    main = branch(linked)
+    git(linked, "checkout", "-q", "-b", "feat")
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
+    commit(linked, "feat links D002")
+    git(linked, "checkout", "-q", main)
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
+    commit(linked, "main shifts login")
+    git(linked, "checkout", "-q", "feat")
+    git(linked, "merge", "-q", "--no-edit", main)
+    assert check(cli)["stale"] == []
+
+
+def test_a_file_deleted_and_added_back_shifted_is_followed(linked, cli):
+    text = (linked / "src" / "login.py").read_text()
+    (linked / "src" / "login.py").unlink()
+    commit(linked, "delete")
+    (linked / "src" / "login.py").write_text(text.replace("import os\n", "import os\nimport re\n"))
+    commit(linked, "add back")
+    assert check(cli)["stale"] == []
+
+
+@pytest.mark.parametrize("variable", ["GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_NOGLOB_PATHSPECS"])
+def test_pathspec_variables_do_not_change_the_answer(linked, cli, monkeypatch, variable):
+    monkeypatch.setenv(variable, "1")
+    assert check(cli)["stale"] == []
+
+
 def test_the_users_git_settings_do_not_change_the_answer(linked, cli):
     settings = {
         "diff.algorithm": "patience",
@@ -318,16 +367,20 @@ def test_the_users_git_settings_do_not_change_the_answer(linked, cli):
         "diff.noprefix": "true",
         "log.showSignature": "true",
         "core.quotePath": "true",
-        "blame.ignoreRevsFile": "missing",
+        "diff.strip.textconv": "grep -v '^#'",
+        "i18n.logOutputEncoding": "latin1",
     }
     for key, value in settings.items():
         git(linked, "config", key, value)
-    (linked / ".gitattributes").write_text("*.py -diff\n")
+    (linked / ".gitattributes").write_text("*.py -diff\n*.py diff=strip\n")
     git(linked, "mv", "src/login.py", "src/signin.py")
-    edit(linked, "src/signin.py", "import os\n", "import os\nimport re\n")
+    edit(linked, "src/signin.py", "import os\n", "import os\nimport re\n# a\n# b\n")
     edit(linked, "src/signin.py", "return True", "return False")
     commit(linked, "rename, shift and edit below")
     assert check(cli)["stale"] == []
+    edit(linked, "src/signin.py", "return check(user)", "return None")
+    made = commit(linked, "brisé, naïve")
+    assert stale(cli)["auth:D001"]["since"] == {"commit": made, "subject": "brisé, naïve"}
 
 
 def test_a_file_name_with_pathspec_characters_is_taken_as_it_is(linked, cli):
