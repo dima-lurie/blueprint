@@ -8,8 +8,6 @@ Agent contracts are numbered rules with a why, each binding the agent in one are
 
 Blueprint's own rules (the plugin and its records) are in `.claude/rules/code.md`, which Claude Code loads by itself.
 
-The repo's tooling is [caliper](https://github.com/workbench-agents/caliper), at the version `.caliper.toml` pins, run by the caliper plugin (installed from the workbench marketplace) or with `uvx`; `caliper repo setup` writes them into `.caliper/contracts/`, loaded through their index below, and most of `.githooks/` and `.github/`. The rules of the repo's tooling, a file for each piece that has rules of its own (the hygiene piece has none yet):
-
-@.caliper/CONTRACTS.md
+The repo's tooling is [caliper](https://github.com/workbench-agents/caliper), at the version `.caliper.toml` pins, run by the caliper plugin (installed from the workbench marketplace) or with `uvx`; `caliper repo setup` writes them into `.caliper/contracts/`, and most of `.githooks/` and `.github/`; the caliper plugin loads the contracts into every session and subagent, through their index `.caliper/CONTRACTS.md`. Each piece that has rules of its own has a file of them (the hygiene piece has none yet).
 
 The way-of-working rules, how the agent decides with the user, reviews and splits work, come from level (https://github.com/workbench-agents/level): `level repo setup` writes them into `.level/`, pinned in `.level.toml`, and level's plugin loads them into every session and subagent.
