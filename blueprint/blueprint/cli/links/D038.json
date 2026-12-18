@@ -1,7 +1,7 @@
 {
   "id": "D038.01",
-  "title": "A links file's baseline is found as git log finds it, through merges",
-  "statement": "The commit that last wrote a links file is the one git log names for it: a merge that took the file from one parent leads to the commit that wrote it there, and a merge counts itself only when it leaves the file unlike every parent's, as when a unit is linked again in it.",
-  "why": "A file merged in unchanged was written, with its code, where git log leads; taking the merge itself would apply its line numbers to the merged code. This was delegated (U4), after the second review of #440.",
+  "title": "A links file's baseline is the commit git names for that file alone",
+  "statement": "The commit that last wrote a links file is the one git names when asked for that file alone, through merges: a merge that took the file from one parent leads to the commit that wrote it there. It is asked for only when a place of the unit is not where it was.",
+  "why": "Asked for many files at once, git judges a merge over all of them and can name the other side's commit. This was delegated (U4), from the reviews of #440 and #447.",
   "of": "D008"
 }

@@ -4,31 +4,31 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 85,
-      "end": 104,
+      "start": 68,
+      "end": 70,
       "name": "last_written",
-      "fingerprint": "a50fb10ec8e525c7"
+      "fingerprint": "b36df43beedc458b"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 286,
-      "end": 300,
+      "start": 384,
+      "end": 398,
       "name": "test_a_unit_relinked_in_a_merge_has_the_merge_as_its_baseline",
       "fingerprint": "101f471304140164"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 307,
-      "end": 317,
+      "start": 405,
+      "end": 415,
       "name": "test_a_unit_relinked_on_main_keeps_main_as_its_baseline_when_a_branch_merges_main",
       "fingerprint": "cee64fa2b9f0158b"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 320,
-      "end": 330,
+      "start": 418,
+      "end": 428,
       "name": "test_code_shifted_on_main_is_followed_when_a_branch_that_linked_merges_main",
       "fingerprint": "6aece11fca5eabcc"
     }

@@ -3,47 +3,52 @@
   "revision": 1,
   "anchors": [
     {
-      "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 128,
-      "end": 150,
-      "name": "stale_unit",
-      "fingerprint": "61d1b59737c6aeaa"
+      "file": "plugin/cli/blueprint/links/stale.py",
+      "start": 40,
+      "end": 63,
+      "name": "place_state",
+      "fingerprint": "a90846477e8e5b35"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 40,
-      "end": 58,
-      "name": "Followed",
-      "fingerprint": "830f02ea5fecd3aa"
+      "start": 66,
+      "end": 107,
+      "name": "stale_unit",
+      "fingerprint": "fc66a55172dbac5c"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 89,
-      "end": 93,
+      "start": 86,
+      "end": 102,
+      "name": "test_an_edited_anchor_makes_its_unit_stale",
+      "fingerprint": "a9663ab4bc7d176c"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 127,
+      "end": 131,
       "name": "test_a_newer_revision_of_the_unit_makes_it_stale",
       "fingerprint": "6d39dd4577564d51"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 96,
-      "end": 107,
+      "start": 134,
+      "end": 143,
       "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
-      "fingerprint": "bebf535145f897c5"
+      "fingerprint": "6777ca212818a050"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 198,
-      "end": 219,
-      "name": "test_an_edited_anchor_makes_its_unit_stale_and_names_the_commit_that_did_it",
-      "fingerprint": "87969730054414c3"
+      "start": 223,
+      "end": 227,
+      "name": "test_a_stale_verified_unit_keeps_its_state",
+      "fingerprint": "8372d104b5596a50"
     }
   ],
   "references": {
-    "links:D007": "D007.01",
     "links:D016": "D016.01",
-    "links:D021": "D021.01",
     "sync:D002": "D002.01"
   }
 }

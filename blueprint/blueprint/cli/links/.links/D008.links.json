@@ -4,25 +4,25 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 107,
-      "end": 107,
-      "fingerprint": "98bc4a51da02aaa8"
+      "start": 76,
+      "end": 76,
+      "fingerprint": "3178d6a62ed2ee6a"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 85,
-      "end": 104,
+      "start": 68,
+      "end": 70,
       "name": "last_written",
-      "fingerprint": "a50fb10ec8e525c7"
+      "fingerprint": "b36df43beedc458b"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 198,
-      "end": 219,
-      "name": "test_an_edited_anchor_makes_its_unit_stale_and_names_the_commit_that_did_it",
-      "fingerprint": "87969730054414c3"
+      "start": 294,
+      "end": 314,
+      "name": "test_an_edited_anchor_is_followed_and_makes_its_unit_stale",
+      "fingerprint": "4e51b79bc0b7c077"
     }
   ],
   "references": {}

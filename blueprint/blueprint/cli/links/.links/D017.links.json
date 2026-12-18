@@ -4,22 +4,22 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 9,
-      "end": 9,
+      "start": 10,
+      "end": 10,
       "name": "FINGERPRINT_LENGTH",
       "fingerprint": "ce05e3defa953ff4"
     },
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 31,
-      "end": 38,
+      "start": 32,
+      "end": 35,
       "name": "lines_of",
-      "fingerprint": "112105aca0f7bb53"
+      "fingerprint": "87fbaf82a648f220"
     },
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 41,
-      "end": 44,
+      "start": 38,
+      "end": 41,
       "name": "fingerprint",
       "fingerprint": "b096ca777b7111aa"
     }

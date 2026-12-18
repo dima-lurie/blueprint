@@ -6,25 +6,19 @@ from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
 
-# git's own settings fixed, so that no setting of the user's changes what it answers (links:D033): how renames are
-# found, which lines a hunk holds, whether a log shows signatures, and how a path is written or matched.
-GIT = [
-    "git",
-    "--literal-pathspecs",
-    "-c",
-    "core.quotePath=false",
-    "-c",
-    "diff.renames=true",
-    "-c",
-    "log.showSignature=false",
-]
-# The variables that would turn the literal paths into patterns, or refuse --literal-pathspecs.
-PATTERN_VARIABLES = ("GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS")
-RENAMES = ["--no-ext-diff", "--no-textconv", "--no-relative", "-M", "-l32767"]
+# Paths are taken as written: a [ or a * in a file's name is that character.
+GIT = ["git", "--literal-pathspecs"]
+# The variables that would turn the literal paths into patterns, refuse --literal-pathspecs, or change -U0.
+UNSET = ("GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS", "GIT_DIFF_OPTS")
+# The diff's settings fixed, so that no setting of the user's changes the hunks a range moves through (links:D036):
+# renames found with no practical limit, no external diff, text conversion or colour, every file read as text, line
+# endings ignored as the fingerprint ignores them, and one way of placing a hunk among equal lines.
+RENAMES = ["--no-ext-diff", "--no-textconv", "-M", "-l32767"]
 HUNKS = [
     *RENAMES,
     "--no-color",
     "--text",
+    "--ignore-cr-at-eol",
     "--diff-algorithm=myers",
     "--indent-heuristic",
     "--inter-hunk-context=0",
@@ -43,33 +37,26 @@ class Hunk:
     new_count: int
 
 
-@dataclass(frozen=True)
-class Change:
-    # What became of a file since the baseline: its path now, or None when it was deleted.
-    now: str | None
-
-
-def git(root: Path, *args: str, allowed: frozenset[int] = frozenset({0})) -> subprocess.CompletedProcess[bytes]:
+def git(root: Path, *args: str) -> bytes:
     result = subprocess.run(
         [*GIT, *args],
         cwd=root,
         capture_output=True,
-        env={key: value for key, value in os.environ.items() if key not in PATTERN_VARIABLES}
-        | {"LC_ALL": "C", "TZ": "UTC"},
+        env={key: value for key, value in os.environ.items() if key not in UNSET} | {"LC_ALL": "C"},
         check=False,
     )
-    if result.returncode not in allowed:
+    if result.returncode != 0:
         raise RefusalError(
             ErrorCode.ENVIRONMENT,
             f"git {args[0]} failed: {result.stderr.decode(errors='replace').strip()}",
             "Run the command in a git repository, where git works.",
         )
-    return result
+    return result.stdout
 
 
 def check_full_history(root: Path) -> None:
     # A shallow clone has lost the commits a baseline may be, and would answer otherwise than a full one.
-    if git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+    if git(root, "rev-parse", "--is-shallow-repository").strip() == b"true":
         raise RefusalError(
             ErrorCode.ENVIRONMENT,
             "This clone is shallow, so the commits the links files were last written in may be missing from it.",
@@ -78,56 +65,32 @@ def check_full_history(root: Path) -> None:
         )
 
 
-def has_commits(root: Path) -> bool:
-    return git(root, "rev-parse", "--verify", "--quiet", "HEAD", allowed=frozenset({0, 1})).returncode == 0
+def last_written(root: Path, path: str) -> str:
+    # The commit that last wrote a committed file, as git names it for that file alone (links:D008, D038).
+    return git(root, "rev-list", "-1", "HEAD", "--", path).decode().strip()
 
 
-def last_written(root: Path, paths: list[str]) -> dict[str, str]:
-    # For each file, the commit that last wrote it as HEAD has it, as git log finds it (links:D008, D038): a merge
-    # that took the file from one parent leads to the commit that wrote it there, and a merge counts itself only
-    # when it leaves the file unlike every parent's. A rename counts as a write, as the file at its new path was
-    # written then.
-    if not paths or not has_commits(root):
-        return {}
-    args = ["log", "--topo-order", "--no-renames", "--diff-merges=dense-combined", "--format=commit:%H"]
-    out = git(root, *args, "--name-only", "-z", "HEAD", "--", *paths).stdout
-    found: dict[str, str] = {}
-    commit = ""
-    for entry in out.decode(errors="surrogateescape").split("\0"):
-        # Each commit's line, then the files it wrote; every path asked for starts with the records folder, so none
-        # starts as a commit's line does.
-        name = entry.strip("\n")
-        if name.startswith("commit:"):
-            commit = name.removeprefix("commit:")
-        elif name:
-            found.setdefault(name, commit)
-    return found
-
-
-def changes(root: Path, base: str, target: str | None) -> dict[str, Change]:
-    # The files changed since base, in the commit target or, for None, the working tree, by their path at base.
-    out = git(root, "diff", *RENAMES, "--name-status", "-z", base, *([target] if target else []), "--").stdout
-    fields = out.decode(errors="surrogateescape").split("\0")
-    found: dict[str, Change] = {}
+def changes(root: Path, base: str) -> dict[str, str | None]:
+    # The files changed since base in the working tree, by their path at base: each one's path now, or None when it
+    # was deleted.
+    fields = git(root, "diff", *RENAMES, "--name-status", "-z", base, "--").decode(errors="surrogateescape").split("\0")
+    found: dict[str, str | None] = {}
     index = 0
     while index < len(fields) and fields[index]:
         status = fields[index]
-        if status[0] in "RC":
-            # Only a rename moves a file; a copy leaves it where it was.
-            if status[0] == "R":
-                found[fields[index + 1]] = Change(fields[index + 2])
+        if status[0] == "R":
+            found[fields[index + 1]] = fields[index + 2]
             index += 3
-            continue
-        found[fields[index + 1]] = Change(None if status[0] == "D" else fields[index + 1])
-        index += 2
+        else:
+            found[fields[index + 1]] = None if status[0] == "D" else fields[index + 1]
+            index += 2
     return found
 
 
-def hunks(root: Path, base: str, target: str | None, old: str, new: str) -> list[Hunk]:
-    # The hunks of the diff of one file, from base to the commit target or, for None, to the working tree.
-    args = ["diff", *HUNKS, base, *([target] if target else []), "--", old, *([new] if new != old else [])]
+def hunks(root: Path, base: str, old: str, new: str) -> list[Hunk]:
+    # The hunks of one file's diff, from base to the working tree.
     found = []
-    for line in git(root, *args).stdout.splitlines():
+    for line in git(root, "diff", *HUNKS, base, "--", old, *([new] if new != old else [])).splitlines():
         match = HUNK.match(line)
         if match:
             old_start, old_count, new_start, new_count = match.groups()
@@ -171,59 +134,36 @@ def follow(start: int, end: int, found: list[Hunk]) -> tuple[int, int] | None:
     return (new_start, new_end) if new_end >= new_start else None
 
 
-def read(root: Path, target: str | None, path: str) -> bytes | None:
-    # A file as the commit target or, for None, the working tree holds it; None when it holds no such file.
-    if target is None:
-        found = root / path
-        return found.read_bytes() if found.is_file() and not found.is_symlink() else None
-    result = git(root, "cat-file", "blob", f"{target}:{path}", allowed=frozenset({0, 128}))
-    return result.stdout if result.returncode == 0 else None
-
-
-def commits_between(root: Path, base: str, paths: list[str]) -> list[str]:
-    # The commits after base up to HEAD that descend from it and touch the paths, oldest first.
-    args = ["rev-list", "--reverse", "--topo-order", "--ancestry-path", f"{base}..HEAD", "--", *paths]
-    return git(root, *args).stdout.decode().split()
-
-
-@dataclass(frozen=True)
-class Commit:
-    id: str
-    subject: str
-
-
-def described(root: Path, commit: str) -> Commit:
-    out = (
-        git(root, "show", "-s", "--encoding=UTF-8", "--format=%H%x00%s", commit)
-        .stdout.decode(errors="replace")
-        .rstrip("\n")
-    )
-    id_, _, subject = out.partition("\0")
-    return Commit(id_, subject)
-
-
 @dataclass
 class Cache:
     # What git has answered, kept for the rest of a check: many units share a baseline and a file.
     root: Path
-    changed: dict[tuple[str, str | None], dict[str, Change]] = field(default_factory=dict)
-    diffs: dict[tuple[str, str | None, str, str], list[Hunk]] = field(default_factory=dict)
-    files: dict[tuple[str | None, str], bytes | None] = field(default_factory=dict)
+    changed: dict[str, dict[str, str | None]] = field(default_factory=dict)
+    diffs: dict[tuple[str, str, str], list[Hunk]] = field(default_factory=dict)
 
-    def changes(self, base: str, target: str | None) -> dict[str, Change]:
-        key = (base, target)
-        if key not in self.changed:
-            self.changed[key] = changes(self.root, base, target)
-        return self.changed[key]
+    def changes(self, base: str) -> dict[str, str | None]:
+        if base not in self.changed:
+            self.changed[base] = changes(self.root, base)
+        return self.changed[base]
 
-    def hunks(self, base: str, target: str | None, old: str, new: str) -> list[Hunk]:
-        key = (base, target, old, new)
+    def hunks(self, base: str, old: str, new: str) -> list[Hunk]:
+        key = (base, old, new)
         if key not in self.diffs:
-            self.diffs[key] = hunks(self.root, base, target, old, new)
+            self.diffs[key] = hunks(self.root, base, old, new)
         return self.diffs[key]
 
-    def read(self, target: str | None, path: str) -> bytes | None:
-        key = (target, path)
-        if key not in self.files:
-            self.files[key] = read(self.root, target, path)
-        return self.files[key]
+
+def dirty(root: Path) -> set[str]:
+    # Every file the working tree or the index has otherwise than HEAD: changed, staged, deleted or untracked, a
+    # renamed one under both its names.
+    found: set[str] = set()
+    entries = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").decode(errors="surrogateescape")
+    fields = entries.split("\0")
+    index = 0
+    while index < len(fields) and fields[index]:
+        found.add(fields[index][3:])
+        if fields[index][0] in "RC":
+            index += 1
+            found.add(fields[index])
+        index += 1
+    return found
