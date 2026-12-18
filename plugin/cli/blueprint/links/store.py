@@ -47,6 +47,30 @@ def read_links(path: Path) -> LinksFile | Faulty:
         return Faulty(field_errors(error), as_far_as_read(data))
 
 
+def of_units(folder: Path, numbers: list[str]) -> tuple[dict[str, LinksFile], dict[str, Faulty]]:
+    # The links of each decision and constraint named, and the files that cannot be read as one. A unit with no
+    # file is planned, as its state is counted (blueprint:D023): validate reports the missing file.
+    sound: dict[str, LinksFile] = {}
+    faulty: dict[str, Faulty] = {}
+    for number in numbers:
+        if not is_linked(number):
+            continue
+        path = links_file(folder, number)
+        found = read_links(path) if path.is_file() else PLANNED
+        if isinstance(found, LinksFile):
+            sound[number] = found
+        else:
+            faulty[number] = found
+    return sound, faulty
+
+
+def link_fix(short_name: str, number: str) -> str:
+    return (
+        f"`blueprint unit link {short_name} --unit {number}` writes it anew: send the unit's anchors and proofs, "
+        f"as far as {relative(number)} still shows them, or as the code and its tests are now."
+    )
+
+
 def make_folder(folder: Path) -> None:
     # Made before a write that needs it, so a folder that cannot be made fails the write before anything changed.
     (folder / LINKS_FOLDER).mkdir(exist_ok=True)

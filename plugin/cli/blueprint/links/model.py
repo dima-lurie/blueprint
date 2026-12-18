@@ -135,5 +135,19 @@ class LinksFile(BaseModel):
             "references": dict(sorted(self.references.items())),
         }
 
+    def shown(self) -> dict[str, object]:
+        # What `record show --links` returns: where the unit is carried out, with no fingerprint and no reference,
+        # which only the stale check reads (record-show:D014). A place is as `unit link` takes it.
+        def places(found: list[Place]) -> list[dict[str, object]]:
+            ordered = sorted(found, key=lambda place: place.key)
+            return [place.model_dump(exclude={"fingerprint"}, exclude_none=True) for place in ordered]
+
+        return {
+            "state": self.state.value,
+            "revision": self.revision,
+            "anchors": places(self.anchors),
+            "proofs": places(self.proofs),
+        }
+
 
 PLANNED = LinksFile(state=UnitState.PLANNED, revision=None, anchors=[], proofs=[], references={})

@@ -211,8 +211,7 @@ def faulty_links(number: str, short_name: str, problems: str) -> Issue:
         unit=number,
         kind=IssueKind.LINKS,
         problem=problems,
-        fix=f"`blueprint unit link {short_name} --unit {number}` writes it anew: send the unit's anchors and proofs, "
-        f"as far as {links.relative(number)} still shows them, or as the code and its tests are now.",
+        fix=links.link_fix(short_name, number),
     )
 
 
