@@ -3,7 +3,6 @@ from enum import StrEnum
 from pathlib import Path
 
 from blueprint.links.code import fingerprint, lines_of
-from blueprint.links.history import Cache
 from blueprint.links.model import LinksFile, Place
 from blueprint.unit.model import unit_revision
 
@@ -37,18 +36,17 @@ def content_of(root: Path, file: str) -> list[bytes] | None:
 
 
 def place_state(
-    root: Path, cache: Cache, baseline: Callable[[], str | None], place: Place
+    root: Path, renamed: Callable[[str], str | None], place: Place
 ) -> tuple[PlaceState, tuple[str, int, int] | None] | None:
     # What became of a place, and where it is now; None when its lines are where they were, as they were. A place
-    # that is not is looked for by its fingerprint in its file, under the name git gives it since the baseline
-    # (links:D006), so lines that only moved are found whichever commit moved them.
+    # that is not is looked for by its fingerprint in its file (links:D006); git is asked for the file's new name
+    # only when it is gone from where it was.
     file, start, end = place.key
     content = content_of(root, file)
     if content is not None and end <= len(content) and fingerprint(content[start - 1 : end]) == place.fingerprint:
         return None
-    base = baseline()
-    now_file = cache.changes(base).get(file, file) if base is not None else file
-    content = content_of(root, now_file) if now_file is not None else None
+    now_file = file if content is not None else renamed(file)
+    content = content if now_file == file else (content_of(root, now_file) if now_file is not None else None)
     if now_file is None or content is None:
         return PlaceState.LOST, None
     found = found_in(content, place)
@@ -74,8 +72,7 @@ def found_in(content: list[bytes], place: Place) -> tuple[int, int] | None:
 
 def stale_unit(
     root: Path,
-    cache: Cache,
-    baseline: Callable[[], str | None],
+    renamed: Callable[[str], str | None],
     name: str,
     kept: LinksFile,
     ids: dict[str, str],
@@ -89,7 +86,7 @@ def stale_unit(
         | {"state": found[0].value, "now": None if found[1] is None else dict(zip(("file", "start", "end"), found[1]))}
         for kind, kept_places in ((Kind.ANCHOR, kept.anchors), (Kind.PROOF, kept.proofs))
         for place in kept_places
-        if (found := place_state(root, cache, baseline, place)) is not None
+        if (found := place_state(root, renamed, place)) is not None
     ]
     reasons = {
         Reason(f"{place['kind']}_{place['state']}")

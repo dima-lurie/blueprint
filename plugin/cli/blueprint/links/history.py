@@ -1,6 +1,5 @@
 import os
 import subprocess
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
@@ -10,7 +9,7 @@ from blueprint.cli.reply import ErrorCode, RefusalError
 RENAMES = ["-M", "-l32767"]
 
 
-def git(root: Path, *args: str) -> bytes:
+def git(root: Path, *args: str, allowed: set[int] | None = None) -> bytes:
     result = subprocess.run(
         ["git", *args],
         cwd=root,
@@ -18,7 +17,7 @@ def git(root: Path, *args: str) -> bytes:
         env=os.environ | {"LC_ALL": "C"},
         check=False,
     )
-    if result.returncode != 0:
+    if result.returncode not in (allowed or {0}):
         raise RefusalError(
             ErrorCode.ENVIRONMENT,
             f"git {args[0]} failed: {result.stderr.decode(errors='replace').strip()}",
@@ -38,9 +37,12 @@ def check_full_history(root: Path) -> None:
         )
 
 
-def last_written(root: Path, path: str) -> str:
-    # The commit that last wrote a committed file, as git names it for that file alone (links:D008, D038).
-    return git(root, "rev-list", "-1", "HEAD", "--", path).decode().strip()
+def last_written(root: Path, path: str) -> str | None:
+    # The commit that last wrote a file, as git names it for that file alone (links:D008, D038); None when no commit
+    # holds it, or there is no commit yet.
+    if not git(root, "rev-parse", "--verify", "--quiet", "HEAD", allowed={0, 1}).strip():
+        return None
+    return git(root, "rev-list", "-1", "HEAD", "--", path).decode().strip() or None
 
 
 def changes(root: Path, base: str) -> dict[str, str | None]:
@@ -60,29 +62,17 @@ def changes(root: Path, base: str) -> dict[str, str | None]:
     return found
 
 
-@dataclass
-class Cache:
-    # What git has answered, kept for the rest of a check: many units share a baseline.
-    root: Path
-    changed: dict[str, dict[str, str | None]] = field(default_factory=dict)
-
-    def changes(self, base: str) -> dict[str, str | None]:
-        if base not in self.changed:
-            self.changed[base] = changes(self.root, base)
-        return self.changed[base]
-
-
 def dirty(root: Path) -> set[str]:
     # Every file the working tree or the index has otherwise than HEAD: changed, staged, deleted or untracked, a
     # renamed one under both its names.
     found: set[str] = set()
-    fields = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").decode(errors="surrogateescape")
-    entries = fields.split("\0")
+    entries = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").decode(errors="surrogateescape")
+    fields = entries.split("\0")
     index = 0
-    while index < len(entries) and entries[index]:
-        found.add(entries[index][3:])
-        if entries[index][0] in "RC":
+    while index < len(fields) and fields[index]:
+        found.add(fields[index][3:])
+        if fields[index][0] in "RC":
             index += 1
-            found.add(entries[index])
+            found.add(fields[index])
         index += 1
     return found
