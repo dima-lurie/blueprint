@@ -4,66 +4,66 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 11,
-      "end": 20,
+      "start": 10,
+      "end": 10,
       "name": "GIT",
-      "fingerprint": "178e7def77aa5256"
+      "fingerprint": "bdad38c3b518fad3"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 22,
-      "end": 22,
-      "name": "PATTERN_VARIABLES",
-      "fingerprint": "c0de9183c715adb3"
+      "start": 12,
+      "end": 12,
+      "name": "UNSET",
+      "fingerprint": "4e91de2e22be2a25"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 23,
-      "end": 23,
+      "start": 16,
+      "end": 16,
       "name": "RENAMES",
-      "fingerprint": "f2c72188d9103ffe"
+      "fingerprint": "ffce3fddbddf75be"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 24,
-      "end": 32,
+      "start": 17,
+      "end": 26,
       "name": "HUNKS",
-      "fingerprint": "14c6ad386fba62fb"
+      "fingerprint": "213f159dab67144f"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 52,
-      "end": 67,
+      "start": 40,
+      "end": 54,
       "name": "git",
-      "fingerprint": "528740a3aeccf451"
+      "fingerprint": "e7e0907408fde333"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 342,
-      "end": 345,
-      "name": "test_pathspec_variables_do_not_change_the_answer",
-      "fingerprint": "4352904b532389d3"
+      "start": 494,
+      "end": 517,
+      "name": "test_a_git_setting_does_not_change_the_answer",
+      "fingerprint": "e20a17c88b28645e"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 348,
-      "end": 369,
-      "name": "test_the_users_git_settings_do_not_change_the_answer",
-      "fingerprint": "60b4525f756e04e6"
+      "start": 520,
+      "end": 533,
+      "name": "test_a_git_variable_does_not_change_the_answer",
+      "fingerprint": "ff2af1971b2f8f61"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 372,
-      "end": 382,
+      "start": 536,
+      "end": 546,
       "name": "test_a_file_name_with_pathspec_characters_is_taken_as_it_is",
       "fingerprint": "198dada230d2a5af"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 385,
-      "end": 389,
+      "start": 549,
+      "end": 553,
       "name": "test_git_that_cannot_run_in_the_folder_is_refused",
       "fingerprint": "69fdb30e0c4d8194"
     }

@@ -4,17 +4,17 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 70,
-      "end": 78,
+      "start": 57,
+      "end": 65,
       "name": "check_full_history",
-      "fingerprint": "2e109c4d9acb2798"
+      "fingerprint": "85b8acc99a40d7f5"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 392,
-      "end": 399,
+      "start": 556,
+      "end": 563,
       "name": "test_a_shallow_clone_is_refused",
       "fingerprint": "17c95c4ab351efd6"
     }

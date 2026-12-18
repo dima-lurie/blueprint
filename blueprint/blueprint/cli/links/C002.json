@@ -1,7 +1,0 @@
-{
-  "id": "C002.01",
-  "title": "A links file committed before its code reads as stale",
-  "statement": "When a links file is committed before the code it was linked against, the unit reads as stale from that commit until it is linked again; on main, a squash merge commits the two together.",
-  "why": "The baseline is when the links file was written ([[D008]]), and git cannot tell which code a link was made against. Linking after committing the code, or with it, avoids it. A known limit, from the review of #440.",
-  "topic": "data"
-}

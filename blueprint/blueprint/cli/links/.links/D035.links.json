@@ -4,30 +4,29 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 107,
-      "end": 107,
-      "fingerprint": "98bc4a51da02aaa8"
+      "start": 72,
+      "end": 72,
+      "fingerprint": "c22f29024c39cd84"
     },
     {
-      "file": "plugin/cli/blueprint/links/history.py",
-      "start": 174,
-      "end": 180,
-      "name": "read",
-      "fingerprint": "656ceacc338e8129"
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 76,
+      "end": 76,
+      "fingerprint": "3178d6a62ed2ee6a"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 251,
-      "end": 255,
+      "start": 349,
+      "end": 353,
       "name": "test_a_links_file_not_committed_is_checked_against_the_working_tree",
       "fingerprint": "3185511f9947767d"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 402,
-      "end": 413,
+      "start": 566,
+      "end": 577,
       "name": "test_a_repository_with_no_commit_checks_against_the_working_tree",
       "fingerprint": "27ed97c111b80e10"
     }
