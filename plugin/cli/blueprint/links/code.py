@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from blueprint.cli.reply import ErrorCode, RefusalError
-from blueprint.links.model import NewPlace, Place
+from blueprint.links.model import LINKS_FOLDER, NewPlace, Place
 
 FINGERPRINT_LENGTH = 16
 
@@ -28,19 +28,37 @@ def tracked(root: Path, files: list[str]) -> set[str]:
     return set(result.stdout.decode(errors="replace").split("\0")) - {""}
 
 
+def lines_of(data: bytes) -> list[bytes]:
+    # The lines as git counts them, each ending in LF, or in nothing for a last line that has none: a line ends only
+    # at LF, so the line numbers match those of a diff (links:D006). A CR before the LF is dropped (links:D017).
+    found = [line + b"\n" for line in data.split(b"\n")]
+    found[-1] = found[-1][:-1]
+    if not found[-1]:
+        found.pop()
+    return [line[:-2] + b"\n" if line.endswith(b"\r\n") else line for line in found]
+
+
 def fingerprint(lines: list[bytes]) -> str:
-    # SHA-256 over the lines with LF endings, cut to its first 16 hex characters (links:D017).
-    return hashlib.sha256(b"".join(line + b"\n" for line in lines)).hexdigest()[:FINGERPRINT_LENGTH]
+    # SHA-256 over the lines as lines_of gives them, cut to its first 16 hex characters (links:D017): a final
+    # newline added or dropped counts.
+    return hashlib.sha256(b"".join(lines)).hexdigest()[:FINGERPRINT_LENGTH]
+
+
+def in_links_folder(file: str) -> bool:
+    # A links file changes whenever its unit is linked, so code anchored in one would never match its fingerprint.
+    return LINKS_FOLDER in file.split("/")[:-1]
 
 
 def problem(root: Path, place: NewPlace, held: set[str]) -> str | None:
     # What makes the place no real code (links:D011), or None when it is.
+    if in_links_folder(place.file):
+        return f"{place.file} is in a {LINKS_FOLDER} folder, whose files `unit link` writes"
     if place.file not in held:
         return f"{place.file} is not a file git holds"
     path = root / place.file
     if path.is_symlink() or not path.is_file():
         return f"{place.file} is not a file in the working tree"
-    lines = path.read_bytes().splitlines()
+    lines = lines_of(path.read_bytes())
     if place.end > len(lines):
         return f"{place.file} has {len(lines)} lines, so lines {place.start} to {place.end} are not all in it"
     if not any(line.strip() for line in lines[place.start - 1 : place.end]):
@@ -63,6 +81,6 @@ def taken(root: Path, places: list[NewPlace]) -> list[Place]:
     # Called once every place passed its check, so each file is there and has the lines.
     found = []
     for place in places:
-        lines = (root / place.file).read_bytes().splitlines()[place.start - 1 : place.end]
+        lines = lines_of((root / place.file).read_bytes())[place.start - 1 : place.end]
         found.append(Place(**place.model_dump(), fingerprint=fingerprint(lines)))
     return found
