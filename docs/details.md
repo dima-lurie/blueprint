@@ -43,4 +43,4 @@ Paste these into Claude Code:
 | [`.caliper.toml`](../.caliper.toml), [`Makefile`](../Makefile), [`.githooks/`](../.githooks/), [`.github/`](../.github/), [`tests/`](../tests/) | The repo's tooling is [caliper](https://github.com/workbench-agents/caliper), at the version `.caliper.toml` pins, which the caliper plugin runs; `make setup` points git at the hooks; most of `.githooks/` and `.github/` is written by `caliper repo setup`. The tests | No |
 
 - Read the records as text: `plugin/bin/blueprint record show blueprint --format text | jq -r .text` (needs [uv](https://docs.astral.sh/uv/) and [jq](https://jqlang.org/)).
-- An agent that works on the repo starts from [`CLAUDE.md`](../CLAUDE.md), which loads the contracts.
+- An agent that works on the repo starts from [`CLAUDE.md`](../CLAUDE.md); the caliper plugin loads the contracts in `.caliper/contracts/`.
