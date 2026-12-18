@@ -4,29 +4,51 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/record/commands.py",
-      "start": 150,
-      "end": 160,
+      "start": 151,
+      "end": 161,
       "name": "show: --unit",
       "fingerprint": "31dc909457a41b43"
+    },
+    {
+      "file": "plugin/cli/blueprint/record/commands.py",
+      "start": 177,
+      "end": 182,
+      "name": "show: --links",
+      "fingerprint": "68463708b9a1c25a"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/record/test_commands.py",
-      "start": 130,
-      "end": 153,
+      "start": 132,
+      "end": 154,
       "name": "test_only_the_files_of_the_units_asked_for_make_the_reply_partial",
-      "fingerprint": "9e7a7ecf90ca1789"
+      "fingerprint": "e2f7944e0bb51947"
     },
     {
       "file": "tests/plugin/cli/blueprint/record/test_commands.py",
-      "start": 220,
-      "end": 232,
+      "start": 222,
+      "end": 233,
       "name": "test_with_unit_no_file_but_those_of_the_units_asked_for_is_read",
-      "fingerprint": "b59ad47d29cc18e4"
+      "fingerprint": "f84df9b959b39bbb"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_commands.py",
+      "start": 313,
+      "end": 319,
+      "name": "test_show_with_links_and_unit_returns_the_links_of_the_units_asked_for",
+      "fingerprint": "ba0bdfa3d9d1871c"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_commands.py",
+      "start": 344,
+      "end": 356,
+      "name": "test_a_faulty_links_file_makes_show_with_links_partial_and_names_how_it_is_repaired",
+      "fingerprint": "92177d8ece03c3f6"
     }
   ],
   "references": {
-    "record-show:D013": "D013.01"
+    "record-show:D013": "D013.01",
+    "record-show:D014": "D014.01"
   }
 }
