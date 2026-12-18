@@ -10,8 +10,8 @@
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 120,
-      "end": 126,
+      "start": 174,
+      "end": 180,
       "name": "read",
       "fingerprint": "656ceacc338e8129"
     }
@@ -33,8 +33,8 @@
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 376,
-      "end": 387,
+      "start": 429,
+      "end": 440,
       "name": "test_a_repository_with_no_commit_checks_against_the_working_tree",
       "fingerprint": "4cac742c0b8c40f3"
     }

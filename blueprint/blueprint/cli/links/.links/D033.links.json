@@ -5,9 +5,16 @@
     {
       "file": "plugin/cli/blueprint/links/history.py",
       "start": 11,
-      "end": 22,
+      "end": 20,
       "name": "GIT",
-      "fingerprint": "d817f4d4f185d869"
+      "fingerprint": "178e7def77aa5256"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/history.py",
+      "start": 22,
+      "end": 22,
+      "name": "PATTERN_VARIABLES",
+      "fingerprint": "c0de9183c715adb3"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
@@ -19,37 +26,44 @@
     {
       "file": "plugin/cli/blueprint/links/history.py",
       "start": 24,
-      "end": 24,
-      "name": "BLAME",
-      "fingerprint": "09b38bba7c69ed9f"
+      "end": 32,
+      "name": "HUNKS",
+      "fingerprint": "14c6ad386fba62fb"
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 35,
-      "end": 49,
+      "start": 52,
+      "end": 67,
       "name": "git",
-      "fingerprint": "56ee67348dce641e"
+      "fingerprint": "528740a3aeccf451"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 312,
-      "end": 330,
-      "name": "test_the_users_git_settings_do_not_change_the_answer",
-      "fingerprint": "7553799a1293a161"
+      "start": 355,
+      "end": 358,
+      "name": "test_pathspec_variables_do_not_change_the_answer",
+      "fingerprint": "4352904b532389d3"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 333,
-      "end": 343,
+      "start": 361,
+      "end": 383,
+      "name": "test_the_users_git_settings_do_not_change_the_answer",
+      "fingerprint": "46b9c4f5074ac483"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 386,
+      "end": 396,
       "name": "test_a_file_name_with_pathspec_characters_is_taken_as_it_is",
       "fingerprint": "198dada230d2a5af"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 351,
-      "end": 355,
+      "start": 404,
+      "end": 408,
       "name": "test_git_that_cannot_run_in_the_folder_is_refused",
       "fingerprint": "69fdb30e0c4d8194"
     }

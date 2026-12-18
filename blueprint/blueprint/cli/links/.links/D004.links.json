@@ -7,7 +7,7 @@
       "start": 128,
       "end": 150,
       "name": "stale_unit",
-      "fingerprint": "cda03e2a55a77b2f"
+      "fingerprint": "61d1b59737c6aeaa"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",

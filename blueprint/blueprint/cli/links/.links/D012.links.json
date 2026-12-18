@@ -26,8 +26,8 @@
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 258,
-      "end": 263,
+      "start": 262,
+      "end": 267,
       "name": "test_a_cited_unit_that_is_gone_counts_as_revised",
       "fingerprint": "e381a6ca131ac6de"
     }

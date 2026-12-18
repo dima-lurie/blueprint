@@ -1,7 +1,7 @@
 {
   "id": "D038.01",
-  "title": "A merge that changes a links file is its baseline",
-  "statement": "The commit that last wrote a links file counts a merge that leaves the file unlike its first parent's, as when a unit is linked again while main is merged into a branch.",
-  "why": "git lists no files for a merge unless asked, so a unit relinked in a merge would be measured from an older commit and read as stale. This was delegated (U4).",
+  "title": "A links file's baseline is found as git log finds it, through merges",
+  "statement": "The commit that last wrote a links file is the one git log names for it: a merge that took the file from one parent leads to the commit that wrote it there, and a merge counts itself only when it leaves the file unlike every parent's, as when a unit is linked again in it.",
+  "why": "A file merged in unchanged was written, with its code, where git log leads; taking the merge itself would apply its line numbers to the merged code. This was delegated (U4), after the second review of #440.",
   "of": "D008"
 }

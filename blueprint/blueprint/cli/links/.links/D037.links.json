@@ -56,14 +56,14 @@
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
       "start": 248,
-      "end": 255,
+      "end": 259,
       "name": "test_a_cited_unit_that_cannot_be_read_is_reported_as_faulty_and_not_as_revised",
-      "fingerprint": "dedb141fb92fcb18"
+      "fingerprint": "e950885880983160"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 346,
-      "end": 348,
+      "start": 399,
+      "end": 401,
       "name": "test_a_record_whose_file_cannot_be_read_still_has_its_spread",
       "fingerprint": "0f5f3ac1c3c8605c"
     }

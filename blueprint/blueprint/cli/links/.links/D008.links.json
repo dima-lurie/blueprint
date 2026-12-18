@@ -10,10 +10,10 @@
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 67,
-      "end": 84,
+      "start": 85,
+      "end": 104,
       "name": "last_written",
-      "fingerprint": "b4763dc9cdd80ab5"
+      "fingerprint": "a50fb10ec8e525c7"
     }
   ],
   "proofs": [

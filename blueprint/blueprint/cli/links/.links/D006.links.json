@@ -4,31 +4,31 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 106,
-      "end": 117,
-      "name": "from_base",
-      "fingerprint": "29e00cb7df853776"
+      "start": 126,
+      "end": 142,
+      "name": "hunks",
+      "fingerprint": "db2939f919f22b24"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/history.py",
+      "start": 145,
+      "end": 164,
+      "name": "moved_line",
+      "fingerprint": "e6dafb07c1ff7855"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/history.py",
+      "start": 167,
+      "end": 171,
+      "name": "follow",
+      "fingerprint": "ee1ba55018e6faec"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",
       "start": 115,
-      "end": 122,
-      "name": "from_base",
-      "fingerprint": "e0eef045fa754b2d"
-    },
-    {
-      "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 125,
-      "end": 133,
-      "name": "moved_range",
-      "fingerprint": "cf9dcd0823ae819e"
-    },
-    {
-      "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 136,
-      "end": 160,
+      "end": 137,
       "name": "followed",
-      "fingerprint": "54ddc10309f88cbf"
+      "fingerprint": "bf46006f73880c43"
     }
   ],
   "proofs": [
@@ -52,6 +52,13 @@
       "end": 151,
       "name": "test_a_deleted_file_or_removed_lines_lose_the_anchor",
       "fingerprint": "dcd7161c61b570c2"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 346,
+      "end": 352,
+      "name": "test_a_file_deleted_and_added_back_shifted_is_followed",
+      "fingerprint": "d39a4979f3cce657"
     }
   ],
   "references": {}
