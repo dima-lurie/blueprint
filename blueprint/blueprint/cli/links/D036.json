@@ -1,0 +1,7 @@
+{
+  "id": "D036.01",
+  "title": "The stale check reads git's diff under settings of its own",
+  "statement": "The stale check moves each range through the hunks of git diff, from the baseline to the target, and fixes the settings that change git's answer: Myers diff, the indent heuristic, no context between hunks, text for every file, no external diff or text conversion, renames found with no practical limit, and paths taken literally.",
+  "why": "git finds what changed and the check only moves a range through it, and it answers the same on any machine for the same commit only when no user setting changes what git says. Aligning on git was the user's decision, #440.",
+  "of": "D006"
+}

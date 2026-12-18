@@ -1,0 +1,7 @@
+{
+  "id": "D035.01",
+  "title": "A links file not yet committed is its own baseline",
+  "statement": "A unit whose links file git does not hold as it is, changed, staged or new, is checked against the working tree as it stands, with no diff.",
+  "why": "Code linked in the working tree was read as it is there, so no commit can be its baseline yet. This was delegated (U4).",
+  "of": "D008"
+}
