@@ -2,9 +2,9 @@ import json
 import re
 from dataclasses import dataclass
 
-from pathlib import Path
-
+from blueprint.links import history
 from blueprint.links.code import fingerprint, lines_of
+from blueprint.links.history import Cache
 from blueprint.links.model import LinksFile, Place
 from blueprint.shared.described import DescribedEnum
 from blueprint.unit.model import ID_PATTERN, unit_revision
@@ -14,8 +14,10 @@ ID = re.compile(ID_PATTERN)
 
 class PlaceState(DescribedEnum):
     INTACT = "intact", "The lines are where they were, as they were."
-    CHANGED = "changed", "The lines are not as they were: their fingerprint differs."
-    LOST = "lost", "The lines cannot be found: their file is gone, or has fewer lines."
+    SHIFTED = "shifted", "The lines are as they were, at other line numbers of the same file."
+    MOVED = "moved", "The lines are as they were, in the file under its new name."
+    CHANGED = "changed", "The lines were edited: their fingerprint differs."
+    LOST = "lost", "The lines cannot be found: their file was deleted, or they were removed or moved elsewhere."
 
 
 class Reason(DescribedEnum):
@@ -62,6 +64,8 @@ class Unit:
     name: str  # auth:D003
     unit_path: str  # from the repository root
     links: LinksFile
+    # The commit that last wrote its links file, or None when the working tree has it as git does not (links:D008).
+    baseline: str | None
     # Where each unit it cites keeps its file, from the repository root, or None for one no record holds.
     cited_paths: dict[str, str | None]
 
@@ -95,33 +99,48 @@ class Verdict:
         return None if self.own_now is None or self.own_now == UNREADABLE else unit_revision(self.own_now)
 
 
-def unit_id(root: Path, path: str | None) -> str | None:
-    # The id a unit's file holds: None when there is no such file, UNREADABLE when it holds none.
-    found = root / path if path is not None else None
-    if found is None or not found.is_file():
+def unit_id(cache: Cache, target: str | None, path: str | None) -> str | None:
+    # The id a unit's file holds in the target: None when there is no such file, UNREADABLE when it holds none.
+    data = cache.read(target, path) if path is not None else None
+    if data is None:
         return None
     try:
-        data = json.loads(found.read_bytes())
+        found = json.loads(data)
     except ValueError:
         return UNREADABLE
-    id_ = data.get("id") if isinstance(data, dict) else None
+    id_ = found.get("id") if isinstance(found, dict) else None
     return id_ if isinstance(id_, str) and ID.fullmatch(id_) else UNREADABLE
 
 
-def followed(root: Path, kind: str, place: Place) -> Followed:
-    # The lines the links file names, as the working tree has them now.
+def followed(cache: Cache, unit: Unit, target: str | None, kind: str, place: Place) -> Followed:
     file, start, end = place.key
-    path = root / file
-    content = lines_of(path.read_bytes()) if path.is_file() and not path.is_symlink() else []
-    if end > len(content):
+    now_file: str = file
+    lines: tuple[int, int] | None = (start, end)
+    change = None if unit.baseline is None else cache.changes(unit.baseline, target).get(file)
+    if change is not None and unit.baseline is not None:
+        if change.now is None:
+            return Followed(kind, place, PlaceState.LOST, None)
+        now_file = change.now
+        lines = history.follow(start, end, cache.hunks(unit.baseline, target, file, now_file))
+    data = cache.read(target, now_file)
+    content = [] if data is None else lines_of(data)
+    if lines is None or lines[1] > len(content):
         return Followed(kind, place, PlaceState.LOST, None)
-    changed = fingerprint(content[start - 1 : end]) != place.fingerprint
-    return Followed(kind, place, PlaceState.CHANGED if changed else PlaceState.INTACT, place.key)
+    if fingerprint(content[lines[0] - 1 : lines[1]]) != place.fingerprint:
+        state = PlaceState.CHANGED
+    elif now_file != file:
+        state = PlaceState.MOVED
+    elif lines != (start, end):
+        state = PlaceState.SHIFTED
+    else:
+        state = PlaceState.INTACT
+    return Followed(kind, place, state, (now_file, *lines))
 
 
-def verdict(root: Path, unit: Unit) -> Verdict:
-    places = [followed(root, "anchor", place) for place in unit.links.anchors] + [
-        followed(root, "proof", place) for place in unit.links.proofs
+def verdict(cache: Cache, unit: Unit, target: str | None) -> Verdict:
+    # The unit as the commit target, or for None the working tree, has it.
+    places = [followed(cache, unit, target, "anchor", place) for place in unit.links.anchors] + [
+        followed(cache, unit, target, "proof", place) for place in unit.links.proofs
     ]
-    cited = {name: unit_id(root, unit.cited_paths.get(name)) for name in unit.links.references}
-    return Verdict(places, unit_id(root, unit.unit_path), cited)
+    cited = {name: unit_id(cache, target, unit.cited_paths.get(name)) for name in unit.links.references}
+    return Verdict(places, unit_id(cache, target, unit.unit_path), cited)

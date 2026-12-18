@@ -4,7 +4,9 @@ from pathlib import Path
 from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import Partial
+from blueprint.links import history
 from blueprint.links import store as links
+from blueprint.links.history import Cache
 from blueprint.links.model import LinksFile, UnitState
 from blueprint.links.stale import UNREADABLE, PlaceState, Reason, Unit, verdict
 from blueprint.record import state as states
@@ -12,6 +14,7 @@ from blueprint.record import store as records
 from blueprint.record.model import SYSTEM, RecordFile
 from blueprint.shared import repo
 from blueprint.tree import store as tree
+from blueprint.tree.store import RECORDS_FOLDER
 from blueprint.unit.store import Repair, by_hand_fix, read_units, revise_fix, unit_file, unit_numbers
 
 CHECK = Usage("blueprint links check")
@@ -88,17 +91,23 @@ def check(args: list[str]) -> dict[str, object] | Partial:
     root = repo.repo_root()
     with repo.file_errors_refused():
         found = the_records(root)
+        history.check_full_history(root)
         walk = walked(root, found)
+        paths = [links_path(root, folder, number) for _, folder, number, _ in walk.linked]
+        baselines = history.last_written(root, paths)
+        uncommitted = set(repo.uncommitted(root, [root / RECORDS_FOLDER]))
+        cache = Cache(root)
         stale: list[dict[str, object]] = []
         stale_count = dict.fromkeys(found, 0)
-        for short_name, folder, number, unit_links in walk.linked:
+        for (short_name, folder, number, unit_links), path in zip(walk.linked, paths, strict=True):
             unit = Unit(
                 name=f"{short_name}:{number}",
                 unit_path=unit_file(folder, number).relative_to(root).as_posix(),
                 links=unit_links,
+                baseline=None if path in uncommitted else baselines.get(path),
                 cited_paths=cited_paths(root, found, sorted(unit_links.references)),
             )
-            shown = stale_unit(root, unit)
+            shown = stale_unit(cache, unit)
             if shown is not None:
                 stale.append(shown)
                 stale_count[short_name] += 1
@@ -116,8 +125,8 @@ def links_path(root: Path, folder: Path, number: str) -> str:
     return links.links_file(folder, number).relative_to(root).as_posix()
 
 
-def stale_unit(root: Path, unit: Unit) -> dict[str, object] | None:
-    now = verdict(root, unit)
+def stale_unit(cache: Cache, unit: Unit) -> dict[str, object] | None:
+    now = verdict(cache, unit, None)
     reasons = now.reasons(unit)
     if not reasons:
         return None
