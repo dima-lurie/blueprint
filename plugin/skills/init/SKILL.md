@@ -55,8 +55,8 @@ EOF
 ## 5. Check and commit
 
 - `blueprint record validate` checks every record: it should answer `"valid": true`, with `checked` the number of records made. A record with no units yet is valid; covering the topics its types require is the work of design. If a record is invalid, its `invalid` entry says what is wrong; fix it through the command.
-- Add a line to the repository's `CLAUDE.md`, creating it if there is none: "This repository keeps its design in Blueprint records in `blueprint/`; they change only through the `blueprint` command." Once records exist, the plugin tells each session this too.
-- Commit `.blueprint.toml`, `blueprint/` and `CLAUDE.md`, as the repository usually works; in a repository that uses caliper, through an issue and its branch (`/caliper:caliper`).
+- Nothing goes into `CLAUDE.md`: once records exist, the plugin tells each session and each subagent that they change only through the `blueprint` command. A repository that uses Blueprint is assumed to have its plugin.
+- Commit `.blueprint.toml` and `blueprint/`, as the repository usually works; in a repository that uses caliper, through an issue and its branch (`/caliper:caliper`).
 
 ## 6. Next
 

@@ -23,8 +23,8 @@ def run_registered(group: dict, tmp_path: Path, stdin: str) -> subprocess.Comple
     [hook] = group["hooks"]
     assert hook["type"] == "command"
     # Exec form: Claude Code puts the plugin's folder in place of the variable and runs the command with no shell,
-    # so a path with a space stays one argument.
-    assert hook["args"] == []
+    # so a path with a space stays one argument. The only arguments a hook takes are the event names the note uses.
+    assert set(hook["args"]) <= {"SessionStart", "SubagentStart"}
     root = tmp_path / "plugin root"
     root.symlink_to(PLUGIN)
     command = hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(root))
@@ -38,7 +38,7 @@ def run_registered(group: dict, tmp_path: Path, stdin: str) -> subprocess.Comple
 
 
 def test_the_plugin_registers_its_four_hooks():
-    assert set(json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]) == {"SessionStart"}
+    assert set(json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]) == {"SessionStart", "SubagentStart"}
     assert [group["hooks"][0]["command"] for group in groups("SessionStart")] == [
         "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
         "${CLAUDE_PLUGIN_ROOT}/hooks/records-note.sh",
@@ -94,3 +94,11 @@ def test_the_release_note_runs_when_a_session_starts_but_not_after_a_compaction(
 def test_the_registered_release_note_runs_from_the_plugin_root(tmp_path):
     result = run_registered(group_running("SessionStart", "release-note.sh"), tmp_path, "{}")
     assert result.returncode == 0, result.stderr
+
+
+def test_each_subagent_is_told_that_records_change_only_through_the_cli(tmp_path):
+    [group] = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["SubagentStart"]
+    [hook] = group["hooks"]
+    assert hook["command"] == "${CLAUDE_PLUGIN_ROOT}/hooks/records-note.sh"
+    assert hook["args"] == ["SubagentStart"]
+    assert group_running("SessionStart", "records-note.sh")["hooks"][0]["args"] == ["SessionStart"]
