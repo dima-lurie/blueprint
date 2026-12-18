@@ -41,29 +41,29 @@
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 342,
-      "end": 345,
+      "start": 347,
+      "end": 350,
       "name": "test_pathspec_variables_do_not_change_the_answer",
       "fingerprint": "4352904b532389d3"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 348,
-      "end": 369,
+      "start": 353,
+      "end": 375,
       "name": "test_the_users_git_settings_do_not_change_the_answer",
-      "fingerprint": "60b4525f756e04e6"
+      "fingerprint": "1fced481b791783c"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 372,
-      "end": 382,
+      "start": 378,
+      "end": 388,
       "name": "test_a_file_name_with_pathspec_characters_is_taken_as_it_is",
       "fingerprint": "198dada230d2a5af"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 385,
-      "end": 389,
+      "start": 391,
+      "end": 395,
       "name": "test_git_that_cannot_run_in_the_folder_is_refused",
       "fingerprint": "69fdb30e0c4d8194"
     }

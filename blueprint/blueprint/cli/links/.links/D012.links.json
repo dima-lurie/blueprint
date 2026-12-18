@@ -20,14 +20,14 @@
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
       "start": 96,
-      "end": 105,
+      "end": 107,
       "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
-      "fingerprint": "6777ca212818a050"
+      "fingerprint": "bebf535145f897c5"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 156,
-      "end": 161,
+      "start": 158,
+      "end": 163,
       "name": "test_a_cited_unit_that_is_gone_counts_as_revised",
       "fingerprint": "e381a6ca131ac6de"
     }

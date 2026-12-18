@@ -19,17 +19,17 @@
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 251,
-      "end": 255,
+      "start": 254,
+      "end": 260,
       "name": "test_a_links_file_not_committed_is_checked_against_the_working_tree",
-      "fingerprint": "3185511f9947767d"
+      "fingerprint": "d4143f5963070fff"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 402,
-      "end": 413,
+      "start": 408,
+      "end": 419,
       "name": "test_a_repository_with_no_commit_checks_against_the_working_tree",
-      "fingerprint": "27ed97c111b80e10"
+      "fingerprint": "4cac742c0b8c40f3"
     }
   ],
   "references": {}
