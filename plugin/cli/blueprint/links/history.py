@@ -180,6 +180,28 @@ def read(root: Path, target: str | None, path: str) -> bytes | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def commits_between(root: Path, base: str, paths: list[str]) -> list[str]:
+    # The commits after base up to HEAD that descend from it and touch the paths, oldest first.
+    args = ["rev-list", "--reverse", "--topo-order", "--ancestry-path", f"{base}..HEAD", "--", *paths]
+    return git(root, *args).stdout.decode().split()
+
+
+@dataclass(frozen=True)
+class Commit:
+    id: str
+    subject: str
+
+
+def described(root: Path, commit: str) -> Commit:
+    out = (
+        git(root, "show", "-s", "--encoding=UTF-8", "--format=%H%x00%s", commit)
+        .stdout.decode(errors="replace")
+        .rstrip("\n")
+    )
+    id_, _, subject = out.partition("\0")
+    return Commit(id_, subject)
+
+
 @dataclass
 class Cache:
     # What git has answered, kept for the rest of a check: many units share a baseline and a file.

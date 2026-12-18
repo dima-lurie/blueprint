@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from blueprint.links import history
 from blueprint.links.code import fingerprint, lines_of
-from blueprint.links.history import Cache
+from blueprint.links.history import Cache, Commit
 from blueprint.links.model import LinksFile, Place
 from blueprint.shared.described import DescribedEnum
 from blueprint.unit.model import ID_PATTERN, unit_revision
@@ -144,3 +144,24 @@ def verdict(cache: Cache, unit: Unit, target: str | None) -> Verdict:
     ]
     cited = {name: unit_id(cache, target, unit.cited_paths.get(name)) for name in unit.links.references}
     return Verdict(places, unit_id(cache, target, unit.unit_path), cited)
+
+
+def made_stale_by(cache: Cache, unit: Unit) -> Commit | None:
+    # The commit after which the unit has been stale ever since, or None when only a change not committed yet makes
+    # it so (links:D021). A unit that went stale, was mended and went stale again is named by the later commit.
+    if unit.baseline is None or not verdict(cache, unit, "HEAD").reasons(unit):
+        return None
+    places = [*unit.links.anchors, *unit.links.proofs]
+    at_head = cache.changes(unit.baseline, "HEAD")
+    paths = {place.file for place in places} | {change.now for place in places if (change := at_head.get(place.file))}
+    paths |= {unit.unit_path} | set(unit.cited_paths.values())
+    # Only a commit that touches one of the paths can change the verdict. The walk goes back from HEAD and stops at
+    # the first commit where the unit is not stale, so it costs only the commits of the last stale stretch. The
+    # baseline comes last: code changed before its links file was committed shows there.
+    touching = history.commits_between(cache.root, unit.baseline, sorted(path for path in paths if path))
+    since = "HEAD"
+    for commit in reversed([unit.baseline, *touching]):
+        if not verdict(cache, unit, commit).reasons(unit):
+            break
+        since = commit
+    return history.described(cache.root, since)

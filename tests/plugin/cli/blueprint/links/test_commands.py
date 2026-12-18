@@ -100,9 +100,11 @@ def test_a_newer_revision_of_a_cited_unit_makes_it_stale(linked, cli):
     commit(linked, "cite D002")
     assert check(cli)["stale"] == []
     revised(linked, "D002")
+    made = commit(linked, "revise D002")
     unit = stale(cli)["auth:D001"]
     assert unit["reasons"] == ["cited_unit_revised"]
     assert unit["cited"] == [{"unit": "auth:D002", "kept": "D002.01", "now": "D002.02"}]
+    assert unit["since"]["commit"] == made
 
 
 def test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair(linked, cli):
@@ -193,11 +195,11 @@ def test_code_edited_only_above_or_below_an_anchor_leaves_its_unit_intact(linked
     assert check(cli)["stale"] == []
 
 
-def test_an_edited_anchor_is_followed_and_makes_its_unit_stale(linked, cli):
+def test_an_edited_anchor_makes_its_unit_stale_and_names_the_commit_that_did_it(linked, cli):
     edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
     commit(linked, "shift")
     edit(linked, "src/login.py", "return check(user)", "return check(user) and user")
-    commit(linked, "change login")
+    made = commit(linked, "change login")
     commit(linked, "later")
     unit = stale(cli)["auth:D001"]
     assert unit["state"] == "implemented"
@@ -213,6 +215,7 @@ def test_an_edited_anchor_is_followed_and_makes_its_unit_stale(linked, cli):
             "now": {"file": "src/login.py", "start": 5, "end": 6},
         }
     ]
+    assert unit["since"] == {"commit": made, "subject": "change login"}
     assert check(cli)["records"]["auth"]["stale"] == 1
 
 
@@ -252,7 +255,9 @@ def test_a_links_file_not_committed_is_checked_against_the_working_tree(linked, 
     assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
     assert "auth:D002" not in stale(cli)
     edit(linked, "src/login.py", "return check(user)", "return None")
-    assert set(stale(cli)) == {"auth:D001", "auth:D002"}
+    found = stale(cli)
+    assert found["auth:D002"]["since"] is None
+    assert found["auth:D001"]["since"] is None
 
 
 def test_a_links_file_committed_before_the_code_it_was_linked_against_reads_as_stale(linked, cli):
@@ -365,8 +370,9 @@ def test_the_users_git_settings_do_not_change_the_answer(linked, cli):
     commit(linked, "rename and shift by a comment")
     assert check(cli)["stale"] == []
     edit(linked, "src/signin.py", "return check(user)", "return check(user) ")
-    commit(linked, "edit the anchor")
+    made = commit(linked, "brisé, naïve")
     assert stale(cli)["auth:D001"]["reasons"] == ["anchor_changed"]
+    assert stale(cli)["auth:D001"]["since"] == {"commit": made, "subject": "brisé, naïve"}
 
 
 def test_a_file_name_with_pathspec_characters_is_taken_as_it_is(linked, cli):
@@ -410,4 +416,30 @@ def test_a_repository_with_no_commit_checks_against_the_working_tree(repo, cli):
         == 0
     )
     (repo / "a.py").write_text("x = 2\n")
-    assert stale(cli)["auth:D001"]["reasons"] == ["anchor_changed"]
+    assert stale(cli)["auth:D001"]["since"] is None
+
+
+def test_a_change_not_committed_yet_is_named_as_none(linked, cli):
+    edit(linked, "tests/test_login.py", "'ann'", "'bob'")
+    unit = stale(cli)["auth:D001"]
+    assert unit["reasons"] == ["proof_changed"]
+    assert unit["since"] is None
+
+
+def test_code_changed_after_linking_in_the_commit_that_holds_the_links_file_names_that_commit(linked, cli):
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=LINK)[0] == 0
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    made = commit(linked, "link and change")
+    assert stale(cli)["auth:D002"]["since"]["commit"] == made
+
+
+def test_a_unit_stale_again_after_being_mended_names_the_latest_commit(linked, cli):
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    commit(linked, "break the anchor")
+    edit(linked, "src/login.py", "return None", "return check(user)")
+    commit(linked, "mend the anchor")
+    edit(linked, "tests/test_login.py", "'ann'", "'bob'")
+    made = commit(linked, "change the proof")
+    unit = stale(cli)["auth:D001"]
+    assert unit["reasons"] == ["proof_changed"]
+    assert unit["since"]["commit"] == made
