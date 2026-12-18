@@ -1,0 +1,7 @@
+{
+  "id": "D032.01",
+  "title": "A links file not yet committed is its own baseline",
+  "statement": "A unit whose links file git does not hold as it is, changed, staged or new, is checked against the working tree as it stands, with no diff. Where a unit is stale, the commit that last wrote its links file is tried first for the commit that made it so.",
+  "why": "Code linked in the working tree was read as it is there, so no commit can be its baseline yet. A unit linked and then edited before its links file was committed shows the edit in that commit, which is then the one named ([[D021]]). This was delegated (U4).",
+  "of": "D008"
+}

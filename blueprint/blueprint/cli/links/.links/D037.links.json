@@ -1,0 +1,46 @@
+{
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 39,
+      "end": 91,
+      "name": "check",
+      "fingerprint": "e7fbb6bb8f29fd23"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 123,
+      "end": 137,
+      "name": "spread_of",
+      "fingerprint": "d9f73cc9a4b88e9f"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 62,
+      "end": 69,
+      "name": "test_nothing_changed_reports_no_stale_unit_and_lists_the_planned_ones_and_the_spread",
+      "fingerprint": "e0262c4ea327a40a"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 203,
+      "end": 210,
+      "name": "test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair",
+      "fingerprint": "06e1a9a7f92244d2"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 213,
+      "end": 223,
+      "name": "test_a_systems_spread_comes_from_its_components",
+      "fingerprint": "642a9178948783d8"
+    }
+  ],
+  "references": {
+    "lifecycle:D009": "D009.01"
+  }
+}

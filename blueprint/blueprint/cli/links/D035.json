@@ -1,0 +1,8 @@
+{
+  "id": "D035.01",
+  "title": "links check refuses a shallow clone",
+  "statement": "`links check` refuses to run in a shallow clone, and says to fetch the whole history.",
+  "why": "A baseline may be among the commits a shallow clone lacks, and the check would then answer otherwise than on a full clone. This was delegated (U4).",
+  "topic": "interface",
+  "section": "failure"
+}

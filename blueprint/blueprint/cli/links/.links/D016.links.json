@@ -1,7 +1,51 @@
 {
-  "state": "planned",
-  "revision": null,
-  "anchors": [],
-  "proofs": [],
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/links/stale.py",
+      "start": 23,
+      "end": 29,
+      "name": "Reason",
+      "fingerprint": "22689db2c0aa3098"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/stale.py",
+      "start": 32,
+      "end": 37,
+      "name": "REASONS",
+      "fingerprint": "db3fe1b5e9bb5172"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 110,
+      "end": 114,
+      "name": "test_a_change_not_committed_yet_is_named_as_none",
+      "fingerprint": "cc10a71bf4681681"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 154,
+      "end": 157,
+      "name": "test_a_deleted_test_loses_the_proof",
+      "fingerprint": "6552e26627797d47"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 166,
+      "end": 170,
+      "name": "test_a_newer_revision_of_the_unit_makes_it_stale",
+      "fingerprint": "6d39dd4577564d51"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 173,
+      "end": 184,
+      "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
+      "fingerprint": "bebf535145f897c5"
+    }
+  ],
   "references": {}
 }

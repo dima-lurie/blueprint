@@ -12,12 +12,26 @@
     {
       "file": "plugin/cli/blueprint/links/code.py",
       "start": 31,
-      "end": 33,
+      "end": 38,
+      "name": "lines_of",
+      "fingerprint": "112105aca0f7bb53"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/code.py",
+      "start": 41,
+      "end": 44,
       "name": "fingerprint",
-      "fingerprint": "f6f4f6a88647180d"
+      "fingerprint": "b096ca777b7111aa"
     }
   ],
   "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 117,
+      "end": 119,
+      "name": "test_whitespace_and_a_final_newline_count_as_a_change",
+      "fingerprint": "964b13c5e39158fb"
+    },
     {
       "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
       "start": 937,
@@ -31,6 +45,13 @@
       "end": 949,
       "name": "test_a_fingerprint_reads_crlf_line_endings_as_lf",
       "fingerprint": "847d846c8026a486"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
+      "start": 952,
+      "end": 957,
+      "name": "test_a_final_newline_added_or_dropped_gives_another_fingerprint",
+      "fingerprint": "573d930ce86c9bae"
     }
   ],
   "references": {}

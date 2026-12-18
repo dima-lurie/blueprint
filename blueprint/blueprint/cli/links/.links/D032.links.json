@@ -1,0 +1,45 @@
+{
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 76,
+      "end": 76,
+      "fingerprint": "dbcd6602f488d214"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/history.py",
+      "start": 150,
+      "end": 156,
+      "name": "read",
+      "fingerprint": "656ceacc338e8129"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 187,
+      "end": 193,
+      "name": "test_a_links_file_not_committed_is_checked_against_the_working_tree",
+      "fingerprint": "d4143f5963070fff"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 196,
+      "end": 200,
+      "name": "test_code_changed_after_linking_in_the_commit_that_holds_the_links_file_names_that_commit",
+      "fingerprint": "e78e424a97754818"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 249,
+      "end": 257,
+      "name": "test_a_repository_with_no_commit_checks_against_the_working_tree",
+      "fingerprint": "34cc1a1efb060087"
+    }
+  ],
+  "references": {
+    "links:D021": "D021.01"
+  }
+}
