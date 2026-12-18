@@ -3,11 +3,18 @@
   "revision": 1,
   "anchors": [
     {
+      "file": "plugin/cli/blueprint/links/store.py",
+      "start": 67,
+      "end": 75,
+      "name": "link_fix",
+      "fingerprint": "52dcc10dafdf01e1"
+    },
+    {
       "file": "plugin/cli/blueprint/record/validation.py",
       "start": 208,
-      "end": 216,
+      "end": 215,
       "name": "faulty_links",
-      "fingerprint": "d7773e9a24d04a26"
+      "fingerprint": "f706279078fa9bfd"
     },
     {
       "file": "plugin/cli/blueprint/unit/commands.py",
@@ -28,10 +35,12 @@
     {
       "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
       "start": 1133,
-      "end": 1137,
+      "end": 1138,
       "name": "test_a_faulty_links_file_is_reported_with_unit_link_as_its_fix",
-      "fingerprint": "f509a4e53a032e69"
+      "fingerprint": "51c7d649d5448ebe"
     }
   ],
-  "references": {}
+  "references": {
+    "links:C001": "C001.01"
+  }
 }

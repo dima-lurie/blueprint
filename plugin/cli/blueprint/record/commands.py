@@ -8,6 +8,7 @@ from blueprint.cli.args import Usage, parse
 from blueprint.cli.command import Command
 from blueprint.cli.reply import ErrorCode, Partial, RefusalError, field_errors
 from blueprint.cli.stdin import read_input
+from blueprint.links import store as links
 from blueprint.outline import store as outlines
 from blueprint.outline.model import Outline
 from blueprint.record import store
@@ -40,11 +41,11 @@ class Format(StrEnum):
 
 
 SHOW = Usage(
-    f"blueprint record show <short_name> [--unit <number>]... [--format {'|'.join(Format)}] [--citations]",
+    f"blueprint record show <short_name> [--unit <number>]... [--format {'|'.join(Format)}] [--citations] [--links]",
     positional="short_name",
     lists=frozenset({"unit"}),
     singles=frozenset({"format"}),
-    switches=frozenset({"citations"}),
+    switches=frozenset({"citations", "links"}),
 )
 REMOVE = Usage("blueprint record remove <short_name>", positional="short_name")
 VALIDATE = Usage(
@@ -173,6 +174,12 @@ def show(args: list[str]) -> dict[str, object] | Partial:
         # Both directions at once, for every unit shown; what cites a unit is read from the whole tree.
         with repo.file_errors_refused():
             shown["citations"] = citations.of_units(root, folder, asked)
+    faulty_links = None
+    if "links" in parsed.switches:
+        # A system's units have no links (links:D013), so its reply holds none; a faulty file makes it partial.
+        with repo.file_errors_refused():
+            found, faulty_links = ({}, {}) if SYSTEM in loaded.types else links.of_units(folder, asked)
+        shown["links"] = {number: unit_links.shown() for number, unit_links in found.items()}
     # What a unit's file holds can be large, so it is returned only for a unit asked for by name; the outline is small.
     return answered(
         shown,
@@ -181,6 +188,7 @@ def show(args: list[str]) -> dict[str, object] | Partial:
         outline,
         content_of=frozenset(faulty) if flat else frozenset(),
         outline_content=True,
+        faulty_links=faulty_links,
     )
 
 
@@ -247,7 +255,7 @@ COMMANDS = [
         "record",
         "show",
         "Return a record: all its units, or the ones named with --unit, as JSON or as text; --citations adds what "
-        "each unit cites and what cites it.",
+        "each unit cites and what cites it, --links its state, code and tests.",
         show,
     ),
     Command(
