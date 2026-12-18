@@ -1,0 +1,74 @@
+{
+  "state": "implemented",
+  "revision": 1,
+  "anchors": [
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 54,
+      "end": 83,
+      "name": "walked",
+      "fingerprint": "a779d561f479b1b0"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 86,
+      "end": 112,
+      "name": "check",
+      "fingerprint": "5adff7a5c93b75cc"
+    },
+    {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 141,
+      "end": 155,
+      "name": "spread_of",
+      "fingerprint": "d9f73cc9a4b88e9f"
+    }
+  ],
+  "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 68,
+      "end": 75,
+      "name": "test_nothing_changed_reports_no_stale_unit_and_lists_the_planned_ones_and_the_spread",
+      "fingerprint": "e0262c4ea327a40a"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 145,
+      "end": 152,
+      "name": "test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair",
+      "fingerprint": "5e45c47ceb8624ae"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 155,
+      "end": 165,
+      "name": "test_a_systems_spread_comes_from_its_components",
+      "fingerprint": "642a9178948783d8"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 168,
+      "end": 176,
+      "name": "test_a_unit_file_that_cannot_be_read_makes_the_reply_partial_and_is_still_checked",
+      "fingerprint": "a512b1f179945a39"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 179,
+      "end": 190,
+      "name": "test_a_cited_unit_that_cannot_be_read_is_reported_as_faulty_and_not_as_revised",
+      "fingerprint": "e950885880983160"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 201,
+      "end": 203,
+      "name": "test_a_record_whose_file_cannot_be_read_still_has_its_spread",
+      "fingerprint": "0f5f3ac1c3c8605c"
+    }
+  ],
+  "references": {
+    "lifecycle:D009": "D009.01"
+  }
+}
