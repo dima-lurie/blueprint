@@ -10,8 +10,8 @@
     },
     {
       "file": "plugin/cli/blueprint/links/history.py",
-      "start": 68,
-      "end": 70,
+      "start": 41,
+      "end": 43,
       "name": "last_written",
       "fingerprint": "b36df43beedc458b"
     }
@@ -19,10 +19,10 @@
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 294,
-      "end": 314,
-      "name": "test_an_edited_anchor_is_followed_and_makes_its_unit_stale",
-      "fingerprint": "4e51b79bc0b7c077"
+      "start": 313,
+      "end": 333,
+      "name": "test_an_anchor_edited_after_it_moved_makes_its_unit_stale",
+      "fingerprint": "df30616f47e03384"
     }
   ],
   "references": {}
