@@ -12,9 +12,9 @@
     {
       "file": "plugin/cli/blueprint/links/store.py",
       "start": 67,
-      "end": 71,
+      "end": 75,
       "name": "link_fix",
-      "fingerprint": "1b77cd5d20b04ed5"
+      "fingerprint": "52dcc10dafdf01e1"
     },
     {
       "file": "plugin/cli/blueprint/shared/faults.py",
@@ -28,9 +28,9 @@
     {
       "file": "tests/plugin/cli/blueprint/record/test_commands.py",
       "start": 344,
-      "end": 356,
+      "end": 357,
       "name": "test_a_faulty_links_file_makes_show_with_links_partial_and_names_how_it_is_repaired",
-      "fingerprint": "92177d8ece03c3f6"
+      "fingerprint": "2227e899d16d171f"
     }
   ],
   "references": {

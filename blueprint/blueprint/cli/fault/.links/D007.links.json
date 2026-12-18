@@ -4,13 +4,20 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/shared/faults.py",
-      "start": 17,
-      "end": 45,
+      "start": 8,
+      "end": 54,
       "name": "answered",
-      "fingerprint": "747aa1fbf32388dd"
+      "fingerprint": "eebb95c8e364854f"
     }
   ],
   "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/record/test_commands.py",
+      "start": 344,
+      "end": 357,
+      "name": "test_a_faulty_links_file_makes_show_with_links_partial_and_names_how_it_is_repaired",
+      "fingerprint": "2227e899d16d171f"
+    },
     {
       "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
       "start": 560,
@@ -19,5 +26,7 @@
       "fingerprint": "4addea6df2521b2f"
     }
   ],
-  "references": {}
+  "references": {
+    "links:C001": "C001.01"
+  }
 }
