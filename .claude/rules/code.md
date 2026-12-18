@@ -14,7 +14,7 @@ Blueprint's own architecture, conventions and how its plugin is tested. The tool
 ## C2. Every reply of the CLI is one JSON object in the envelope
 
 - A reply's first name is `status`: `ok`, `partial` or `failed`. Every reply has `next`; a failure adds `error`, `message` and `hint`; a partial reply adds `hint` to the command's fields. The error codes are the fixed list in `reply.ErrorCode`. The exit status is 0 for `ok` and `partial` and 1 for `failed`.
-- A reply is `partial` when, after the command, a unit file or `outline.json` it was computed from still cannot be used as written. It names each such file in `faulty` or `faulty_outline`, and its hint says how each is repaired; an `ok` reply names none. On a write, `partial` means written: a write that did not happen is always `failed`. What `record validate` finds is its answer, in an `ok` reply.
+- A reply is `partial` when, after the command, a file of the record it was computed from still cannot be used as written. It names each such file in a cause field, and its hint says how each is repaired; an `ok` reply has no cause field. The cause fields are the fixed list in `reply.CAUSE_KEYS`. On a write, `partial` means written: a write that did not happen is always `failed`. What `record validate` finds is its answer, in an `ok` reply.
 - A command returns its fields, or `Partial` with its fields and a hint, or raises `RefusalError` with a code, a message and a hint that says what to do instead. It never prints and never exits.
 - A crash becomes `internal`: no traceback is printed, and the details go to a file the hint names.
 - When the program stops without a reply (uv cannot fetch a dependency, the process is killed), the launcher answers `environment` in its place.
