@@ -3,6 +3,13 @@
   "revision": 1,
   "anchors": [
     {
+      "file": "plugin/cli/blueprint/links/commands.py",
+      "start": 90,
+      "end": 108,
+      "name": "since",
+      "fingerprint": "66325eb287b444da"
+    },
+    {
       "file": "plugin/cli/blueprint/links/stale.py",
       "start": 39,
       "end": 57,
@@ -27,13 +34,6 @@
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 146,
-      "end": 150,
-      "name": "test_a_newer_revision_of_the_unit_makes_it_stale",
-      "fingerprint": "6d39dd4577564d51"
-    },
-    {
-      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
       "start": 153,
       "end": 162,
       "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
@@ -45,10 +45,19 @@
       "end": 246,
       "name": "test_a_stale_verified_unit_keeps_its_state",
       "fingerprint": "8372d104b5596a50"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 515,
+      "end": 522,
+      "name": "test_a_stale_unit_names_its_baseline_and_none_of_its_files_when_the_change_is_committed",
+      "fingerprint": "92a61fb3a71df05c"
     }
   ],
   "references": {
+    "links:D007": "D007.01",
     "links:D016": "D016.01",
+    "links:D021": "D021.01",
     "sync:D002": "D002.01"
   }
 }
