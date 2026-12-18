@@ -200,13 +200,24 @@ def test_code_changed_after_linking_in_the_commit_that_holds_the_links_file_name
     assert stale(cli)["auth:D002"]["since"]["commit"] == made
 
 
+def test_a_links_file_committed_before_the_code_it_was_linked_against_reads_as_stale(linked, cli):
+    # A known limit (links:C002): git cannot tell which code a link was made against, only when its file was written.
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
+    shifted = LINK | {"anchors": [{"file": "src/login.py", "start": 5, "end": 6}]}
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=shifted)[0] == 0
+    git(linked, "add", "blueprint")
+    git(linked, "commit", "-q", "-m", "records first")
+    commit(linked, "code second")
+    assert stale(cli)["auth:D002"]["reasons"] == ["anchor_changed"]
+
+
 def test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair(linked, cli):
     links_file(linked, "D002").write_text("{}")
     reply = check(cli)
     assert reply["status"] == "partial"
     assert set(reply["faulty_links"]) == {"auth:D002"}
     assert reply["faulty_links"]["auth:D002"]["file"] == "blueprint/auth/.links/D002.links.json"
-    assert "blueprint unit link <short_name> --unit <number>" in reply["hint"]
+    assert "`blueprint unit link auth --unit D002` writes it anew" in reply["hint"]
     assert reply["planned"] == []
 
 
@@ -223,9 +234,125 @@ def test_a_systems_spread_comes_from_its_components(linked, cli):
     assert reply["records"]["auth"]["unit_states"] == {"planned": 0, "implemented": 1, "verified": 0}
 
 
-def test_a_unit_file_that_cannot_be_read_does_not_stop_the_check(linked, cli):
+def test_a_unit_file_that_cannot_be_read_makes_the_reply_partial_and_is_still_checked(linked, cli):
     unit_file(linked, "D001").write_text("not json")
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    reply = check(cli)
+    assert reply["status"] == "partial"
+    assert reply["faulty"]["auth:D001"]["file"] == "blueprint/auth/D001.json"
+    assert reply["faulty"]["auth:D001"]["repair"] == "by_hand"
+    assert "auth:D001" in reply["hint"]
+    assert [unit["reasons"] for unit in reply["stale"]] == [["anchor_changed"]]
+
+
+def test_a_cited_unit_that_cannot_be_read_is_reported_as_faulty_and_not_as_revised(linked, cli):
+    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"statement": "As [[D002]] says."})[0] == 0
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
+    commit(linked, "cite D002")
+    unit_file(linked, "D002").write_text("not json")
+    reply = check(cli)
+    assert (reply["status"], reply["stale"]) == ("partial", [])
+    assert set(reply["faulty"]) == {"auth:D002"}
+
+
+def test_a_cited_unit_that_is_gone_counts_as_revised(linked, cli):
+    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"statement": "As [[D002]] says."})[0] == 0
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
+    commit(linked, "cite D002")
+    unit_file(linked, "D002").unlink()
+    assert stale(cli)["auth:D001"]["cited"] == [{"unit": "auth:D002", "kept": "D002.01", "now": None}]
+
+
+def test_a_unit_stale_again_after_being_mended_names_the_latest_commit(linked, cli):
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    commit(linked, "break the anchor")
+    edit(linked, "src/login.py", "return None", "return check(user)")
+    commit(linked, "mend the anchor")
+    edit(linked, "tests/test_login.py", "'ann'", "'bob'")
+    made = commit(linked, "change the proof")
+    unit = stale(cli)["auth:D001"]
+    assert unit["reasons"] == ["proof_changed"]
+    assert unit["since"]["commit"] == made
+
+
+def test_a_shifted_place_of_a_stale_unit_is_listed_with_its_new_lines(linked, cli):
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
+    edit(linked, "tests/test_login.py", "'ann'", "'bob'")
+    places = stale(cli)["auth:D001"]["places"]
+    assert [(place["kind"], place["state"], place["now"]["start"]) for place in places] == [
+        ("anchor", "shifted", 5),
+        ("proof", "changed", 1),
+    ]
+
+
+def test_a_moved_place_of_a_stale_unit_is_listed_under_its_new_name(linked, cli):
+    git(linked, "mv", "src/login.py", "src/signin.py")
+    edit(linked, "tests/test_login.py", "'ann'", "'bob'")
+    anchor = stale(cli)["auth:D001"]["places"][0]
+    assert (anchor["state"], anchor["now"]) == ("moved", {"file": "src/signin.py", "start": 4, "end": 5})
+
+
+def test_a_unit_relinked_in_a_merge_has_the_merge_as_its_baseline(linked, cli):
+    main = git(linked, "branch", "--show-current")
+    git(linked, "checkout", "-q", "-b", "feat")
+    edit(linked, "src/login.py", "return check(user)", "return check(user) and user")
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
+    commit(linked, "feat relinks")
+    git(linked, "checkout", "-q", main)
+    edit(linked, "src/login.py", "import os\n", "import os\nimport re\nimport sys\n")
+    commit(linked, "main adds imports")
+    git(linked, "checkout", "-q", "feat")
+    git(linked, "merge", "-q", "--no-edit", main)
+    shifted = LINK | {"anchors": [{"file": "src/login.py", "start": 6, "end": 7, "name": "login"}]}
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=shifted)[0] == 0
+    git(linked, "commit", "-q", "--amend", "--no-edit", "-a")
     assert check(cli)["stale"] == []
+
+
+def test_the_users_git_settings_do_not_change_the_answer(linked, cli):
+    settings = {
+        "diff.algorithm": "patience",
+        "diff.indentHeuristic": "false",
+        "diff.interHunkContext": "10",
+        "diff.renames": "false",
+        "diff.noprefix": "true",
+        "log.showSignature": "true",
+        "core.quotePath": "true",
+        "blame.ignoreRevsFile": "missing",
+    }
+    for key, value in settings.items():
+        git(linked, "config", key, value)
+    (linked / ".gitattributes").write_text("*.py -diff\n")
+    git(linked, "mv", "src/login.py", "src/signin.py")
+    edit(linked, "src/signin.py", "import os\n", "import os\nimport re\n")
+    edit(linked, "src/signin.py", "return True", "return False")
+    commit(linked, "rename, shift and edit below")
+    assert check(cli)["stale"] == []
+
+
+def test_a_file_name_with_pathspec_characters_is_taken_as_it_is(linked, cli):
+    (linked / "src" / "[l]ogin.py").write_text(LOGIN)
+    (linked / "src" / "logins.py").write_text("x = 1\n")
+    commit(linked, "two files")
+    sent = {"anchors": [{"file": "src/[l]ogin.py", "start": 4, "end": 5}]}
+    assert cli("unit", "link", "auth", "--unit", "D002", stdin=sent)[0] == 0
+    commit(linked, "link")
+    edit(linked, "src/[l]ogin.py", "import os\n", "import os\nimport re\n")
+    edit(linked, "src/login.py", "import os\n", "import os\n\n\n\n")
+    commit(linked, "shift both")
+    assert "auth:D002" not in stale(cli)
+
+
+def test_a_record_whose_file_cannot_be_read_still_has_its_spread(linked, cli):
+    (linked / "blueprint" / "auth" / "record.json").write_text("not json")
+    assert check(cli)["records"]["auth"]["unit_states"] == {"planned": 1, "implemented": 1, "verified": 0}
+
+
+def test_git_that_cannot_run_in_the_folder_is_refused(repo, cli):
+    cli("tree", "init", stdin=AUTH)
+    code, reply = cli("links", "check")
+    assert (code, reply["error"]) == (1, "environment")
+    assert reply["message"].startswith("git rev-parse failed")
 
 
 def test_two_records_with_one_short_name_are_refused(linked, cli):
@@ -252,7 +379,10 @@ def test_a_repository_with_no_commit_checks_against_the_working_tree(repo, cli):
     cli("unit", "create", "auth", "--kind", "D", stdin=UNIT)
     (repo / "a.py").write_text("x = 1\n")
     git(repo, "add", "a.py")
-    assert cli("unit", "link", "auth", "--unit", "D001", stdin={"anchors": [{"file": "a.py", "start": 1, "end": 1}]})
+    assert (
+        cli("unit", "link", "auth", "--unit", "D001", stdin={"anchors": [{"file": "a.py", "start": 1, "end": 1}]})[0]
+        == 0
+    )
     (repo / "a.py").write_text("x = 2\n")
     assert stale(cli)["auth:D001"]["since"] is None
 
