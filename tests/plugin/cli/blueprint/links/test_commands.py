@@ -1,5 +1,7 @@
 import json
+import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -75,9 +77,45 @@ def test_nothing_changed_reports_no_stale_unit_and_lists_the_planned_ones_and_th
     }
 
 
+def test_code_edited_only_below_an_anchor_leaves_its_unit_intact(linked, cli):
+    edit(linked, "src/login.py", "return True\n", "return True\n\n\nx = 1\n")
+    commit(linked, "below")
+    assert check(cli)["stale"] == []
+
+
+def test_an_edited_anchor_makes_its_unit_stale(linked, cli):
+    edit(linked, "src/login.py", "return check(user)", "return check(user) and user")
+    unit = stale(cli)["auth:D001"]
+    assert unit["state"] == "implemented"
+    assert unit["reasons"] == ["anchor_changed"]
+    assert unit["places"] == [
+        {
+            "kind": "anchor",
+            "file": "src/login.py",
+            "start": 4,
+            "end": 5,
+            "name": "login",
+            "state": "changed",
+            "now": {"file": "src/login.py", "start": 4, "end": 5},
+        }
+    ]
+    assert check(cli)["records"]["auth"]["stale"] == 1
+
+
 def test_whitespace_and_a_final_newline_count_as_a_change(linked, cli):
     edit(linked, "tests/test_login.py", "'ann')\n", "'ann')")
     assert stale(cli)["auth:D001"]["reasons"] == ["proof_changed"]
+
+
+@pytest.mark.parametrize("text", [None, "import os\n"])
+def test_a_deleted_file_or_one_cut_short_loses_the_anchor(linked, cli, text):
+    if text is None:
+        (linked / "src" / "login.py").unlink()
+    else:
+        (linked / "src" / "login.py").write_text(text)
+    unit = stale(cli)["auth:D001"]
+    assert unit["reasons"] == ["anchor_lost"]
+    assert unit["places"][0]["state"] == "lost"
 
 
 def test_a_deleted_test_loses_the_proof(linked, cli):
@@ -111,8 +149,10 @@ def test_a_faulty_links_file_makes_the_reply_partial_and_names_its_repair(linked
     assert reply["status"] == "partial"
     assert set(reply["faulty_links"]) == {"auth:D002"}
     assert reply["faulty_links"]["auth:D002"]["file"] == "blueprint/auth/.links/D002.links.json"
-    assert "`blueprint unit link auth --unit D002` writes it anew" in reply["hint"]
-    assert reply["planned"] == []
+    assert "`blueprint unit link <short_name> --unit <number>` writes it anew" in reply["hint"]
+    # Counted as planned, as the record's state counts it.
+    assert reply["planned"] == ["auth:D002"]
+    assert reply["records"]["auth"]["unit_states"]["planned"] == 1
 
 
 def test_a_systems_spread_comes_from_its_components(linked, cli):
@@ -135,7 +175,7 @@ def test_a_unit_file_that_cannot_be_read_makes_the_reply_partial_and_is_still_ch
     assert reply["status"] == "partial"
     assert reply["faulty"]["auth:D001"]["file"] == "blueprint/auth/D001.json"
     assert reply["faulty"]["auth:D001"]["repair"] == "by_hand"
-    assert "auth:D001" in reply["hint"]
+    assert "A unit in `faulty` with repair `by_hand`" in reply["hint"]
     assert [unit["reasons"] for unit in reply["stale"]] == [["anchor_changed"]]
 
 
@@ -172,6 +212,64 @@ def test_two_records_with_one_short_name_are_refused(linked, cli):
     (copy / "record.json").write_text((linked / "blueprint" / "auth" / "record.json").read_text())
     code, reply = cli("links", "check")
     assert (code, reply["error"]) == (1, "conflict")
+
+
+def test_an_older_revision_of_the_unit_also_makes_it_stale(linked, cli):
+    path = links_file(linked, "D001")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"revision": 3}))
+    assert stale(cli)["auth:D001"]["revision"] == {"kept": 3, "now": 1}
+
+
+def test_a_stale_verified_unit_keeps_its_state(linked, cli):
+    path = links_file(linked, "D001")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"state": "verified"}))
+    edit(linked, "src/login.py", "return check(user)", "return None")
+    assert stale(cli)["auth:D001"]["state"] == "verified"
+
+
+def test_a_unit_cited_in_another_record_is_found_there_and_one_whose_record_is_gone_counts_as_revised(linked, cli):
+    record = linked / "blueprint" / "auth" / "record.json"
+    record.write_text(json.dumps(json.loads(record.read_text()) | {"types": ["system", "code"]}))
+    for short_name in ("billing", "pay"):
+        cli("record", "create", "--under", "auth", stdin=AUTH | {"name": short_name, "short_name": short_name})
+    cli("unit", "create", "pay", "--kind", "D", stdin=UNIT)
+    cli("unit", "create", "billing", "--kind", "D", stdin=UNIT | {"statement": "As [[pay:D001]] says."})
+    assert cli("unit", "link", "billing", "--unit", "D001", stdin=LINK)[0] == 0
+    assert check(cli)["stale"] == []
+    shutil.rmtree(linked / "blueprint" / "auth" / "pay")
+    assert stale(cli)["billing:D001"]["cited"] == [{"unit": "pay:D001", "kept": "D001.01", "now": None}]
+
+
+@pytest.mark.parametrize(
+    ("text", "repair"),
+    [("[" * 200000, "by_hand"), (json.dumps({"id": "D009.05", "title": "x", "statement": "x", "why": "x"}), "by_hand")],
+)
+def test_a_unit_file_that_holds_no_id_of_its_own_is_faulty_and_never_revised(linked, cli, text, repair):
+    assert cli("unit", "revise", "auth", "--unit", "D001", stdin=UNIT | {"statement": "As [[D002]] says."})[0] == 0
+    assert cli("unit", "link", "auth", "--unit", "D001", stdin=LINK)[0] == 0
+    unit_file(linked, "D002").write_text(text)
+    unit_file(linked, "D001").write_text(text.replace("D009", "D007"))
+    code, reply = cli("links", "check")
+    assert (code, reply["status"], reply["stale"]) == (0, "partial", [])
+    assert {name: found["repair"] for name, found in reply["faulty"].items()} == {
+        "auth:D001": repair,
+        "auth:D002": repair,
+    }
+
+
+def test_a_unit_whose_fields_are_wrong_is_faulty_with_revise_as_its_repair(linked, cli):
+    path = unit_file(linked, "D002")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"title": ""}))
+    reply = check(cli)
+    assert reply["faulty"]["auth:D002"]["repair"] == "revise"
+    assert "A unit in `faulty` with repair `revise`" in reply["hint"]
+
+
+def test_a_symlink_in_place_of_an_anchored_file_loses_the_anchor(linked, cli):
+    (linked / "src" / "copy.py").write_text(LOGIN)
+    (linked / "src" / "login.py").unlink()
+    (linked / "src" / "login.py").symlink_to("copy.py")
+    assert stale(cli)["auth:D001"]["reasons"] == ["anchor_lost"]
 
 
 def test_an_extra_argument_is_refused(linked, cli):
@@ -255,15 +353,15 @@ def test_a_links_file_not_committed_is_checked_against_the_working_tree(linked, 
     assert set(stale(cli)) == {"auth:D001", "auth:D002"}
 
 
-def test_a_links_file_committed_before_the_code_it_was_linked_against_reads_as_stale(linked, cli):
-    # A known limit (links:C002): git cannot tell which code a link was made against, only when its file was written.
+def test_a_links_file_committed_before_the_code_it_was_linked_against_still_reads_intact(linked, cli):
+    # The lines are where the links file says, as they were, so git is not asked (links:D006).
     edit(linked, "src/login.py", "import os\n", "import os\nimport re\n")
     shifted = LINK | {"anchors": [{"file": "src/login.py", "start": 5, "end": 6}]}
     assert cli("unit", "link", "auth", "--unit", "D002", stdin=shifted)[0] == 0
     git(linked, "add", "blueprint")
     git(linked, "commit", "-q", "-m", "records first")
     commit(linked, "code second")
-    assert stale(cli)["auth:D002"]["reasons"] == ["anchor_changed"]
+    assert "auth:D002" not in stale(cli)
 
 
 def test_a_shifted_place_of_a_stale_unit_is_listed_with_its_new_lines(linked, cli):
@@ -339,34 +437,100 @@ def test_a_file_deleted_and_added_back_shifted_is_followed(linked, cli):
     assert check(cli)["stale"] == []
 
 
-@pytest.mark.parametrize("variable", ["GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_NOGLOB_PATHSPECS"])
-def test_pathspec_variables_do_not_change_the_answer(linked, cli, monkeypatch, variable):
-    monkeypatch.setenv(variable, "1")
-    assert check(cli)["stale"] == []
+def shift(repo: Path, cli) -> None:
+    edit(repo, "src/login.py", "import os\n", "import os\nimport re\n")
 
 
-def test_the_users_git_settings_do_not_change_the_answer(linked, cli):
-    settings = {
-        "diff.algorithm": "patience",
-        "diff.indentHeuristic": "false",
-        "diff.interHunkContext": "10",
-        "diff.renames": "false",
-        "diff.noprefix": "true",
-        "log.showSignature": "true",
-        "core.quotePath": "true",
-        "diff.strip.textconv": "grep -v '^#'",
-        "i18n.logOutputEncoding": "latin1",
-    }
-    for key, value in settings.items():
-        git(linked, "config", key, value)
-    (linked / ".gitattributes").write_text("*.py -diff\n*.py diff=strip\n")
-    git(linked, "mv", "src/login.py", "src/signin.py")
-    edit(linked, "src/signin.py", "import os\n", "import os\n# a\n")
-    commit(linked, "rename and shift by a comment")
+def edit_around(repo: Path, cli) -> None:
+    # Edits close above and below the anchor, which one hunk would join if git kept the lines between.
+    edit(repo, "src/login.py", "import os\n", "import sys\nimport re\n")
+    edit(repo, "src/login.py", "return True", "return False")
+
+
+def rename_both(repo: Path, cli) -> None:
+    git(repo, "mv", "src/login.py", "src/signin.py")
+    git(repo, "mv", "tests/test_login.py", "tests/test_signin.py")
+    edit(repo, "src/signin.py", "import os\n", "import os\nimport re\n")
+    edit(repo, "tests/test_signin.py", "def test_login", "import re\n\n\ndef test_login")
+
+
+def crlf(repo: Path, cli) -> None:
+    path = repo / "src" / "login.py"
+    path.write_bytes(path.read_bytes().replace(b"import os\n", b"import os\nimport re\n").replace(b"\n", b"\r\n"))
+
+
+def comments(repo: Path, cli) -> None:
+    (repo / ".gitattributes").write_text("*.py diff=strip\n")
+    edit(repo, "src/login.py", "import os\n", "import os\n# a\n# b\n")
+
+
+def binary(repo: Path, cli) -> None:
+    (repo / ".gitattributes").write_text("*.py binary\n")
+    shift(repo, cli)
+
+
+def equal_lines(before: str, after: str) -> Callable[[Path, Callable], None]:
+    # An insertion among equal lines that git can place in more than one way, so the anchor on lines 6 to 7 reads
+    # as changed or not by where it is put: the fixed settings make it always the same place.
+    def change(repo: Path, cli) -> None:
+        (repo / "src" / "x.py").write_text(before)
+        commit(repo, "x")
+        sent = {"anchors": [{"file": "src/x.py", "start": 6, "end": 7}]}
+        assert cli("unit", "link", "auth", "--unit", "D002", stdin=sent)[0] == 0
+        commit(repo, "link x")
+        (repo / "src" / "x.py").write_text(after)
+
+    return change
+
+
+# Where the indent heuristic, and where the algorithm, decides where git puts the inserted line.
+BY_INDENT = equal_lines("def f():\n}\n\ndef f():\n\n}\n\n    pass\n", "def f():\n}\n\ndef f():\n\n}\n}\n\n    pass\n")
+BY_ALGORITHM = equal_lines(
+    "def f():\n    pass\ndef f():\nx = 1\nx = 1\nx = 1\n\n    pass\n",
+    "def f():\n    pass\ndef f():\nx = 1\nx = 1\nx = 1\nx = 1\n\n\n    pass\n",
+)
+
+
+@pytest.mark.parametrize(
+    ("change", "key", "value", "expected"),
+    [
+        (edit_around, "diff.interHunkContext", "10", []),
+        (rename_both, "diff.renames", "false", []),
+        (rename_both, "diff.renameLimit", "1", []),
+        (shift, "diff.external", "true", []),
+        (shift, "color.ui", "always", []),
+        (shift, "diff.noprefix", "true", []),
+        (crlf, "core.autocrlf", "false", []),
+        (crlf, "core.autocrlf", "input", []),
+        (comments, "diff.strip.textconv", "grep -v '^#'", []),
+        (binary, "core.autocrlf", "false", []),
+        (BY_INDENT, "diff.indentHeuristic", "false", []),
+        (BY_ALGORITHM, "diff.algorithm", "histogram", ["auth:D002"]),
+    ],
+)
+def test_a_git_setting_does_not_change_the_answer(linked, cli, change, key, value, expected):
+    commit(linked, "base")
+    change(linked, cli)
+    commit(linked, "change")
+    assert sorted(stale(cli)) == expected
+    git(linked, "config", key, value)
+    assert sorted(stale(cli)) == expected
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("GIT_GLOB_PATHSPECS", "1"),
+        ("GIT_ICASE_PATHSPECS", "1"),
+        ("GIT_NOGLOB_PATHSPECS", "1"),
+        ("GIT_DIFF_OPTS", "--unified=5"),
+    ],
+)
+def test_a_git_variable_does_not_change_the_answer(linked, cli, monkeypatch, variable, value):
+    shift(linked, cli)
+    commit(linked, "shift")
+    monkeypatch.setenv(variable, value)
     assert check(cli)["stale"] == []
-    edit(linked, "src/signin.py", "return check(user)", "return check(user) ")
-    commit(linked, "edit the anchor")
-    assert stale(cli)["auth:D001"]["reasons"] == ["anchor_changed"]
 
 
 def test_a_file_name_with_pathspec_characters_is_taken_as_it_is(linked, cli):

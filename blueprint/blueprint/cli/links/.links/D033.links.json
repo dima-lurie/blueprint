@@ -3,41 +3,48 @@
   "revision": 1,
   "anchors": [
     {
-      "file": "plugin/cli/blueprint/links/commands.py",
-      "start": 128,
-      "end": 147,
-      "name": "stale_unit",
-      "fingerprint": "6e8433958ca5f3a3"
+      "file": "plugin/cli/blueprint/links/stale.py",
+      "start": 29,
+      "end": 35,
+      "name": "place_state",
+      "fingerprint": "6090756407333af1"
     },
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 40,
-      "end": 58,
-      "name": "Followed",
-      "fingerprint": "830f02ea5fecd3aa"
+      "start": 38,
+      "end": 67,
+      "name": "stale_unit",
+      "fingerprint": "54b86d6fe7102125"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 89,
-      "end": 93,
+      "start": 85,
+      "end": 100,
+      "name": "test_an_edited_anchor_makes_its_unit_stale",
+      "fingerprint": "70cd39cd2e0c58b8"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 125,
+      "end": 129,
       "name": "test_a_newer_revision_of_the_unit_makes_it_stale",
       "fingerprint": "6d39dd4577564d51"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 96,
-      "end": 105,
+      "start": 132,
+      "end": 141,
       "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
       "fingerprint": "6777ca212818a050"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 196,
-      "end": 216,
-      "name": "test_an_edited_anchor_is_followed_and_makes_its_unit_stale",
-      "fingerprint": "4e51b79bc0b7c077"
+      "start": 221,
+      "end": 225,
+      "name": "test_a_stale_verified_unit_keeps_its_state",
+      "fingerprint": "8372d104b5596a50"
     }
   ],
   "references": {

@@ -4,32 +4,32 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 93,
-      "end": 94,
-      "fingerprint": "13abb6aa3d4c7693"
-    },
-    {
-      "file": "plugin/cli/blueprint/links/stale.py",
-      "start": 102,
-      "end": 112,
-      "name": "unit_id",
-      "fingerprint": "e93ec2cc782eb4fb"
+      "start": 56,
+      "end": 64,
+      "fingerprint": "581057ec895fd3a2"
     }
   ],
   "proofs": [
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 96,
-      "end": 105,
+      "start": 132,
+      "end": 141,
       "name": "test_a_newer_revision_of_a_cited_unit_makes_it_stale",
       "fingerprint": "6777ca212818a050"
     },
     {
       "file": "tests/plugin/cli/blueprint/links/test_commands.py",
-      "start": 156,
-      "end": 161,
+      "start": 194,
+      "end": 199,
       "name": "test_a_cited_unit_that_is_gone_counts_as_revised",
       "fingerprint": "e381a6ca131ac6de"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_commands.py",
+      "start": 228,
+      "end": 238,
+      "name": "test_a_unit_cited_in_another_record_is_found_there_and_one_whose_record_is_gone_counts_as_revised",
+      "fingerprint": "568ff9e5001c8589"
     }
   ],
   "references": {}

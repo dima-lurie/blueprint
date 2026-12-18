@@ -4,10 +4,10 @@
   "anchors": [
     {
       "file": "plugin/cli/blueprint/links/code.py",
-      "start": 31,
-      "end": 38,
+      "start": 32,
+      "end": 35,
       "name": "lines_of",
-      "fingerprint": "112105aca0f7bb53"
+      "fingerprint": "87fbaf82a648f220"
     },
     {
       "file": "plugin/cli/blueprint/links/model.py",
@@ -18,6 +18,20 @@
     }
   ],
   "proofs": [
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_model.py",
+      "start": 53,
+      "end": 55,
+      "name": "test_a_path_runs_from_the_repository_root",
+      "fingerprint": "9b1175143cd819e1"
+    },
+    {
+      "file": "tests/plugin/cli/blueprint/links/test_model.py",
+      "start": 58,
+      "end": 61,
+      "name": "test_a_path_that_does_not_run_from_the_root_with_slashes_is_refused",
+      "fingerprint": "4f6200c1d607ad5d"
+    },
     {
       "file": "tests/plugin/cli/blueprint/unit/test_commands.py",
       "start": 960,
