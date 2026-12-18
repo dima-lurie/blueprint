@@ -1,6 +1,6 @@
 ---
 name: init
-description: "Set up a repository to keep its design in Blueprint records, step by step with the user: check what Blueprint needs, pin the repository to a Blueprint release with blueprint repo setup, create the top record of the tree with blueprint tree init, add the first records beneath it, and tell future sessions about them in CLAUDE.md. Use it when the user wants to start using Blueprint in a repository, or asks how to begin."
+description: "Set up a repository to keep its design in Blueprint records, step by step with the user: check what Blueprint needs, pin the repository to a Blueprint release with blueprint repo setup, create the top record of the tree with blueprint tree init, and add the first records beneath it; the plugin, not CLAUDE.md, tells later sessions about them. Use it when the user wants to start using Blueprint in a repository, or asks how to begin."
 allowed-tools: Bash(blueprint *)
 ---
 
